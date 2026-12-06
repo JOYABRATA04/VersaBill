@@ -654,6 +654,7 @@ def complete_organisation_setup(request):
         )
 
     except Exception:
+        logger.exception("Organisation setup failed")
         return _json_error(
             "An unexpected error occurred during organisation setup.",
             500,
