@@ -1,0 +1,128 @@
+{% extends 'public/base.html' %}
+{% block content %}
+{% load static %}
+
+    <main>
+        <section class="page-hero about-page-hero">
+            <div class="page-hero-inner">
+                <div class="breadcrumb-vb"><a href="{% url 'home' %}">Home</a><i
+                        class="bi bi-chevron-right"></i><span>Contact</span></div><span class="eyebrow">We would like to
+                    hear from you</span>
+                <h1>Let's talk about<br /><em>your business.</em></h1>
+                <p>Tell us what you sell, how your team works and what you would like to make easier. We will help you
+                    find the right next step.</p>
+            </div>
+        </section>
+        <section class="section">
+            <div class="container-vb contact-grid">
+                <aside class="contact-panel reveal"><span class="eyebrow" style="color:#d9f477">Get in touch</span>
+                    <h2>A real conversation can make the next step clearer.</h2>
+                    <p>Questions about features, plans or getting started? Send a note and share a little about your
+                        business.</p>
+                    <div class="contact-method"><i class="bi bi-envelope"></i>
+                        <div><small>EMAIL</small><b><a href="mailto:hello@virsabill.com">hello@virsabill.com</a></b>
+                        </div>
+                    </div>
+                    <div class="contact-method"><i class="bi bi-globe2"></i>
+                        <div><small>WEBSITE</small><b>www.virsabill.com</b></div>
+                    </div>
+                    <div class="contact-method"><i class="bi bi-clock"></i>
+                        <div><small>ENQUIRY HOURS</small><b>Monday – Friday</b><small>For product, plan and onboarding
+                                enquiries.</small></div>
+                    </div>
+                    <div class="mt-5 pt-3"
+                        style="position:relative;z-index:1;color:rgba(255,255,255,.53);font-size:10px;line-height:1.7">
+                        For urgent account or transaction issues, use the support channel shown inside your
+                        authenticated VersaBill workspace.</div>
+                </aside>
+                <div class="contact-form-card reveal reveal-delay-1"><span class="eyebrow">Send an enquiry</span>
+                    <h2 class="section-title" style="font-size:30px">What can we help you with?</h2>
+                    <p class="section-lead" style="font-size:12px;margin-bottom:25px">Fill in the details below. Fields
+                        marked * are required.</p>
+                    <form data-contact-form="">
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label-vb" for="contactName">Your name
+                                    *</label><input autocomplete="name" class="form-control form-control-vb"
+                                    id="contactName" name="name" placeholder="e.g. Priya Sharma" required="" /></div>
+                            <div class="col-md-6"><label class="form-label-vb" for="contactEmail">Work email
+                                    *</label><input autocomplete="email" class="form-control form-control-vb"
+                                    id="contactEmail" name="email" placeholder="you@business.com" required=""
+                                    type="email" /></div>
+                            <div class="col-md-6"><label class="form-label-vb" for="contactPhone">Phone
+                                    number</label><input autocomplete="tel" class="form-control form-control-vb"
+                                    id="contactPhone" name="phone" placeholder="Your contact number" type="tel" /></div>
+                            <div class="col-md-6"><label class="form-label-vb" for="contactBusiness">Business type
+                                    *</label><select class="form-select form-select-vb" id="contactBusiness"
+                                    name="business" required="">
+                                    <option disabled="" selected="" value="">Select business type</option>
+                                    <option>Retail store</option>
+                                    <option>Café / Restaurant</option>
+                                    <option>Bakery / Food business</option>
+                                    <option>Wholesale / Distribution</option>
+                                    <option>Service business</option>
+                                    <option>Other</option>
+                                </select></div>
+                            <div class="col-12"><label class="form-label-vb" for="contactSubject">What would you like to
+                                    discuss? *</label><select class="form-select form-select-vb" id="contactSubject"
+                                    name="subject" required="">
+                                    <option disabled="" selected="" value="">Choose an enquiry type</option>
+                                    <option>Product demonstration</option>
+                                    <option>Pricing and plans</option>
+                                    <option>Getting started</option>
+                                    <option>Technical support</option>
+                                    <option>Partnership / reseller enquiry</option>
+                                    <option>Other</option>
+                                </select></div>
+                            <div class="col-12"><label class="form-label-vb" for="contactMessage">Your message
+                                    *</label><textarea class="form-control form-control-vb" id="contactMessage"
+                                    name="message"
+                                    placeholder="Tell us a little about your business and what you need..."
+                                    required=""></textarea></div>
+                            <div class="col-12">
+                                <div class="form-check"><input class="form-check-input" id="contactConsent" required=""
+                                        type="checkbox" /><label class="form-check-label" for="contactConsent"
+                                        style="font-size:10px;color:#758278">I agree that VersaBill may use these
+                                        details to respond to my enquiry. *</label></div>
+                                <div class="form-hint">See our <a href="{% url 'privacy_policy' %}"
+                                        style="text-decoration:underline">Privacy Policy</a> for more information.</div>
+                            </div>
+                            <div class="col-12"><button class="btn-vb btn-vb-dark" type="submit">Send enquiry <i
+                                        class="bi bi-arrow-right"></i></button>
+                                <div aria-live="polite" class="form-feedback" role="status"></div>
+                                <div class="form-hint">This enquiry form requires a secure delivery connection before it
+                                    can send a message to the VersaBill team.</div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+        <section class="section workflow">
+            <div class="container-vb">
+                <div class="section-head center reveal"><span class="eyebrow">A helpful starting point</span>
+                    <h2 class="section-title">A few details help us<br /><em>point you in the right direction.</em></h2>
+                </div>
+                <div class="workflow-grid">
+                    <article class="workflow-card reveal">
+                        <div class="workflow-number"><i class="bi bi-shop"></i></div>
+                        <h3>Your business</h3>
+                        <p>Share your business category, number of outlets and the kind of customers you serve.</p>
+                    </article>
+                    <article class="workflow-card reveal reveal-delay-1">
+                        <div class="workflow-number"><i class="bi bi-list-check"></i></div>
+                        <h3>Your workflow</h3>
+                        <p>Tell us whether you need counter billing, table service, kitchen tickets, inventory or
+                            reporting.</p>
+                    </article>
+                    <article class="workflow-card reveal reveal-delay-2">
+                        <div class="workflow-number"><i class="bi bi-calendar-check"></i></div>
+                        <h3>Your next step</h3>
+                        <p>Let us know whether you are exploring, ready for a trial or looking for a product
+                            walkthrough.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
+
+{% endblock content %}

@@ -1,0 +1,530 @@
+{% extends 'main/base.html' %}
+{% load l10n %}
+{% block title %}Reports | VersaBill{% endblock %}
+
+{% block content %}
+<style>
+/* =====================================================================
+   Reports (rp-*) — built on the VersaBill tokens in globals.css
+   Mobile-first: base = phones, then 576 / 768 / 992 / 1200
+   ===================================================================== */
+.rp-page [hidden]{display:none!important}
+.rp-page,.rp-page *{min-width:0}
+.rp-page :focus-visible{outline:2px solid var(--pine-700);outline-offset:2px;border-radius:8px}
+
+/* ---------- Heading ---------- */
+.rp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.rp-head h1{margin-bottom:4px}
+.rp-head p{margin:0}
+.rp-scope{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11px;font-weight:700;color:#4d5f53;max-width:100%}
+.rp-scope i{color:var(--pine-700);flex:0 0 auto}
+.rp-scope span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-head .heading-actions .btn{min-height:40px}
+@media(max-width:575px){.rp-head .heading-actions{width:100%}.rp-head .heading-actions .btn{width:100%}}
+
+/* ---------- Filter bar ---------- */
+.rp-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px;padding:10px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.rp-range{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:10px;background:#f8faf7;color:#4d5f53;font-size:12px;font-weight:700;max-width:100%}
+.rp-range:hover{background:var(--pine-50)}
+.rp-range span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-range i{color:var(--pine-700);flex:0 0 auto}
+.rp-bar-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rp-bar-actions .btn{min-height:40px}
+@media(max-width:575px){
+  .rp-bar{padding:10px}
+  .rp-range{width:100%;justify-content:space-between}
+  .rp-bar-actions{width:100%}
+  .rp-bar-actions .btn{flex:1 1 0}
+}
+
+/* ---------- KPI cards ---------- */
+.stats-grid.rp-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rp-stats .stat-card{height:100%}
+.rp-stats .stat-card>strong{margin:10px 0 6px;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.rp-stats .stat-foot{font-size:10px;line-height:1.5}
+.rp-stats .stat-foot b{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;font-size:10px}
+.rp-stats .stat-foot b.positive{background:#e7f4ea}
+.rp-stats .stat-foot b.text-danger{background:#fcebea}
+@media(min-width:576px){.rp-stats .stat-card>strong{font-size:19px}}
+@media(min-width:1200px){.stats-grid.rp-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.rp-stats .stat-card>strong{font-size:21px}}
+
+/* ---------- Layout ---------- */
+.rp-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.rp-main,.rp-side{display:grid;gap:16px;align-content:start;min-width:0}
+.rp-main>.panel,.rp-side>.panel,.rp-duo>.panel,.rp-page>.panel{margin:0}
+.rp-duo{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:1200px){.rp-grid{grid-template-columns:minmax(0,1.7fr) minmax(300px,.85fr)}}
+@media(min-width:992px){.rp-duo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rp-page .panel-head{flex-wrap:wrap;gap:12px}
+.rp-page .panel-head p{max-width:640px}
+
+/* ---------- Chart pieces ---------- */
+.rp-grp{margin:0 0 16px}
+.rp-grp:last-child{margin-bottom:0}
+.rp-grp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.rp-cur{display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 10px;border-radius:9px;background:var(--pine-900);color:var(--citron);font:800 11px Manrope,sans-serif;letter-spacing:.5px}
+.rp-grp-note{font-size:10px;color:var(--muted)}
+.rp-canvas{position:relative;width:100%;height:230px}
+.rp-canvas.is-tall{height:300px}
+.rp-canvas.is-sm{height:190px}
+.rp-canvas.is-mini{height:150px}
+.rp-chart-box{border:1px solid var(--line);border-radius:13px;padding:14px;background:#fff}
+.rp-chart-box h6{margin:0 0 2px;font:800 12px Manrope,sans-serif;color:#25372d}
+.rp-chart-box>p{margin:0 0 10px;font-size:10px;color:var(--muted)}
+@media(max-width:767px){.rp-canvas.is-tall{height:240px}.rp-canvas{height:210px}}
+
+.rp-kpi-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.rp-mini{padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#f8faf7}
+.rp-mini small{display:block;font-size:10px;font-weight:700;color:#7c8980}
+.rp-mini strong{display:block;margin-top:5px;font:800 14px/1.25 Manrope,sans-serif;letter-spacing:-.3px;color:var(--pine-900);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.rp-mini em{display:block;margin-top:3px;font-style:normal;font-size:10px;color:var(--muted)}
+@media(max-width:767px){.rp-kpi-row{grid-template-columns:1fr 1fr}.rp-kpi-row .rp-mini:first-child{grid-column:1/-1}}
+
+.rp-chart-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:992px){.rp-chart-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+
+/* ---------- Lists ---------- */
+.rp-list{display:grid;margin-top:12px}
+.rp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:12px}
+.rp-row:last-child{border-bottom:0}
+.rp-swatch{width:10px;height:10px;border-radius:3px;flex:0 0 10px;background:var(--pine-700)}
+.rp-row-name{color:#2b3d32;font-weight:700;overflow-wrap:anywhere}
+.rp-row-name small{display:block;margin-top:2px;font-size:10px;font-weight:500;color:var(--muted)}
+.rp-row-val{text-align:right;font-weight:700;color:#34453b;font-variant-numeric:tabular-nums}
+.rp-row-val small{display:block;margin-top:2px;font-size:10px;font-weight:600;color:var(--muted)}
+.rp-rank{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--pine-50);color:var(--pine-900);font:800 10px Manrope,sans-serif}
+
+/* ---------- Summary / pulse ---------- */
+.rp-metric{margin:0 0 8px}
+.rp-metric small{display:block;font-size:10px;font-weight:700;color:#7c8980}
+.rp-metric b{display:block;margin-top:4px;font:800 22px Manrope,sans-serif;letter-spacing:-.6px;color:var(--pine-900);overflow-wrap:anywhere}
+.rp-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px;color:#66756b}
+.rp-line b{color:#2b3d32;text-align:right;font-variant-numeric:tabular-nums}
+.rp-line.is-total{border-bottom:0;padding-top:12px}
+.rp-line.is-total b{font:800 15px Manrope,sans-serif;color:var(--pine-900)}
+.rp-sum-grp+.rp-sum-grp{margin-top:18px;padding-top:18px;border-top:1px dashed var(--line-strong)}
+.rp-pulse{display:grid;gap:10px}
+.rp-tile{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:#f8faf7}
+.rp-tile span{font-size:11px;font-weight:700;color:#66756b}
+.rp-tile b{display:block;margin-top:4px;font:800 18px Manrope,sans-serif;color:var(--pine-900)}
+.rp-tile small{display:block;margin-top:3px;font-size:10px;color:var(--muted);line-height:1.4}
+.rp-tile .rp-ring{position:relative;width:78px;height:78px;flex:0 0 78px}
+.rp-note{margin:10px 0 0;font-size:10px;color:var(--muted);line-height:1.55}
+
+/* ---------- Comparison table ---------- */
+.rp-tablewrap{margin-top:14px}
+.rp-data td,.rp-data th{vertical-align:middle}
+.rp-data td.num,.rp-data th.num{text-align:right;font-variant-numeric:tabular-nums}
+.rp-name{display:flex;align-items:center;gap:9px;font-weight:700;color:#2b3d32}
+.rp-top{display:none;margin-left:6px}
+.rp-top.show{display:inline-flex}
+@media(min-width:768px) and (max-width:1199px){.rp-data{min-width:720px}}
+@media(max-width:767px){
+  .rp-data thead{display:none}
+  .rp-data,.rp-data tbody,.rp-data tr,.rp-data td{display:block;width:100%}
+  .rp-data tbody tr{padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(20,40,28,.04)}
+  .rp-data tbody td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border:0;border-bottom:1px dashed #e6ebe5;text-align:right;white-space:normal}
+  .rp-data tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.8px;color:#9aa49c;text-align:left}
+  .rp-data tbody td.rp-first{padding:2px 0 12px;border-bottom:1px solid var(--line)}
+  .rp-data tbody td.rp-first::before{display:none}
+  .rp-data tbody td:last-child{border-bottom:0}
+}
+
+/* ---------- Empty ---------- */
+.rp-empty{display:grid;justify-items:center;gap:6px;text-align:center;padding:36px 16px;color:#8a958e;font-size:12px;border:1px dashed #c7d2c8;border-radius:12px;background:#f8faf7}
+.rp-empty i{font-size:24px;color:var(--pine-700)}
+.rp-page .alert{border-radius:12px;font-size:12px}
+
+/* ---------- Modals ---------- */
+.rp-modal .modal-footer .btn{min-height:40px}
+@media(max-width:575px){.rp-modal .modal-footer{flex-wrap:nowrap}.rp-modal .modal-footer .btn{flex:1 1 0}}
+
+@media(prefers-reduced-motion:reduce){.rp-page *{transition:none!important;animation:none!important}}
+@media print{.rp-bar,.rp-head .heading-actions{display:none!important}}
+</style>
+
+<div class="page-container rp-page">
+
+  <!-- Heading -->
+  <div class="page-heading rp-head">
+    <div>
+      <div class="eyebrow">BUSINESS INSIGHTS</div>
+      <h1>Reports</h1>
+      <p>Understand sales, service performance and what drives your business.</p>
+      <span class="rp-scope"><i class="bi bi-building"></i><span>{% if workspace_organisation_scope %}All Outlets · Organisation Overview{% else %}{{ request.workspace_outlet.name }} · Outlet Overview{% endif %}</span></span>
+    </div>
+    <div class="heading-actions">
+      <button class="btn btn-light-soft" type="button" data-bs-toggle="modal" data-bs-target="#reportScheduleModal"><i class="bi bi-calendar-plus"></i> Schedule report</button>
+    </div>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="rp-bar">
+    <button class="rp-range" type="button" data-bs-toggle="modal" data-bs-target="#reportFilterModal" aria-label="Choose reporting dates">
+      <i class="bi bi-calendar3"></i>
+      <span>{% if error %}Invalid date range{% else %}{{ first|date:'d M Y' }} &mdash; {{ last|date:'d M Y' }}{% endif %}</span>
+      <i class="bi bi-chevron-down"></i>
+    </button>
+    <div class="rp-bar-actions">
+      {% if can_export and not error %}<button class="btn btn-light-soft" type="button" data-bs-toggle="modal" data-bs-target="#reportExportModal"><i class="bi bi-download"></i> Export report</button>{% endif %}
+      <button class="btn btn-primary-soft" type="button" data-bs-toggle="modal" data-bs-target="#reportFilterModal"><i class="bi bi-sliders"></i> Filters</button>
+    </div>
+  </div>
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+
+  <!-- KPI cards -->
+  <div class="stats-grid rp-stats">
+    <article class="stat-card">
+      <div class="stat-top"><span>Gross revenue</span><i class="stat-icon mint bi bi-currency-rupee"></i></div>
+      <strong>{% for r in totals %}{{ r.currency }} {{ r.billed|floatformat:'2g' }}{% if not forloop.last %}<br>{% endif %}{% empty %}0.00{% endfor %}</strong>
+      <div class="stat-foot">
+        {% if totals|length == 1 %}{% with r=totals.0 %}{% if r.billed_change != None %}<b class="{% if r.billed_change >= 0 %}positive{% else %}text-danger{% endif %}">{% if r.billed_change >= 0 %}<i class="bi bi-arrow-up-right"></i>{% else %}<i class="bi bi-arrow-down-right"></i>{% endif %} {{ r.billed_change|floatformat:1 }}%</b><span>vs. previous period</span>{% else %}<span>After discounts, including tax</span>{% endif %}{% endwith %}{% else %}<span>After discounts, including tax</span>{% endif %}
+      </div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-top"><span>Net sales</span><i class="stat-icon blue bi bi-graph-up-arrow"></i></div>
+      <strong>{% for r in totals %}{{ r.currency }} {{ r.net|floatformat:'2g' }}{% if not forloop.last %}<br>{% endif %}{% empty %}0.00{% endfor %}</strong>
+      <div class="stat-foot">
+        {% if totals|length == 1 %}{% with r=totals.0 %}{% if r.net_change != None %}<b class="{% if r.net_change >= 0 %}positive{% else %}text-danger{% endif %}">{% if r.net_change >= 0 %}<i class="bi bi-arrow-up-right"></i>{% else %}<i class="bi bi-arrow-down-right"></i>{% endif %} {{ r.net_change|floatformat:1 }}%</b><span>vs. previous period</span>{% else %}<span>Billed amount excluding GST and cess</span>{% endif %}{% endwith %}{% else %}<span>Billed amount excluding GST and cess</span>{% endif %}
+      </div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-top"><span>Total orders</span><i class="stat-icon violet bi bi-receipt"></i></div>
+      <strong>{{ count|default:0 }}</strong>
+      <div class="stat-foot">
+        {% if order_change != None %}<b class="{% if order_change >= 0 %}positive{% else %}text-danger{% endif %}">{% if order_change >= 0 %}<i class="bi bi-arrow-up-right"></i>{% else %}<i class="bi bi-arrow-down-right"></i>{% endif %} {{ order_change|floatformat:1 }}%</b><span>vs. previous period</span>{% else %}<span>Completed orders</span>{% endif %}
+      </div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-top"><span>Average order</span><i class="stat-icon amber bi bi-basket"></i></div>
+      <strong>{% for r in totals %}{{ r.currency }} {{ r.average|floatformat:'2g' }}{% if not forloop.last %}<br>{% endif %}{% empty %}0.00{% endfor %}</strong>
+      <div class="stat-foot">
+        {% if totals|length == 1 %}{% with r=totals.0 %}{% if r.average_change != None %}<b class="{% if r.average_change >= 0 %}positive{% else %}text-danger{% endif %}">{% if r.average_change >= 0 %}<i class="bi bi-arrow-up-right"></i>{% else %}<i class="bi bi-arrow-down-right"></i>{% endif %} {{ r.average_change|floatformat:1 }}%</b><span>vs. previous period</span>{% else %}<span>Per completed order</span>{% endif %}{% endwith %}{% else %}<span>Per completed order, by currency</span>{% endif %}
+      </div>
+    </article>
+  </div>
+
+  <div class="rp-grid">
+    <!-- ================= MAIN ================= -->
+    <div class="rp-main">
+
+      <!-- Revenue performance (canvas hooks are used by the shared UI-kit script) -->
+      <section class="panel">
+        <div class="panel-head"><div><h3>Revenue performance</h3><p>Billed sales trend for the selected period</p></div></div>
+        {% for series in chart_data %}
+        <div class="rp-grp">
+          {% if chart_data|length > 1 %}<div class="rp-grp-head"><span class="rp-cur">{{ series.currency }}</span></div>{% endif %}
+          <div class="rp-canvas is-tall">
+            <canvas id="reportRevenueChart{% if not forloop.first %}{{ forloop.counter }}{% endif %}" data-live-report-chart aria-label="Revenue performance in {{ series.currency }}" role="img"></canvas>
+          </div>
+          <details hidden data-report-chart-fallback>
+            <summary>View chart data ({{ series.currency }})</summary>
+            <div class="table-responsive">
+              <table class="table app-table">
+                <thead><tr><th>Date</th><th>Amount</th></tr></thead>
+                <tbody>
+                  {% for daily in trend %}{% if daily.currency == series.currency %}{% for point in daily.points %}<tr><td>{{ point.label }}</td><td>{{ series.currency }} {{ point.value|floatformat:2 }}</td></tr>{% endfor %}{% endif %}{% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+        {% empty %}
+        <div class="rp-empty"><i class="bi bi-bar-chart"></i>No completed sales in this period.</div>
+        {% endfor %}
+      </section>
+
+      <!-- Change vs previous period (single currency only) -->
+      {% if totals|length == 1 %}{% with r=totals.0 %}{% if r.billed_change != None or r.net_change != None or order_change != None or r.average_change != None %}
+      <section class="panel">
+        <div class="panel-head"><div><h3>Change vs previous period</h3><p>How each headline metric moved compared with the period of equal length before it.</p></div></div>
+        <div class="rp-chart-box" data-rp-delta data-billed="{{ r.billed_change|default_if_none:''|unlocalize }}" data-net="{{ r.net_change|default_if_none:''|unlocalize }}" data-orders="{{ order_change|default_if_none:''|unlocalize }}" data-average="{{ r.average_change|default_if_none:''|unlocalize }}">
+          <div class="rp-canvas is-sm"><canvas role="img" aria-label="Percentage change versus previous period for revenue, net sales, orders and average order"></canvas></div>
+        </div>
+      </section>
+      {% endif %}{% endwith %}{% endif %}
+
+      <div class="rp-duo">
+        <!-- Sales by channel -->
+        <section class="panel">
+          <div class="panel-head"><div><h3>Sales by channel</h3><p>Revenue contribution</p></div></div>
+          {% regroup channels|dictsort:"currency" by currency as channel_groups %}
+          {% for group in channel_groups %}
+          <div class="rp-grp" data-rp-channel data-currency="{{ group.grouper }}">
+            {% if channel_groups|length > 1 %}<div class="rp-grp-head"><span class="rp-cur">{{ group.grouper }}</span></div>{% endif %}
+            <div class="rp-canvas is-sm"><canvas role="img" aria-label="Doughnut chart of billed sales by channel in {{ group.grouper }}"></canvas></div>
+            <div class="rp-list">
+              {% for r in group.list %}
+              <div class="rp-row" data-mode="{{ r.mode }}" data-label="{{ r.label }}" data-billed="{{ r.billed|unlocalize }}" data-orders="{{ r.orders|unlocalize }}">
+                <span class="rp-swatch"></span>
+                <div class="rp-row-name">{{ r.label }}<small>{{ r.orders }} orders</small></div>
+                <div class="rp-row-val">{{ r.currency }} {{ r.billed|floatformat:'2g' }}<small>{{ r.share }}% of billed sales</small></div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% empty %}
+          <div class="rp-empty"><i class="bi bi-pie-chart"></i>No channel activity.</div>
+          {% endfor %}
+        </section>
+
+        <!-- Top categories -->
+        <section class="panel">
+          <div class="panel-head"><div><h3>Top categories</h3><p>By net sales (current categories)</p></div></div>
+          {% regroup categories by order__currency as currency_groups %}
+          {% for group in currency_groups %}
+          <div class="rp-grp" data-rp-category data-currency="{{ group.grouper }}">
+            {% if currency_groups|length > 1 %}<div class="rp-grp-head"><span class="rp-cur">{{ group.grouper }}</span></div>{% endif %}
+            <div class="rp-canvas" data-cat-canvas><canvas role="img" aria-label="Bar chart of top categories by net sales in {{ group.grouper }}"></canvas></div>
+            <div class="rp-list">
+              {% for r in group.list %}
+              <div class="rp-row" data-name="{{ r.item__category__name }}" data-net="{{ r.net|unlocalize }}">
+                <span class="rp-rank">{{ forloop.counter|stringformat:'02d' }}</span>
+                <div class="rp-row-name">{{ r.item__category__name }}</div>
+                <div class="rp-row-val">{{ group.grouper }} {{ r.net|floatformat:'2g' }}</div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% empty %}
+          <div class="rp-empty"><i class="bi bi-grid"></i>No item sales recorded.</div>
+          {% endfor %}
+        </section>
+      </div>
+    </div>
+
+    <!-- ================= SIDE ================= -->
+    <div class="rp-side">
+      <section class="panel">
+        <div class="panel-head"><div><h3>Sales summary</h3><p>{{ first|date:'d M Y' }} &mdash; {{ last|date:'d M Y' }}</p></div></div>
+        {% for r in totals %}
+        <div class="rp-sum-grp">
+          <div class="rp-metric"><small>Gross sales (billed)</small><b>{{ r.currency }} {{ r.billed|floatformat:'2g' }}</b></div>
+          <div class="rp-line"><span>Discounts (already applied)</span><b>{{ r.currency }} {{ r.discounts|floatformat:2 }}</b></div>
+          <div class="rp-line"><span>Recorded GST &amp; cess</span><b>{{ r.currency }} {{ r.tax|floatformat:2 }}</b></div>
+          <div class="rp-line"><span>Provider refunds</span><b>{{ r.currency }} {{ r.refunded|floatformat:2 }}</b></div>
+          <div class="rp-line"><span>Collections after refunds</span><b>{{ r.currency }} {{ r.collected|floatformat:2 }}</b></div>
+          <div class="rp-line is-total"><span>Net sales (excluding tax)</span><b>{{ r.currency }} {{ r.net|floatformat:'2g' }}</b></div>
+        </div>
+        {% empty %}
+        <div class="rp-empty"><i class="bi bi-receipt"></i>No completed sales to summarize.</div>
+        {% endfor %}
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><div><h3>Operational pulse</h3><p>Service performance</p></div></div>
+        <div class="rp-pulse">
+          <div class="rp-tile"><div><span>Average prep time</span><b>{% if prep_count %}{{ prep_minutes|floatformat:1 }} min{% else %}&mdash;{% endif %}</b><small>{{ prep_count }} timed tickets</small></div><i class="bi bi-stopwatch" style="font-size:22px;color:var(--pine-700)"></i></div>
+          <div class="rp-tile">
+            <div><span>Order completion</span><b>{% if cohort.placed %}{{ completion|floatformat:1 }}%{% else %}&mdash;{% endif %}</b><small>{{ cohort.finished }} of {{ cohort.placed }} orders created (includes drafts)</small></div>
+            {% if cohort.placed %}<div class="rp-ring" data-rp-ring data-finished="{{ cohort.finished|unlocalize }}" data-placed="{{ cohort.placed|unlocalize }}"><canvas role="img" aria-label="Order completion {{ completion|floatformat:1 }} percent"></canvas></div>{% endif %}
+          </div>
+          <div class="rp-tile"><div><span>Table turnover</span><b>&mdash;</b><small>Seating history not tracked</small></div><i class="bi bi-grid-3x3-gap" style="font-size:22px;color:var(--muted)"></i></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Outlet performance -->
+  {% if comparison %}
+  <section class="panel mt-3">
+    <div class="panel-head"><div><h3>Outlet performance</h3><p>Compare authorized outlets. Each currency is charted on its own scale.</p></div></div>
+    {% regroup comparison|dictsort:"currency" by currency as outlet_groups %}
+    {% for group in outlet_groups %}
+    <div class="rp-grp" data-rp-outlets data-currency="{{ group.grouper }}">
+      <div class="rp-grp-head"><span class="rp-cur">{{ group.grouper|default:'—' }}</span><span class="rp-grp-note">{{ group.list|length }} outlet{{ group.list|length|pluralize }} compared</span></div>
+      <div class="rp-kpi-row">
+        <div class="rp-mini"><small>Total billed</small><strong data-kpi="total">—</strong></div>
+        <div class="rp-mini"><small>Completed orders</small><strong data-kpi="orders">—</strong><em data-kpi="orders-note"></em></div>
+        <div class="rp-mini"><small>Top outlet</small><strong data-kpi="top">—</strong><em data-kpi="top-note"></em></div>
+      </div>
+      <div class="rp-chart-grid">
+        <div class="rp-chart-box"><h6>Billed vs net sales</h6><p>Gross billed value and net sales (excluding tax) per outlet.</p><div class="rp-canvas" data-chart="bar"><canvas role="img" aria-label="Grouped bar chart of billed and net sales by outlet in {{ group.grouper }}"></canvas></div></div>
+        <div class="rp-chart-box"><h6>Share of billed sales</h6><p>Each outlet’s contribution to the total.</p><div class="rp-canvas" data-chart="donut"><canvas role="img" aria-label="Doughnut chart of each outlet’s share of billed sales in {{ group.grouper }}"></canvas></div></div>
+      </div>
+      <div class="rp-tablewrap table-responsive">
+        <table class="table app-table rp-data">
+          <thead><tr><th>OUTLET</th><th class="num">ORDERS</th><th class="num">BILLED</th><th class="num">NET SALES</th><th class="num">AVG ORDER</th><th class="num">SHARE</th></tr></thead>
+          <tbody>
+          {% for r in group.list %}
+          <tr data-name="{{ r.name }}" data-billed="{{ r.billed|unlocalize }}" data-net="{{ r.net|unlocalize }}" data-orders="{{ r.orders|unlocalize }}" data-average="{{ r.average|unlocalize }}">
+            <td class="rp-first" data-label="OUTLET"><div class="rp-name"><span class="rp-swatch"></span><span>{{ r.name }}</span><span class="badge-soft info rp-top">Top</span></div></td>
+            <td class="num" data-label="ORDERS">{{ r.orders }}</td>
+            <td class="num" data-label="BILLED"><b>{{ r.billed|floatformat:'2g' }}</b></td>
+            <td class="num" data-label="NET SALES">{{ r.net|floatformat:'2g' }}</td>
+            <td class="num" data-label="AVG ORDER">{{ r.average|floatformat:'2g' }}</td>
+            <td class="num" data-label="SHARE"><span class="badge-soft secondary" data-share>—</span></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <footer class="app-footer"><span>&copy; 2026 VersaBill Technologies</span><span>Built for better business <i class="bi bi-heart-fill"></i></span></footer>
+</div>
+
+<!-- Dialogs -->
+<div class="modal fade rp-modal" id="reportFilterModal" tabindex="-1" aria-labelledby="reportFilterTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content app-modal">
+    <form method="get" action="{% url 'main:reports' %}">
+      <div class="modal-header"><h5 class="modal-title" id="reportFilterTitle">Report filters</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <label for="reportStart" class="form-label">From date</label>
+        <input class="form-control" id="reportStart" name="start" type="date" value="{{ start }}" required>
+        <label for="reportEnd" class="form-label mt-3">To date</label>
+        <input class="form-control" id="reportEnd" name="end" type="date" value="{{ end }}" required>
+        <p class="text-muted mt-3 mb-0">Maximum 366 days. Sales are grouped by completion date in IST.</p>
+      </div>
+      <div class="modal-footer"><a class="btn btn-light-soft" href="{% url 'main:reports' %}">Reset</a><button class="btn btn-primary-soft" type="submit">Apply filters</button></div>
+    </form>
+  </div></div>
+</div>
+{% if can_export and not error %}
+<div class="modal fade rp-modal" id="reportExportModal" tabindex="-1" aria-labelledby="reportExportTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content app-modal">
+    <div class="modal-header"><h5 class="modal-title" id="reportExportTitle">Export report?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">Download the sales summary grouped by outlet and currency for the selected dates.</div>
+    <div class="modal-footer"><button class="btn btn-light-soft" type="button" data-bs-dismiss="modal">Cancel</button><a class="btn btn-primary-soft" href="?start={{ start|urlencode }}&amp;end={{ end|urlencode }}&amp;export=1">Download CSV</a></div>
+  </div></div>
+</div>
+{% endif %}
+<div class="modal fade rp-modal" id="reportScheduleModal" tabindex="-1" aria-labelledby="reportScheduleTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content app-modal">
+    <div class="modal-header"><h5 class="modal-title" id="reportScheduleTitle">Schedule report</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">Automatic report delivery is not configured yet. You can export the current report manually.</div>
+    <div class="modal-footer"><button class="btn btn-light-soft" type="button" data-bs-dismiss="modal">Close</button></div>
+  </div></div>
+</div>
+
+{{ chart_data|json_script:'live-report-chart-data' }}
+<noscript><p class="text-muted">Enable JavaScript to display the charts. All report figures are also shown as text.</p></noscript>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  'use strict';
+  const PALETTE = ['#315b49', '#c7df68', '#8eadd0', '#e5b563', '#7663a7', '#b85c55', '#5aa27a', '#6b7f94'];
+  const MODE_COLORS = {dine_in: '#315b49', dinein: '#315b49', dine: '#315b49', takeaway: '#c7df68', delivery: '#8eadd0'};
+  const nf = new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const cf = new Intl.NumberFormat('en-IN', {notation: 'compact', maximumFractionDigits: 1});
+  const num = v => parseFloat(v) || 0;
+  const tip = {backgroundColor: '#11271f', padding: 10, cornerRadius: 10};
+  const legend = pos => ({position: pos, labels: {usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 12}});
+  const trunc = (l, n) => { l = String(l); return l.length > n ? l.slice(0, n - 1) + '…' : l; };
+  const setKpi = (root, k, v) => { const el = root.querySelector('[data-kpi="' + k + '"]'); if (el) el.textContent = v; };
+  const pct = (a, b) => b > 0 ? (a / b * 100).toFixed(1) + '%' : '0.0%';
+
+  function donut(canvas, labels, values, colors, cur, total) {
+    return new Chart(canvas, {
+      type: 'doughnut',
+      data: {labels, datasets: [{data: values, backgroundColor: colors, borderColor: '#fff', borderWidth: 3, hoverOffset: 6}]},
+      options: {responsive: true, maintainAspectRatio: false, cutout: '66%',
+        plugins: {legend: legend('bottom'), tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.label + ': ' + cur + ' ' + nf.format(c.parsed) + ' (' + pct(c.parsed, total) + ')'}})}}
+    });
+  }
+
+  function run() {
+    Chart.defaults.font.family = "'DM Sans', sans-serif";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#66756b';
+
+    /* Change vs previous period: diverging bars */
+    document.querySelectorAll('[data-rp-delta]').forEach(box => {
+      const items = [['Gross revenue', box.dataset.billed], ['Net sales', box.dataset.net], ['Total orders', box.dataset.orders], ['Average order', box.dataset.average]]
+        .filter(i => i[1] !== '' && !isNaN(parseFloat(i[1]))).map(i => ({l: i[0], v: parseFloat(i[1])}));
+      if (!items.length) { box.closest('.panel').hidden = true; return; }
+      new Chart(box.querySelector('canvas'), {
+        type: 'bar',
+        data: {labels: items.map(i => i.l), datasets: [{data: items.map(i => i.v), backgroundColor: items.map(i => i.v >= 0 ? '#315b49' : '#b85c55'), borderRadius: 8, borderSkipped: false, maxBarThickness: 26}]},
+        options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + (c.parsed.x >= 0 ? '+' : '') + c.parsed.x.toFixed(1) + '% vs previous period'}})},
+          scales: {x: {grid: {color: '#eef1ed'}, border: {display: false}, ticks: {callback: v => v + '%', maxTicksLimit: 7}}, y: {grid: {display: false}, border: {display: false}}}}
+      });
+    });
+
+    /* Channels: doughnut per currency */
+    document.querySelectorAll('[data-rp-channel]').forEach(g => {
+      const cur = g.dataset.currency || '';
+      const rows = [...g.querySelectorAll('.rp-row')].map((el, i) => ({el, label: el.dataset.label, mode: (el.dataset.mode || '').toLowerCase(), v: num(el.dataset.billed), color: MODE_COLORS[(el.dataset.mode || '').toLowerCase()] || PALETTE[i % PALETTE.length]}));
+      if (!rows.length) return;
+      rows.forEach(r => { const sw = r.el.querySelector('.rp-swatch'); if (sw) sw.style.background = r.color; });
+      const total = rows.reduce((a, r) => a + r.v, 0);
+      donut(g.querySelector('canvas'), rows.map(r => r.label), rows.map(r => r.v), rows.map(r => r.color), cur, total);
+    });
+
+    /* Categories: horizontal bars per currency */
+    document.querySelectorAll('[data-rp-category]').forEach(g => {
+      const cur = g.dataset.currency || '';
+      const rows = [...g.querySelectorAll('.rp-row')].map(el => ({n: el.dataset.name, v: num(el.dataset.net)}));
+      if (!rows.length) return;
+      const box = g.querySelector('[data-cat-canvas]');
+      box.style.height = Math.max(200, rows.length * 40 + 60) + 'px';
+      new Chart(box.querySelector('canvas'), {
+        type: 'bar',
+        data: {labels: rows.map(r => r.n), datasets: [{label: 'Net sales', data: rows.map(r => r.v), backgroundColor: rows.map((r, i) => i === 0 ? '#315b49' : '#8fb09b'), borderRadius: 8, borderSkipped: false, maxBarThickness: 24}]},
+        options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + cur + ' ' + nf.format(c.parsed.x)}})},
+          scales: {x: {beginAtZero: true, grid: {color: '#eef1ed'}, border: {display: false}, ticks: {callback: v => cf.format(v), maxTicksLimit: 5}},
+                   y: {grid: {display: false}, border: {display: false}, ticks: {callback: function (v) { return trunc(this.getLabelForValue(v), 16); }}}}}
+      });
+    });
+
+    /* Completion ring */
+    document.querySelectorAll('[data-rp-ring]').forEach(el => {
+      const fin = num(el.dataset.finished), placed = num(el.dataset.placed);
+      new Chart(el.querySelector('canvas'), {
+        type: 'doughnut',
+        data: {labels: ['Finished', 'Not finished'], datasets: [{data: [fin, Math.max(placed - fin, 0)], backgroundColor: ['#315b49', '#e7eee8'], borderWidth: 0}]},
+        options: {responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: {legend: {display: false}, tooltip: tip}}
+      });
+    });
+
+    /* Outlet comparison */
+    document.querySelectorAll('[data-rp-outlets]').forEach(g => {
+      const cur = g.dataset.currency || '';
+      const rows = [...g.querySelectorAll('tbody tr[data-name]')].map((tr, i) => ({tr, name: tr.dataset.name, color: PALETTE[i % PALETTE.length], billed: num(tr.dataset.billed), net: num(tr.dataset.net), ord: num(tr.dataset.orders), avg: num(tr.dataset.average)}));
+      if (!rows.length) return;
+      const total = rows.reduce((a, r) => a + r.billed, 0), ords = rows.reduce((a, r) => a + r.ord, 0);
+      const top = rows.reduce((a, r) => r.billed > a.billed ? r : a, rows[0]);
+      setKpi(g, 'total', cur + ' ' + nf.format(total));
+      setKpi(g, 'orders', String(ords));
+      setKpi(g, 'orders-note', ords > 0 ? 'Avg ' + cur + ' ' + nf.format(total / ords) + ' / order' : '');
+      setKpi(g, 'top', top.name);
+      setKpi(g, 'top-note', pct(top.billed, total) + ' of billed sales');
+      rows.forEach(r => {
+        const sw = r.tr.querySelector('.rp-swatch'); if (sw) sw.style.background = r.color;
+        const sh = r.tr.querySelector('[data-share]'); if (sh) sh.textContent = pct(r.billed, total);
+      });
+      const tb = top.tr.querySelector('.rp-top'); if (tb && rows.length > 1) tb.classList.add('show');
+      const barBox = g.querySelector('[data-chart="bar"]'), donutBox = g.querySelector('[data-chart="donut"]');
+      if (barBox) {
+        barBox.style.height = Math.max(240, rows.length * 62 + 80) + 'px';
+        new Chart(barBox.querySelector('canvas'), {
+          type: 'bar',
+          data: {labels: rows.map(r => r.name), datasets: [
+            {label: 'Billed', data: rows.map(r => r.billed), backgroundColor: '#315b49', borderRadius: 6, borderSkipped: false, maxBarThickness: 18},
+            {label: 'Net sales', data: rows.map(r => r.net), backgroundColor: '#c7df68', borderRadius: 6, borderSkipped: false, maxBarThickness: 18}]},
+          options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+            plugins: {legend: Object.assign(legend('top'), {align: 'end'}), tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.dataset.label + ': ' + cur + ' ' + nf.format(c.parsed.x), footer: it => { const r = rows[it[0].dataIndex]; return r.ord + ' orders · Avg ' + cur + ' ' + nf.format(r.avg); }}})},
+            scales: {x: {beginAtZero: true, grid: {color: '#eef1ed'}, border: {display: false}, ticks: {callback: v => cf.format(v), maxTicksLimit: 6}},
+                     y: {grid: {display: false}, border: {display: false}, ticks: {callback: function (v) { return trunc(this.getLabelForValue(v), 18); }}}}}
+        });
+      }
+      if (donutBox) donut(donutBox.querySelector('canvas'), rows.map(r => r.name), rows.map(r => r.billed), rows.map(r => r.color), cur, total);
+    });
+  }
+
+  if (!document.querySelector('[data-rp-delta],[data-rp-channel],[data-rp-category],[data-rp-ring],[data-rp-outlets]')) return;
+  if (window.Chart) run();
+  else {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+    sc.onload = run;
+    document.head.appendChild(sc);
+  }
+});
+</script>
+{% endblock content %}

@@ -1,0 +1,181 @@
+{% load l10n %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ data.document_type|default:'Sales receipt' }} {{ invoice.number }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #f5f6f2; color: #46534a; }
+        .tools { margin: 16px auto; text-align: center; font: 12px Arial, sans-serif; padding: 0 12px; }
+        .tools button { background: #18392f; color: white; border: 0; border-radius: 8px; padding: 10px 20px; cursor: pointer; }
+        .tools button:disabled { opacity: .5; cursor: not-allowed; }
+        .sheet { width: 280px; max-width: calc(100% - 20px); margin: 12px auto; padding: 20px 17px; background: white; box-shadow: 0 5px 20px #203a2b14; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+        .sheet[data-paper="58mm"] { width: 215px; font-size: 10px; padding: 14px 10px; }
+        .sheet[data-paper="A5"] { width: 360px; }
+        .sheet[data-paper="A4"] { width: 420px; }
+        .r-brand, .r-footer { text-align: center; }
+        .r-brand h1 { font: 800 14px/1.4 Arial, sans-serif; letter-spacing: 2px; color: #1d3027; text-transform: uppercase; margin: 0 0 6px; }
+        .r-brand p, .r-footer { margin: 0; color: #6c7970; font-size: .95em; }
+        .r-brand img { max-width: 60px; max-height: 44px; object-fit: contain; margin-bottom: 6px; }
+        .r-divider { border-top: 1px dashed #aab4ac; margin: 10px 0; }
+        .r-row { display: flex; justify-content: space-between; gap: 6px; margin: 4px 0; }
+        .r-row > :last-child { text-align: right; }
+        .amount { white-space: nowrap; }
+        table { width: 100%; border-collapse: collapse; font: inherit; }
+        th, td { text-align: left; vertical-align: top; padding: 3px 0; }
+        th:last-child, td:last-child { text-align: right; padding-left: 6px; }
+        .r-total { font-weight: 800; font-size: 1.18em; color: #1d3027; }
+        .tax-detail { font-size: .86em; line-height: 1.4; }
+        .notice { font-size: .9em; text-align: center; }
+        .classic { border: 3px double #9fb0a4; font-family: Georgia, serif; }
+        .classic .r-divider, .professional .r-divider { border-top-style: solid; }
+        .professional { font-family: Arial, sans-serif; border-top: 4px solid #315b49; }
+        .professional .r-total { background: #eef3ed; padding: 5px; }
+        .copy { display: none; }
+        @page { size: {% if settings.paper_size == 'A4' %}A4{% elif settings.paper_size == 'A5' %}A5{% else %}auto{% endif %}; margin: {% if settings.paper_size == 'A4' or settings.paper_size == 'A5' %}8mm{% else %}0{% endif %}; }
+        @media print {
+            body { background: white; }
+            .tools { display: none !important; }
+            .sheet { width: 72mm; max-width: 100%; margin: 0 auto; padding: 2mm; box-shadow: none; font-size: 9pt; color: black; break-after: page; }
+            .sheet[data-paper="58mm"] { width: 48mm; padding: 1mm; font-size: 8pt; }
+            .sheet[data-paper="A4"], .sheet[data-paper="A5"] { width: 100%; font-size: 10pt; }
+            .sheet:last-of-type { break-after: auto; }
+            .r-brand h1, .r-brand p, .r-footer, .r-total { color: black; }
+            .copy { display: block; }
+            tr, .r-row, header { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tools">
+        <form method="post" id="printForm">
+            {% csrf_token %}
+            <button type="submit" {% if blocked or invoice.print_requests and not settings.allow_reprint %}disabled{% endif %}>
+                {% if invoice.print_requests %}Reprint{% else %}Print bill{% endif %}
+            </button>
+        </form>
+        {% if blocked or invoice.print_requests and not settings.allow_reprint %}
+            <p>Reprinting is disabled by outlet policy.</p>
+        {% elif settings.print_method == 'automatic' %}
+            <p>Browser printing is used until a local printer bridge is connected.</p>
+        {% else %}
+            <p>{{ settings.paper_size }} · Select matching printer paper.</p>
+        {% endif %}
+    </div>
+
+    {% with gst=data.billing_mode %}
+    <article class="sheet {{ settings.template_style }}" data-paper="{{ settings.paper_size|default:'80mm' }}" id="receiptSheet">
+        {% if duplicate and settings.duplicate_watermark %}
+            <p class="notice"><strong>DUPLICATE COPY</strong></p>
+        {% endif %}
+        <header class="r-brand">
+            {% if settings.logo_url %}
+                <img src="{{ settings.logo_url }}" alt="Business logo">
+            {% endif %}
+            <h1>{% firstof data.seller.organisation data.seller.legal_name %}</h1>
+            {% if gst == 'gst' and not legacy and data.seller.legal_name and data.seller.legal_name != data.seller.organisation %}
+                <p>{{ data.seller.legal_name }}</p>
+            {% endif %}
+            {% if settings.header_message %}<p>{{ settings.header_message }}</p>{% endif %}
+            {% if settings.show_address or gst == 'gst' and not legacy %}
+                <p>{% firstof data.seller.registered_address data.seller.address %}</p>
+            {% endif %}
+            {% firstof data.seller.phone data.seller.phone_number order.outlet.phone_number order.organisation.phone_number as business_phone %}
+            {% if business_phone %}<p>{{ business_phone }}</p>{% endif %}
+            {% if settings.show_gstin or gst == 'gst' and not legacy %}
+                {% if data.seller.gstin %}<p>GSTIN: {{ data.seller.gstin }}</p>{% endif %}
+            {% endif %}
+            {% if gst == 'gst' and not legacy %}<p><strong>TAX INVOICE</strong></p>{% endif %}
+        </header>
+        <div class="r-divider"></div>
+        {% if legacy %}
+            <p class="notice">Historical receipt — not a tax invoice.</p>
+            <div class="r-row"><span>Order: {{ data.order_number|default:order.pk }}</span><span>{{ order.completed_at|date:'d/m/Y' }}</span></div>
+        {% else %}
+            <div class="r-row"><span>Bill No: {{ invoice.number }}</span><span>{{ invoice.issued_at|date:'d/m/Y' }}</span></div>
+        {% endif %}
+        {% if settings.show_customer or gst == 'gst' and not legacy and data.customer.gstin %}
+            <div>Customer: {{ data.customer.name|default:'Walk-in Customer' }}</div>
+            {% if settings.show_customer and data.customer.phone %}<div>{{ data.customer.phone }}</div>{% endif %}
+            {% if gst == 'gst' and not legacy and data.customer.gstin %}
+                <div>GSTIN: {{ data.customer.gstin }}</div>
+                <div>{{ data.customer.address }}</div>
+            {% endif %}
+        {% endif %}
+        <div class="r-divider"></div>
+        <table>
+            <thead><tr><th>Item</th><th>Amount</th></tr></thead>
+            <tbody>
+                {% for line in data.lines %}
+                    <tr>
+                        <td>
+                            {{ line.item_name }} × {{ line.quantity|floatformat:'-3' }}
+                            {% if gst == 'gst' and not legacy %}
+                                <div class="tax-detail">Rate {{ line.unit_price|floatformat:2 }}</div>
+                                
+                                {% if line.cess_amount|floatformat:'2u' != '0.00' %}<div class="tax-detail">Cess {{ line.cess_amount|floatformat:2 }} ({{ line.cess_rate }}%)</div>{% endif %}
+                            {% endif %}
+                        </td>
+                        <td class="amount"><strong>{% if data.currency == 'INR' %}₹{% else %}{{ data.currency }} {% endif %}{{ line.subtotal|floatformat:2 }}</strong></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="r-divider"></div>
+        {% with currency=data.currency %}
+            <div class="r-row"><span>Subtotal</span><strong class="amount">{% if currency == 'INR' %}₹{% else %}{{ currency }} {% endif %}{{ data.subtotal|floatformat:2 }}</strong></div>
+            {% if data.packaging|floatformat:'2u' != '0.00' %}<div class="r-row"><span>Packaging</span><strong>{{ data.packaging|floatformat:2 }}</strong></div>{% endif %}
+            {% if data.discount|floatformat:'2u' != '0.00' %}<div class="r-row"><span>Discount</span><strong>−{{ data.discount|floatformat:2 }}</strong></div>{% endif %}
+            {% if settings.show_tax or gst == 'gst' and not legacy %}
+                {% if gst == 'gst' or data.gst_amount|floatformat:'2u' != '0.00' %}
+                    <div class="r-row">
+                        <span>GST</span>
+                        <strong>{{ data.gst_amount|floatformat:2 }}</strong>
+                    </div>
+                {% endif %}
+                {% if data.cess_amount|floatformat:'2u' != '0.00' %}
+                    <div class="r-row"><span>Cess</span><strong>{{ data.cess_amount|floatformat:2 }}</strong></div>
+                {% endif %}
+            {% endif %}
+            {% if data.price_mode == 'inclusive' and gst == 'gst' %}<div class="tax-detail">Taxes included in prices.</div>{% endif %}
+            <div class="r-row r-total"><span>TOTAL</span><span class="amount">{% if currency == 'INR' %}₹{% else %}{{ currency }} {% endif %}{{ data.total|floatformat:2 }}</span></div>
+        {% endwith %}
+        <!-- <div class="r-divider"></div> -->
+        {% if gst == 'gst' and not legacy %}
+            
+            <!-- <div class="tax-detail">Authorised signature: __________</div> -->
+        {% endif %}
+        {% if settings.footer_message %}
+            <div class="r-divider"></div>
+            <footer class="r-footer">{{ settings.footer_message }}</footer>
+        {% endif %}
+    </article>
+    {% endwith %}
+
+    <script>
+        (() => {
+            const form = document.getElementById('printForm');
+            form.addEventListener('submit', () => {
+                form.querySelector('button').disabled = true;
+            });
+            {% if printing and not blocked %}
+                window.addEventListener('load', () => {
+                    const sheet = document.getElementById('receiptSheet');
+                    const copies = Math.max(1, Math.min(5, Number('{{ settings.number_of_copies|unlocalize }}') || 1));
+                    for (let i = 1; i < copies; i++) {
+                        const copy = sheet.cloneNode(true);
+                        copy.removeAttribute('id');
+                        copy.classList.add('copy');
+                        document.body.append(copy);
+                    }
+                    window.print();
+                }, { once: true });
+            {% elif auto and not blocked %}
+                window.addEventListener('load', () => form.requestSubmit(), { once: true });
+            {% endif %}
+        })();
+    </script>
+</body>
+</html>

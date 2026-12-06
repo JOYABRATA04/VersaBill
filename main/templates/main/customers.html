@@ -1,0 +1,550 @@
+{% extends 'main/base.html' %}
+{% block title %}Customers | VersaBill{% endblock %}
+{% block content %}
+
+<style>
+    /* =====================================================================
+       Customers (cu-*) — built on the VersaBill tokens in globals.css
+       ===================================================================== */
+
+    [hidden] { display: none !important; }
+
+    .cu-label { display: block; margin: 0 0 7px; font-size: 10px; font-weight: 700; color: #66756b; }
+    .cu-hint { display: block; margin-top: 6px; font-size: 9px; color: var(--muted); }
+    .cu-page .panel-head { flex-wrap: wrap; }
+    .cu-scope { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; padding: 5px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line); font-size: 10px; font-weight: 700; color: #64736a; }
+    .cu-scope i { color: #6c8a76; }
+
+    /* ---------- Summary cards ---------- */
+    .stats-grid.cu-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    .cu-stats .stat-card > strong { margin: 11px 0 8px; }
+    .cu-stats .cu-avg { font-size: 17px; line-height: 1.35; letter-spacing: -.4px; }
+    .cu-stats .cu-avg span { display: block; }
+
+    /* ---------- Toolbar ---------- */
+    .cu-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .cu-search { display: flex; align-items: center; gap: 8px; margin: 0; }
+    .cu-search .input-icon { min-width: 240px; }
+
+    /* ---------- Avatars ---------- */
+    .cu-avatar-lg { width: 54px; height: 54px; flex: 0 0 54px; font-size: 15px; }
+
+    /* ---------- Table ---------- */
+    .cu-who { display: flex; align-items: center; gap: 11px; min-width: 190px; }
+    .cu-who b { display: block; font-size: 10px; color: #2b3d32; }
+    .cu-who small { display: block; margin-top: 3px; font-size: 9px; color: #9ba59e; }
+    .cu-id { display: inline-block; padding: 3px 8px; border-radius: 6px; background: var(--pine-50); color: var(--pine-900); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; font-weight: 700; letter-spacing: .05em; }
+    .cu-spend div { white-space: nowrap; font-weight: 700; color: #34453b; }
+    .cu-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+
+    @media (max-width: 767px) {
+        .cu-table thead { display: none; }
+        .cu-table, .cu-table tbody, .cu-table tr, .cu-table td { display: block; width: 100%; }
+        .cu-table tbody tr { padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+        .cu-table tbody td { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px dashed #eef1ec; text-align: right; white-space: normal; }
+        .cu-table tbody td::before { content: attr(data-label); flex: 0 0 auto; font-size: 8px; font-weight: 800; letter-spacing: 1px; color: #9aa49c; text-align: left; }
+        .cu-table tbody td.cu-cell-primary { padding: 2px 0 10px; border-bottom: 1px solid var(--line); }
+        .cu-table tbody td.cu-cell-primary::before { display: none; }
+        .cu-table tbody td.cu-cell-primary .cu-who { text-align: left; min-width: 0; }
+        .cu-table tbody td.cu-cell-action { border-bottom: 0; padding-top: 12px; }
+        .cu-table tbody td.cu-cell-action::before { display: none; }
+        .cu-table tbody td.cu-cell-action .cu-actions { width: 100%; }
+        .cu-table tbody td.cu-cell-action .btn { flex: 1 1 0; }
+        .cu-toolbar { width: 100%; }
+        .cu-search { flex: 1 1 100%; }
+        .cu-search .input-icon { flex: 1 1 auto; min-width: 0; }
+        .cu-toolbar > .btn { flex: 1 1 100%; }
+    }
+
+    /* ---------- Pager ---------- */
+    .cu-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 2px 0; font-size: 10px; color: #8a958e; }
+    .cu-pager b { color: #4d5f53; }
+    .cu-pager-nav { display: flex; align-items: center; gap: 8px; }
+    .cu-pager-nav .btn { min-height: 34px; padding: 0 12px; font-size: 10px; }
+    .cu-pager-nav .btn.is-disabled { opacity: .45; pointer-events: none; }
+    .cu-pager-nav span { min-width: 84px; text-align: center; }
+    @media (max-width: 575px) {
+        .cu-pager { justify-content: center; text-align: center; }
+        .cu-pager > span:first-child { flex: 1 1 100%; }
+    }
+
+    /* ---------- Empty states ---------- */
+    .cu-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 42px 16px; }
+    .cu-empty-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 16px; background: var(--pine-50); color: var(--pine-700); font-size: 24px; margin-bottom: 6px; }
+    .cu-empty h4 { margin: 0; font: 800 14px Manrope, sans-serif; color: #25372d; }
+    .cu-empty p { margin: 0 0 12px; max-width: 360px; font-size: 11px; line-height: 1.6; color: #8a958e; }
+
+    /* ---------- Add / edit modal ---------- */
+    .cu-modal .modal-dialog { margin: .5rem auto; max-height: calc(100% - 1rem); }
+    .cu-modal .app-modal { display: flex; flex-direction: column; max-height: calc(100vh - 1rem); }
+    .cu-modal .app-modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .cu-modal .modal-header { flex: 0 0 auto; }
+    .cu-modal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .cu-modal .modal-footer { flex: 0 0 auto; }
+    @media (min-width: 576px) {
+        .cu-modal .modal-dialog { margin: 1.75rem auto; max-height: calc(100% - 3.5rem); }
+        .cu-modal .app-modal { max-height: calc(100vh - 3.5rem); }
+    }
+    @media (max-width: 575px) {
+        .cu-modal .modal-footer { flex-wrap: nowrap; }
+        .cu-modal .modal-footer .btn { flex: 1 1 0; }
+    }
+    .cu-modal textarea.form-control { resize: vertical; min-height: 84px; }
+    .cu-modal .form-control.is-invalid, .cu-modal .form-select.is-invalid { border-color: #e7a8a3; background-image: none; }
+    .cu-field-error { margin-top: 6px; font-size: 10px; font-weight: 600; color: #b85c55; }
+    .cu-form-alert { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; background: #fcebea; border: 1px solid #f4d3d0; color: #8b3b36; font-size: 11px; line-height: 1.55; }
+    .cu-form-alert i { margin-top: 2px; color: #b85c55; }
+
+    /* ---------- Profile drawer ---------- */
+    .cu-drawer { width: min(720px, 100vw) !important; border: 0; }
+    .cu-drawer .offcanvas-header { align-items: flex-start; gap: 14px; padding: 20px; border-bottom: 1px solid var(--line); }
+    .cu-drawer-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .cu-drawer-id h5 { margin: 0 0 4px; font: 800 18px Manrope, sans-serif; letter-spacing: -.5px; color: #1d3027; overflow-wrap: anywhere; }
+    .cu-drawer-id p { margin: 0; font-size: 11px; color: #8a958e; overflow-wrap: anywhere; }
+    .cu-drawer-id p a { color: var(--pine-700); font-weight: 700; }
+    .cu-drawer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .cu-drawer .offcanvas-body { padding: 20px; display: grid; gap: 18px; align-content: start; }
+
+    .cu-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .cu-kpi { padding: 14px 15px; background: #fcfcfd; border: 1px solid var(--line); border-radius: 14px; }
+    .cu-kpi small { display: block; font-size: 9px; font-weight: 800; letter-spacing: 1.1px; color: #9aa49c; }
+    .cu-kpi strong { display: block; margin-top: 8px; font: 800 18px/1.3 Manrope, sans-serif; letter-spacing: -.5px; color: var(--pine-900); }
+    .cu-kpi strong span { display: block; }
+
+    .cu-details { display: grid; gap: 10px; }
+    .cu-detail { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: #f8faf7; border: 1px solid var(--line); border-radius: 12px; font-size: 11px; color: #4b5c51; line-height: 1.55; overflow-wrap: anywhere; }
+    .cu-detail i { margin-top: 2px; color: #7d9684; font-size: 14px; }
+    .cu-detail small { display: block; font-size: 9px; font-weight: 800; letter-spacing: 1px; color: #9aa49c; }
+
+    .cu-section-title { margin: 0 0 12px; font: 800 13px Manrope, sans-serif; color: #25372d; }
+    .cu-history-empty { padding: 26px 12px; text-align: center; font-size: 11px; color: #8a958e; border: 1px dashed #c7d2c8; border-radius: 12px; background: #f8faf7; }
+
+    @media (max-width: 767px) {
+        .cu-hist-table thead { display: none; }
+        .cu-hist-table, .cu-hist-table tbody, .cu-hist-table tr, .cu-hist-table td { display: block; width: 100%; }
+        .cu-hist-table tbody tr { padding: 10px 14px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+        .cu-hist-table tbody td { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border: 0; text-align: right; white-space: normal; }
+        .cu-hist-table tbody td::before { content: attr(data-label); flex: 0 0 auto; font-size: 8px; font-weight: 800; letter-spacing: 1px; color: #9aa49c; text-align: left; }
+    }
+    @media (max-width: 575px) {
+        .cu-drawer .offcanvas-header { flex-direction: column; align-items: stretch; }
+        .cu-drawer-actions { justify-content: stretch; }
+        .cu-drawer-actions .btn { flex: 1 1 0; }
+        .cu-drawer-id { padding-right: 0; }
+        .cu-drawer .offcanvas-header .btn-close { position: absolute; top: 14px; right: 14px; }
+    }
+</style>
+
+<div class="page-container cu-page" data-base-url="{% url 'main:customers' %}" data-q="{{ q }}" data-page="{{ page.number }}">
+
+    <!-- ===================== PAGE HEADING ===================== -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">GUEST RELATIONSHIPS</div>
+            <h1>Customers</h1>
+            <p>Get to know your customers and build stronger repeat business.</p>
+            <span class="cu-scope">
+                <i class="bi bi-building"></i>
+                Shared customer directory · {% if workspace_organisation_scope %}All outlets{% else %}{{ workspace_selected_outlet.name }}{% endif %} purchase statistics
+            </span>
+        </div>
+
+        {% if can_manage %}
+        <div class="heading-actions">
+            <a class="btn btn-primary-soft" href="{% url 'main:customers' %}?add=1">
+                <i class="bi bi-plus-lg"></i>
+                Add customer
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ===================== STATISTICS ===================== -->
+    <div class="stats-grid cu-stats">
+        <article class="stat-card">
+            <div class="stat-top"><span>Total customers</span><i class="stat-icon mint bi bi-people"></i></div>
+            <strong>{{ total }}</strong>
+            <div class="stat-foot"><span>Organisation directory</span></div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-top"><span>New this month</span><i class="stat-icon blue bi bi-person-plus"></i></div>
+            <strong>{{ new_count }}</strong>
+            <div class="stat-foot"><span>Organisation registrations</span></div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-top"><span>Returning customers</span><i class="stat-icon violet bi bi-repeat"></i></div>
+            <strong>{{ return_rate }}%</strong>
+            <div class="stat-foot"><span>{{ returning }} of {{ buyers }} purchasing customers</span></div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-top"><span>Average lifetime spend</span><i class="stat-icon amber bi bi-wallet2"></i></div>
+            <strong class="cu-avg">{% for r in averages %}<span>{{ r.currency }} {{ r.amount|floatformat:2 }}</span>{% empty %}&mdash;{% endfor %}</strong>
+            <div class="stat-foot"><span>Per purchasing customer, by currency</span></div>
+        </article>
+    </div>
+
+    <!-- ===================== CUSTOMER DIRECTORY ===================== -->
+    <section class="panel">
+
+        <div class="panel-head table-panel-head">
+            <div>
+                <h3>Customer directory</h3>
+                <p>Profiles and purchase history at a glance.</p>
+            </div>
+
+            <div class="cu-toolbar">
+                <form method="get" class="cu-search" role="search">
+                    <div class="input-icon">
+                        <i class="bi bi-search"></i>
+                        <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search name, phone or ID" aria-label="Search customers" maxlength="180" autocomplete="off">
+                    </div>
+                    <button class="btn btn-light-soft" type="submit">Search</button>
+                    {% if q %}<a class="btn btn-light-soft" href="{% url 'main:customers' %}">Clear</a>{% endif %}
+                </form>
+
+                {% if can_edit %}
+                <a class="btn btn-light-soft" href="?export=1&amp;q={{ q|urlencode }}"><i class="bi bi-download"></i> Export</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div id="customersTable">
+            {% if page.object_list %}
+            <div class="table-responsive">
+                <table class="table app-table cu-table">
+                    <thead>
+                        <tr>
+                            <th>CUSTOMER</th>
+                            <th>CUSTOMER ID</th>
+                            <th>PHONE</th>
+                            <th>PURCHASES</th>
+                            <th>LIFETIME SPEND</th>
+                            <th>SEGMENT</th>
+                            <th class="text-end">ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for customer in page %}
+                        <tr>
+                            <td data-label="CUSTOMER" class="cu-cell-primary">
+                                <div class="cu-who">
+                                    <span class="avatar {% cycle 'avatar-dark' 'avatar-blue' 'avatar-amber' '' %}">{{ customer.name|default:customer.phone_number|slice:':2'|upper }}</span>
+                                    <div>
+                                        <b>{{ customer.name|default:'Unnamed customer' }}</b>
+                                        <small>{{ customer.email|default:'—' }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-label="CUSTOMER ID"><span class="cu-id">{{ customer.display_id }}</span></td>
+                            <td data-label="PHONE">{{ customer.phone_number }}</td>
+                            <td data-label="PURCHASES">{{ customer.visits }}</td>
+                            <td data-label="LIFETIME SPEND" class="cu-spend">{% for r in customer.spend %}<div>{{ r.currency }} {{ r.amount|floatformat:2 }}</div>{% empty %}&mdash;{% endfor %}</td>
+                            <td data-label="SEGMENT"><span class="badge-soft {% if customer.visits >= 2 %}success{% else %}info{% endif %}">{{ customer.segment }}</span></td>
+                            <td data-label="ACTION" class="cu-cell-action">
+                                <div class="cu-actions">
+                                    <a class="btn btn-sm btn-light-soft" href="?customer={{ customer.pk }}&amp;q={{ q|urlencode }}&amp;page={{ page.number }}"><i class="bi bi-person-lines-fill"></i> View</a>
+                                    {% if can_edit %}<a class="btn btn-sm btn-light-soft" href="?edit={{ customer.pk }}&amp;q={{ q|urlencode }}&amp;page={{ page.number }}"><i class="bi bi-pencil-square"></i> Edit</a>{% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="cu-pager">
+                <span>Showing <b>{{ page.start_index }}–{{ page.end_index }}</b> of <b>{{ page.paginator.count }}</b> customers</span>
+
+                <div class="cu-pager-nav">
+                    {% if page.has_previous %}
+                    <a class="btn btn-light-soft" href="?q={{ q|urlencode }}&amp;page={{ page.previous_page_number }}" aria-label="Previous page"><i class="bi bi-chevron-left"></i> Previous</a>
+                    {% else %}
+                    <span class="btn btn-light-soft is-disabled" aria-hidden="true"><i class="bi bi-chevron-left"></i> Previous</span>
+                    {% endif %}
+
+                    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+
+                    {% if page.has_next %}
+                    <a class="btn btn-light-soft" href="?q={{ q|urlencode }}&amp;page={{ page.next_page_number }}" aria-label="Next page">Next <i class="bi bi-chevron-right"></i></a>
+                    {% else %}
+                    <span class="btn btn-light-soft is-disabled" aria-hidden="true">Next <i class="bi bi-chevron-right"></i></span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% else %}
+
+            <div class="cu-empty">
+                <span class="cu-empty-icon"><i class="bi bi-people"></i></span>
+                <h4>No customers found</h4>
+                <p>{% if q %}Nothing matches “{{ q }}”. Try a different name, phone number or ID.{% else %}Customers appear here once you add them or record a sale for them.{% endif %}</p>
+                {% if q %}
+                <a class="btn btn-light-soft" href="{% url 'main:customers' %}">Clear search</a>
+                {% elif can_manage %}
+                <a class="btn btn-primary-soft" href="{% url 'main:customers' %}?add=1"><i class="bi bi-plus-lg"></i> Add customer</a>
+                {% endif %}
+            </div>
+
+            {% endif %}
+        </div>
+
+    </section>
+
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div><!-- /.page-container -->
+
+
+<!-- ===================== ADD / EDIT CUSTOMER MODAL ===================== -->
+{% if show_form and can_manage %}
+<div class="modal fade cu-modal" id="customerFormModal" tabindex="-1" aria-labelledby="customerFormTitle" aria-hidden="true" data-auto-open>
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+
+            <form method="post" action="{% url 'main:customers' %}" id="customerForm" novalidate>
+                {% csrf_token %}
+                {% if editing %}<input type="hidden" name="customer_id" value="{{ editing.pk }}">{% endif %}
+
+                <div class="modal-header">
+                    <div>
+                        <div class="eyebrow">GUEST RELATIONSHIPS</div>
+                        <h5 class="modal-title" id="customerFormTitle">{% if editing %}Edit customer{% else %}Add customer{% endif %}</h5>
+                        <p class="mb-0 text-muted small">Only the mobile number is required.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    {% if form.non_field_errors %}
+                    <div class="cu-form-alert" role="alert">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <div>{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+                    </div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        {% for field in form %}
+                        <div class="{% if field.name == 'address' %}col-12{% else %}col-md-6{% endif %}" {% if field.errors %}data-has-error{% endif %}>
+                            <label class="cu-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+                            {{ field }}
+                            {% if field.help_text %}<span class="cu-hint">{{ field.help_text }}</span>{% endif %}
+                            {% for error in field.errors %}<div class="cu-field-error" role="alert">{{ error }}</div>{% endfor %}
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary-soft" type="submit" id="customerSaveButton">
+                        <i class="bi bi-check2"></i>
+                        Save customer
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endif %}
+
+
+<!-- ===================== CUSTOMER PROFILE DRAWER ===================== -->
+{% if detail %}
+<div class="offcanvas offcanvas-end cu-drawer" id="customerDrawer" tabindex="-1" aria-labelledby="customerDrawerTitle" data-auto-open>
+
+    <div class="offcanvas-header">
+        <div class="cu-drawer-id">
+            <span class="avatar avatar-dark cu-avatar-lg">{{ detail.name|default:detail.phone_number|slice:':2'|upper }}</span>
+            <div>
+                <div class="eyebrow" style="margin-bottom:4px;">{{ detail.display_id }}</div>
+                <h5 id="customerDrawerTitle">{{ detail.name|default:detail.phone_number }}</h5>
+                <p>
+                    <a href="tel:{{ detail.phone_number }}">{{ detail.phone_number }}</a>
+                    {% if detail.email %} · <a href="mailto:{{ detail.email }}">{{ detail.email }}</a>{% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="cu-drawer-actions">
+            {% if can_edit %}
+            <a class="btn btn-primary-soft" href="?edit={{ detail.pk }}&amp;q={{ q|urlencode }}&amp;page={{ page.number }}"><i class="bi bi-pencil-square"></i> Edit profile</a>
+            {% endif %}
+            <button type="button" class="btn btn-light-soft" data-bs-dismiss="offcanvas">Close</button>
+        </div>
+    </div>
+
+    <div class="offcanvas-body">
+
+        <div class="cu-kpis">
+            <div class="cu-kpi">
+                <small>PURCHASES</small>
+                <strong>{{ detail.visits }}</strong>
+            </div>
+            <div class="cu-kpi">
+                <small>LIFETIME SPEND</small>
+                <strong>{% for r in detail.spend %}<span>{{ r.currency }} {{ r.amount|floatformat:2 }}</span>{% empty %}&mdash;{% endfor %}</strong>
+            </div>
+            <div class="cu-kpi">
+                <small>SEGMENT</small>
+                <strong><span class="badge-soft {% if detail.visits >= 2 %}success{% else %}info{% endif %}" style="font-size:10px;">{{ detail.segment }}</span></strong>
+            </div>
+        </div>
+
+        {% if detail.gstin or detail.address %}
+        <div class="cu-details">
+            {% if detail.gstin %}
+            <div class="cu-detail"><i class="bi bi-receipt-cutoff"></i><div><small>GSTIN</small><span class="cu-id">{{ detail.gstin }}</span></div></div>
+            {% endif %}
+            {% if detail.address %}
+            <div class="cu-detail"><i class="bi bi-geo-alt"></i><div><small>ADDRESS</small>{{ detail.address }}</div></div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div>
+            <h6 class="cu-section-title">Purchase history</h6>
+
+            {% if history.object_list %}
+            <div class="table-responsive">
+                <table class="table app-table cu-hist-table">
+                    <thead>
+                        <tr>
+                            <th>ORDER</th>
+                            <th>DATE</th>
+                            <th>OUTLET</th>
+                            <th class="text-end">TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in history %}
+                        <tr>
+                            <td data-label="ORDER"><span class="order-id">#{{ order.order_number|default:order.pk }}</span></td>
+                            <td data-label="DATE">{{ order.completed_at|date:'d M Y, g:i A' }}</td>
+                            <td data-label="OUTLET">{{ order.outlet.name }}</td>
+                            <td data-label="TOTAL" class="text-end"><b>{{ order.currency }} {{ order.total|floatformat:2 }}</b></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="cu-pager">
+                <span>Page <b>{{ history.number }}</b> of <b>{{ history.paginator.num_pages }}</b></span>
+
+                <div class="cu-pager-nav">
+                    {% if history.has_previous %}
+                    <a class="btn btn-light-soft" href="?customer={{ detail.pk }}&amp;history_page={{ history.previous_page_number }}&amp;q={{ q|urlencode }}&amp;page={{ page.number }}"><i class="bi bi-chevron-left"></i> Previous</a>
+                    {% endif %}
+                    {% if history.has_next %}
+                    <a class="btn btn-light-soft" href="?customer={{ detail.pk }}&amp;history_page={{ history.next_page_number }}&amp;q={{ q|urlencode }}&amp;page={{ page.number }}">Next <i class="bi bi-chevron-right"></i></a>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% else %}
+            <div class="cu-history-empty">
+                <i class="bi bi-receipt fs-4 d-block mb-2"></i>
+                No completed purchases in this workspace.
+            </div>
+            {% endif %}
+        </div>
+
+    </div>
+</div>
+{% endif %}
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const page = document.querySelector(".cu-page");
+        if (!page) return;
+
+        // The directory URL to return to when a dialog or drawer is closed.
+        function directoryUrl() {
+            const url = new URL(page.dataset.baseUrl, window.location.origin);
+            const q = page.dataset.q || "";
+            const pageNumber = parseInt(page.dataset.page || "1", 10);
+
+            if (q) url.searchParams.set("q", q);
+            if (pageNumber > 1) url.searchParams.set("page", String(pageNumber));
+
+            return url.pathname + url.search;
+        }
+
+        function cleanUrlOnClose() {
+            // Drop ?add, ?edit and ?customer without reloading the page.
+            window.history.replaceState(null, "", directoryUrl());
+        }
+
+        // ---------- Add / edit modal ----------
+        const formModal = document.getElementById("customerFormModal");
+
+        if (formModal) {
+            const form = document.getElementById("customerForm");
+
+            // Make Django widgets match the design system, whatever attrs the form set.
+            form.querySelectorAll("input, select, textarea").forEach(function (el) {
+                const type = (el.getAttribute("type") || "").toLowerCase();
+
+                if (type === "hidden" || el.name === "csrfmiddlewaretoken") return;
+
+                if (type === "checkbox" || type === "radio") {
+                    el.classList.add("form-check-input");
+                } else if (el.tagName === "SELECT") {
+                    el.classList.add("form-select");
+                } else {
+                    el.classList.add("form-control");
+                }
+            });
+
+            // Flag fields the server rejected.
+            form.querySelectorAll("[data-has-error]").forEach(function (wrapper) {
+                const control = wrapper.querySelector("input, select, textarea");
+                if (control) control.classList.add("is-invalid");
+            });
+
+            const modal = bootstrap.Modal.getOrCreateInstance(formModal);
+
+            formModal.addEventListener("shown.bs.modal", function () {
+                const invalid = form.querySelector(".is-invalid");
+                const target = invalid || form.querySelector("input:not([type=hidden]), textarea, select");
+                if (target) target.focus();
+            });
+
+            formModal.addEventListener("hidden.bs.modal", cleanUrlOnClose);
+
+            form.addEventListener("submit", function () {
+                const button = document.getElementById("customerSaveButton");
+                button.disabled = true;
+            });
+
+            modal.show();
+        }
+
+        // ---------- Profile drawer ----------
+        const drawer = document.getElementById("customerDrawer");
+
+        if (drawer) {
+            const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(drawer);
+
+            drawer.addEventListener("hidden.bs.offcanvas", cleanUrlOnClose);
+
+            offcanvas.show();
+        }
+    });
+</script>
+
+{% endblock content %}

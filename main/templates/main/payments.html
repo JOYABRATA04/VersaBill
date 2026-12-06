@@ -1,0 +1,521 @@
+{% extends 'main/base.html' %}
+{% load static l10n tz %}
+{% block title %}Payments | VersaBill{% endblock %}
+{% block content %}
+<style>
+/* =====================================================================
+   Payments (py-*) — built on the VersaBill tokens in globals.css
+   Mobile-first: base = phones, then 576 / 768 / 992 / 1200
+   ===================================================================== */
+.py-page [hidden]{display:none!important}
+.py-page,.py-page *{min-width:0}
+.py-page :focus-visible,.py-drawer :focus-visible{outline:2px solid var(--pine-700);outline-offset:2px;border-radius:8px}
+
+/* ---------- Heading ---------- */
+.py-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.py-head h1{margin-bottom:4px}
+.py-head p{margin:0}
+.py-scope{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11px;font-weight:700;color:#4d5f53;max-width:100%}
+.py-scope i{color:var(--pine-700);flex:0 0 auto}
+.py-scope span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- Summary cards ---------- */
+.stats-grid.py-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.py-stats .stat-card{height:100%}
+.py-stats .stat-card>strong{margin:10px 0 6px;overflow-wrap:anywhere}
+.py-stats .py-avg{font-size:15px;line-height:1.4;letter-spacing:-.3px}
+.py-stats .py-avg span{display:block}
+.py-stats .stat-foot{font-size:10px;line-height:1.5}
+@media(min-width:576px){.py-stats .py-avg{font-size:16px}}
+@media(min-width:1200px){.stats-grid.py-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.py-stats .py-avg{font-size:17px}}
+
+/* ---------- Section layout ---------- */
+.py-split{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:16px}
+.py-split>.panel{margin:0}
+@media(min-width:992px){.py-split{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.py-page .panel-head{flex-wrap:wrap;gap:12px}
+.py-page .panel-head p{max-width:640px}
+@media(max-width:575px){.py-page .panel-head>.btn{width:100%}}
+.py-section-title{margin:0 0 6px;font:800 13px Manrope,sans-serif;color:#25372d}
+
+/* ---------- Chart blocks ---------- */
+.py-grp{border:1px solid var(--line);border-radius:15px;background:#fff;padding:16px;margin:0 0 16px}
+.py-grp:last-child{margin-bottom:0}
+.py-grp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.py-grp-title{display:flex;align-items:center;gap:10px}
+.py-cur{display:inline-grid;place-items:center;min-width:44px;height:30px;padding:0 10px;border-radius:9px;background:var(--pine-900);color:var(--citron);font:800 11px Manrope,sans-serif;letter-spacing:.5px}
+.py-grp-title h6{margin:0;font:800 14px Manrope,sans-serif;color:#25372d}
+.py-grp-title small{display:block;margin-top:2px;font-size:10px;color:var(--muted)}
+.py-kpi-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.py-mini{padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#f8faf7}
+.py-mini small{display:block;font-size:10px;font-weight:700;color:#7c8980}
+.py-mini strong{display:block;margin-top:5px;font:800 15px/1.25 Manrope,sans-serif;letter-spacing:-.3px;color:var(--pine-900);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.py-mini em{display:block;margin-top:3px;font-style:normal;font-size:10px;color:var(--muted)}
+.py-chart-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.py-chart-card{border:1px solid var(--line);border-radius:13px;padding:14px;background:#fff}
+.py-chart-card h6{margin:0 0 2px;font:800 12px Manrope,sans-serif;color:#25372d}
+.py-chart-card>p{margin:0 0 10px;font-size:10px;color:var(--muted)}
+.py-canvas{position:relative;width:100%;height:250px}
+.py-canvas.is-strip{height:110px}
+@media(min-width:768px){.py-kpi-row{width:auto;min-width:440px}}
+@media(min-width:992px){.py-chart-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.py-grp.is-narrow .py-chart-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){
+  .py-grp{padding:13px}
+  .py-kpi-row{grid-template-columns:1fr 1fr}
+  .py-kpi-row .py-mini:first-child{grid-column:1/-1}
+}
+
+/* ---------- Cash card ---------- */
+.py-cash-tag{display:inline-flex;margin-bottom:10px}
+.py-id{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--pine-50);color:var(--pine-900);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;font-weight:700;letter-spacing:.04em}
+.py-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px;color:#66756b}
+.py-line b{color:#2b3d32;font-variant-numeric:tabular-nums;text-align:right}
+.py-line.is-total{border-bottom:0;padding-top:12px}
+.py-line.is-total b{font:800 15px Manrope,sans-serif;color:var(--pine-900)}
+.py-note{margin:10px 0 0;font-size:10px;color:var(--muted);line-height:1.55}
+
+/* ---------- Data tables (mix / comparison / register) ---------- */
+.py-table td,.py-table th,.py-data td,.py-data th{vertical-align:middle}
+.py-data td.num,.py-data th.num{text-align:right;font-variant-numeric:tabular-nums}
+.py-name{display:flex;align-items:center;gap:9px;font-weight:700;color:#2b3d32}
+.py-swatch{width:10px;height:10px;border-radius:3px;flex:0 0 10px}
+.py-rank{display:none;margin-left:6px}
+.py-rank.show{display:inline-flex}
+.py-tablewrap{margin-top:14px}
+.py-who{display:flex;align-items:center;gap:11px;min-width:0}
+.py-who b{display:block;font-size:11px;color:#2b3d32}
+.py-who small{display:block;margin-top:3px;font-size:10px;color:#8a958e}
+.py-who>div{min-width:0;overflow-wrap:anywhere}
+.py-spend{white-space:nowrap;font-weight:700;color:#34453b;font-variant-numeric:tabular-nums}
+.py-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.py-avatar-lg{width:52px;height:52px;flex:0 0 52px;font-size:15px}
+.py-table .py-cust{max-width:220px;overflow-wrap:anywhere}
+@media(min-width:768px) and (max-width:1199px){.py-table{min-width:880px}.py-data{min-width:640px}}
+
+/* phones: rows become cards */
+@media(max-width:767px){
+  .py-table thead,.py-data thead{display:none}
+  .py-table,.py-table tbody,.py-table tr,.py-table td,
+  .py-data,.py-data tbody,.py-data tr,.py-data td{display:block;width:100%}
+  .py-table tbody tr,.py-data tbody tr{padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(20,40,28,.04)}
+  .py-table tbody td,.py-data tbody td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border:0;border-bottom:1px dashed #e6ebe5;text-align:right;white-space:normal}
+  .py-table tbody td::before,.py-data tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.8px;color:#9aa49c;text-align:left}
+  .py-table tbody td.py-cell-primary,.py-data tbody td.py-first{padding:2px 0 12px;border-bottom:1px solid var(--line)}
+  .py-table tbody td.py-cell-primary::before,.py-data tbody td.py-first::before{display:none}
+  .py-table tbody td.py-cell-primary .py-who{text-align:left}
+  .py-table tbody td.py-cell-action,.py-data tbody td:last-child{border-bottom:0}
+  .py-table tbody td.py-cell-action{padding:12px 0 2px}
+  .py-table tbody td.py-cell-action::before{display:none}
+  .py-table tbody td.py-cell-action .py-actions{width:100%}
+  .py-table tbody td.py-cell-action .btn{flex:1 1 0;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .py-table .py-cust{max-width:none}
+}
+
+/* ---------- Filter bar ---------- */
+.py-filter{margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8faf7}
+.py-filter .form-label{margin-bottom:6px;font-size:10px;font-weight:700;color:#66756b}
+.py-filter .form-control,.py-filter .form-select{min-height:40px;font-size:12px}
+.py-filter-actions{display:flex;gap:8px}
+.py-filter-actions .btn{flex:1 1 0;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+@media(min-width:992px){.py-filter-actions .btn{flex:0 0 auto}}
+
+/* ---------- Pager ---------- */
+.py-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 2px 0;font-size:11px;color:#8a958e}
+.py-pager b{color:#4d5f53}
+.py-pager-nav{display:flex;align-items:center;gap:8px}
+.py-pager-nav .btn{min-height:36px;min-width:36px;padding:0 14px}
+.py-pager-nav span{min-width:88px;text-align:center;font-weight:700;color:#4d5f53}
+@media(max-width:575px){.py-pager{justify-content:center;text-align:center}.py-pager>span:first-child{flex:1 1 100%}}
+
+/* ---------- Empty states ---------- */
+.py-empty{display:grid;justify-items:center;gap:6px;text-align:center;padding:42px 16px}
+.py-empty-icon{width:56px;height:56px;display:grid;place-items:center;border-radius:18px;background:var(--pine-50);color:var(--pine-700);font-size:24px;margin-bottom:6px}
+.py-empty h4{margin:0;font:800 15px Manrope,sans-serif;color:#25372d}
+.py-empty p{margin:0 0 12px;max-width:360px;font-size:12px;line-height:1.6;color:#8a958e}
+.py-history-empty{padding:24px 12px;text-align:center;font-size:12px;color:#8a958e;border:1px dashed #c7d2c8;border-radius:12px;background:#f8faf7;margin:0}
+
+/* ---------- Modals ---------- */
+.py-modal .modal-footer .btn{min-height:40px}
+@media(max-width:575px){.py-modal .modal-footer{flex-wrap:nowrap}.py-modal .modal-footer .btn{flex:1 1 0}}
+
+/* ---------- Detail drawer ---------- */
+.py-drawer{width:min(720px,100vw)!important;border:0}
+.py-drawer .offcanvas-header{display:flex;align-items:center;gap:14px;padding:18px 16px;border-bottom:1px solid var(--line)}
+.py-drawer-id{display:flex;align-items:center;gap:14px;min-width:0;flex:1}
+.py-drawer-id h5{margin:0 0 4px;font:800 18px Manrope,sans-serif;letter-spacing:-.4px;color:#1d3027;overflow-wrap:anywhere}
+.py-drawer-id p{margin:0;font-size:11px;color:#8a958e;overflow-wrap:anywhere}
+.py-drawer .offcanvas-body{display:block;overflow-y:auto;padding:16px;overscroll-behavior:contain}
+.py-drawer .offcanvas-body>*{margin-bottom:18px}
+@media(min-width:576px){.py-drawer .offcanvas-header{padding:20px 24px}.py-drawer .offcanvas-body{padding:24px}}
+.py-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.py-kpi{padding:14px 15px;background:#fcfcfd;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+.py-kpi small{display:block;font-size:9px;font-weight:800;letter-spacing:1px;color:#9aa49c}
+.py-kpi strong{display:block;margin-top:8px;font:800 17px/1.3 Manrope,sans-serif;letter-spacing:-.4px;color:var(--pine-900);font-variant-numeric:tabular-nums}
+.py-details{display:grid;gap:10px}
+.py-detail{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#f8faf7;border:1px solid var(--line);border-radius:12px;font-size:12px;color:#4b5c51;line-height:1.55;overflow-wrap:anywhere}
+.py-detail i{margin-top:2px;color:#7d9684;font-size:15px}
+.py-detail small{display:block;font-size:9px;font-weight:800;letter-spacing:1px;color:#9aa49c}
+
+@media(prefers-reduced-motion:reduce){.py-page *,.py-drawer *{transition:none!important;animation:none!important}}
+@media print{.py-filter,.py-actions,.py-pager-nav{display:none!important}}
+</style>
+
+<div class="page-container py-page" data-directory="{% url 'main:payments' %}?{{ filters }}&amp;page={{ page.number }}">
+
+  <div class="page-heading py-head">
+    <div>
+      <div class="eyebrow">PAYMENT OPERATIONS</div>
+      <h1>Payments</h1>
+      <p>Monitor recorded collections and payment activity.</p>
+    </div>
+    <span class="py-scope"><i class="bi bi-building"></i><span>{% if workspace_organisation_scope %}All outlets · Organisation overview{% else %}{{ workspace_selected_outlet.name }} · Outlet overview{% endif %}</span></span>
+  </div>
+
+  <!-- Summary -->
+  <div class="stats-grid py-stats">
+    <article class="stat-card"><div class="stat-top"><span>Collected amount</span><i class="stat-icon mint bi bi-wallet2"></i></div><strong class="py-avg">{% for t in totals %}<span>{{ t.order__currency }} {{ t.amount|floatformat:2 }}</span>{% empty %}0.00{% endfor %}</strong><div class="stat-foot">Recorded payments · selected period</div></article>
+    <article class="stat-card"><div class="stat-top"><span>Payment transactions</span><i class="stat-icon violet bi bi-receipt"></i></div><strong>{{ count }}</strong><div class="stat-foot">Each split payment counted separately</div></article>
+    <article class="stat-card"><div class="stat-top"><span>UPI collections</span><i class="stat-icon blue bi bi-qr-code"></i></div><strong class="py-avg">{% for t in totals %}<span>{{ t.order__currency }} {{ t.upi|default_if_none:0|floatformat:2 }}</span>{% empty %}0.00{% endfor %}</strong><div class="stat-foot">Recorded UPI payments</div></article>
+    <article class="stat-card"><div class="stat-top"><span>Cash collections</span><i class="stat-icon amber bi bi-cash-stack"></i></div><strong class="py-avg">{% for t in totals %}<span>{{ t.order__currency }} {{ t.cash|default_if_none:0|floatformat:2 }}</span>{% empty %}0.00{% endfor %}</strong><div class="stat-foot">Net cash payment amount</div></article>
+  </div>
+
+  <!-- Payment mix + cash summary -->
+  <div class="py-split">
+    <section class="panel">
+      <div class="panel-head"><div><h3>Payment mix</h3><p>Recorded collections by method, charted separately for each currency.</p></div></div>
+      {% if mix %}
+      <div id="pyMixCharts"></div>
+      <div class="table-responsive py-tablewrap">
+        <table class="table app-table py-data" id="pyMixTable">
+          <thead><tr><th>METHOD</th><th>CURRENCY</th><th class="num">RECORDS</th><th class="num">AMOUNT</th><th class="num">SHARE</th></tr></thead>
+          <tbody>
+          {% for r in mix %}
+          <tr data-currency="{{ r.order__currency }}" data-method="{{ r.method_name }}" data-amount="{{ r.amount|unlocalize }}" data-transactions="{{ r.transactions|unlocalize }}" data-percent="{{ r.percent|unlocalize }}">
+            <td class="py-first" data-label="METHOD"><div class="py-name"><span class="py-swatch"></span><span>{{ r.method_name }}</span></div></td>
+            <td data-label="CURRENCY">{{ r.order__currency }}</td>
+            <td class="num" data-label="RECORDS">{{ r.transactions }}</td>
+            <td class="num" data-label="AMOUNT"><b>{{ r.amount|floatformat:2 }}</b></td>
+            <td class="num" data-label="SHARE"><span class="badge-soft info">{{ r.percent|floatformat:1 }}%</span></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="py-empty"><span class="py-empty-icon"><i class="bi bi-pie-chart"></i></span><h4>No payment activity</h4><p>Nothing was recorded in this period.</p></div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><h3>Cash collection summary</h3><p>Recorded cash only — not a physical drawer balance.</p></div></div>
+      {% for t in totals %}
+      <div class="py-grp is-narrow" data-py-cash data-currency="{{ t.order__currency }}" data-tendered="{{ t.tendered|default_if_none:0|unlocalize }}" data-change="{{ t.change|default_if_none:0|unlocalize }}" data-cash="{{ t.cash|default_if_none:0|unlocalize }}">
+        <span class="py-id py-cash-tag">{{ t.order__currency }}</span>
+        <div class="py-canvas is-strip" data-chart="cash"><canvas role="img" aria-label="Cash received split into net collected and change given in {{ t.order__currency }}"></canvas></div>
+        <div class="py-line"><span>Cash received (recorded tender)</span><b>{{ t.tendered|default_if_none:0|floatformat:2 }}</b></div>
+        <div class="py-line"><span>Change given (recorded)</span><b>{{ t.change|default_if_none:0|floatformat:2 }}</b></div>
+        <div class="py-line is-total"><span>Net cash collections</span><b>{{ t.cash|default_if_none:0|floatformat:2 }}</b></div>
+        <p class="py-note">{{ t.cash_missing }} cash payment records without tender details.</p>
+      </div>
+      {% empty %}
+      <p class="py-history-empty">No cash activity recorded.</p>
+      {% endfor %}
+      <p class="py-note">Opening cash, refunds and physical cash reconciliation are not recorded by the current models.</p>
+    </section>
+  </div>
+
+  <!-- Outlet comparison -->
+  {% if comparison %}
+  <section class="panel mb-3">
+    <div class="panel-head"><div><h3>Outlet collection performance</h3><p>Compare recorded collections across outlets. Each currency is charted on its own scale.</p></div></div>
+    {% for group in comparison %}
+    <div class="py-grp" data-py-cmp data-currency="{{ group.currency }}">
+      <div class="py-grp-head">
+        <div class="py-grp-title"><span class="py-cur">{{ group.currency|default:'—' }}</span><div><h6>{{ group.currency|default:'No collections' }}</h6><small>{{ group.outlets|length }} outlet{{ group.outlets|length|pluralize }} compared</small></div></div>
+        <div class="py-kpi-row">
+          <div class="py-mini"><small>Total collected</small><strong data-kpi="total">—</strong></div>
+          <div class="py-mini"><small>Transactions</small><strong data-kpi="txn">—</strong><em data-kpi="txn-note"></em></div>
+          <div class="py-mini"><small>Top outlet</small><strong data-kpi="top">—</strong><em data-kpi="top-note"></em></div>
+        </div>
+      </div>
+      {% if group.outlets %}
+      <div class="py-chart-grid">
+        <div class="py-chart-card"><h6>Collections by outlet</h6><p>Recorded payment amount per outlet.</p><div class="py-canvas" data-chart="bar"><canvas role="img" aria-label="Bar chart of collections by outlet in {{ group.currency }}"></canvas></div></div>
+        <div class="py-chart-card"><h6>Share of collections</h6><p>Each outlet’s contribution to the total.</p><div class="py-canvas" data-chart="donut"><canvas role="img" aria-label="Doughnut chart of each outlet’s share of collections in {{ group.currency }}"></canvas></div></div>
+      </div>
+      <div class="py-tablewrap table-responsive">
+        <table class="table app-table py-data">
+          <thead><tr><th>OUTLET</th><th class="num">TRANSACTIONS</th><th class="num">ORDERS</th><th class="num">COLLECTED</th><th class="num">AVG / TRANSACTION</th><th class="num">SHARE</th></tr></thead>
+          <tbody>
+          {% for r in group.outlets %}
+          <tr data-name="{{ r.name }}" data-amount="{{ r.amount|unlocalize }}" data-transactions="{{ r.transactions|unlocalize }}" data-orders="{{ r.orders|unlocalize }}">
+            <td class="py-first" data-label="OUTLET"><div class="py-name"><span class="py-swatch"></span><span>{{ r.name }}</span><span class="badge-soft info py-rank">Top</span></div></td>
+            <td class="num" data-label="TRANSACTIONS">{{ r.transactions }}</td>
+            <td class="num" data-label="ORDERS">{{ r.orders }}</td>
+            <td class="num" data-label="COLLECTED"><b>{{ r.amount|floatformat:2 }}</b></td>
+            <td class="num" data-label="AVG / TRANSACTION" data-avg>—</td>
+            <td class="num" data-label="SHARE"><span class="badge-soft secondary" data-share>—</span></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="py-history-empty">No collections in this range.</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <!-- Register -->
+  <section class="panel">
+    <div class="panel-head table-panel-head">
+      <div><h3>Payment transactions</h3><p>Summary follows date range; search and method filter the register only.</p></div>
+      {% if can_export %}<button type="button" class="btn btn-light-soft" data-bs-toggle="modal" data-bs-target="#paymentExportModal"><i class="bi bi-download"></i> Export</button>{% endif %}
+    </div>
+
+    <form method="get" class="py-filter" role="search">
+      <div class="row g-2 g-lg-3 align-items-end">
+        <div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="payQ">Search</label><input id="payQ" class="form-control" type="search" name="q" value="{{ q }}" maxlength="180" placeholder="Reference, invoice, order or customer"></div>
+        <div class="col-12 col-md-6 col-xl-2"><label class="form-label" for="payMethod">Method</label><select id="payMethod" class="form-select" name="method"><option value="">All methods</option>{% for code,label in methods %}<option value="{{ code }}" {% if code == method %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-3 col-xl-2"><label class="form-label" for="payStart">From (IST)</label><input id="payStart" class="form-control" type="date" name="start" value="{{ start }}"></div>
+        <div class="col-6 col-md-3 col-xl-2"><label class="form-label" for="payEnd">To (IST)</label><input id="payEnd" class="form-control" type="date" name="end" value="{{ end }}"></div>
+        <div class="col-12 col-md-6 col-xl-2"><div class="py-filter-actions"><button class="btn btn-primary-soft" type="submit"><i class="bi bi-funnel me-1"></i> Filter</button><a class="btn btn-light-soft" href="{% url 'main:payments' %}">Reset</a></div></div>
+      </div>
+    </form>
+
+    {% if page.object_list %}
+    <div class="table-responsive">
+      <table class="table app-table py-table">
+        <thead><tr><th>METHOD</th><th>ORDER / INVOICE</th><th>CUSTOMER</th>{% if workspace_organisation_scope %}<th>OUTLET</th>{% endif %}<th>RECORDED (IST)</th><th>AMOUNT</th><th>STATUS</th><th class="text-end">ACTION</th></tr></thead>
+        <tbody>
+        {% timezone 'Asia/Kolkata' %}{% for p in page %}
+        <tr>
+          <td class="py-cell-primary" data-label="METHOD"><div class="py-who"><span class="avatar avatar-dark"><i class="bi bi-wallet2"></i></span><div><b>{{ p.method_name }}</b><small>{{ p.reference|default:'No reference' }}</small></div></div></td>
+          <td data-label="ORDER / INVOICE"><div><span class="py-id">#{{ p.order.order_number|default:p.order.pk }}</span><small class="d-block mt-1">{{ p.order.invoice.number|default:'—' }}</small></div></td>
+          <td class="py-cust" data-label="CUSTOMER">{{ p.customer_label }}</td>
+          {% if workspace_organisation_scope %}<td data-label="OUTLET">{{ p.order.outlet.name }}</td>{% endif %}
+          <td data-label="RECORDED">{{ p.created_at|date:'d M Y, g:i A' }}</td>
+          <td class="py-spend" data-label="AMOUNT">{{ p.order.currency }} {{ p.amount|floatformat:2 }}</td>
+          <td data-label="STATUS"><span class="badge-soft{% if p.confirmation_id or p.method_category == 'cash' %} success{% endif %}">{{ p.verification_label }}</span></td>
+          <td class="py-cell-action" data-label="ACTION"><div class="py-actions"><a class="btn btn-sm btn-light-soft" href="?{{ filters }}&amp;page={{ page.number }}&amp;payment={{ p.pk }}"><i class="bi bi-eye"></i> View</a></div></td>
+        </tr>
+        {% endfor %}{% endtimezone %}
+        </tbody>
+      </table>
+    </div>
+    <div class="py-pager">
+      <span>Showing <b>{{ page.start_index }}–{{ page.end_index }}</b> of <b>{{ page.paginator.count }}</b> transactions</span>
+      <div class="py-pager-nav">
+        {% if page.has_previous %}<a class="btn btn-light-soft" href="?{{ filters }}&amp;page={{ page.previous_page_number }}"><i class="bi bi-chevron-left"></i> Previous</a>{% endif %}
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn btn-light-soft" href="?{{ filters }}&amp;page={{ page.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>{% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="py-empty"><span class="py-empty-icon"><i class="bi bi-wallet2"></i></span><h4>No payments found</h4><p>Recorded POS payments appear here. Try clearing the filters.</p><a class="btn btn-light-soft" href="{% url 'main:payments' %}">Reset filters</a></div>
+    {% endif %}
+  </section>
+
+  <footer class="app-footer"><span>&copy; 2026 VersaBill Technologies</span><span>Built for better business <i class="bi bi-heart-fill"></i></span></footer>
+</div>
+
+<!-- Detail drawer -->
+{% if detail %}
+<div class="offcanvas offcanvas-end py-drawer" tabindex="-1" id="paymentDrawer" aria-labelledby="paymentDrawerTitle">
+  <div class="offcanvas-header">
+    <div class="py-drawer-id"><span class="avatar avatar-dark py-avatar-lg"><i class="bi bi-wallet2"></i></span><div><div class="eyebrow">PAYMENT #{{ detail.pk }}</div><h5 id="paymentDrawerTitle">{{ detail.method_name }}</h5><p>{{ detail.order.outlet.name }} · {{ detail.customer_label }}</p></div></div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body">
+    <div class="py-kpis">
+      <div class="py-kpi"><small>PAYMENT AMOUNT</small><strong>{{ detail.order.currency }} {{ detail.amount|floatformat:2 }}</strong></div>
+      <div class="py-kpi"><small>ORDER TOTAL</small><strong>{{ detail.order.currency }} {{ detail.order.total|floatformat:2 }}</strong></div>
+      <div class="py-kpi"><small>STATUS</small><strong>{{ detail.verification_label }}</strong></div>
+    </div>
+    <div class="py-details">
+      <div class="py-detail"><i class="bi bi-receipt"></i><div><small>ORDER / INVOICE</small>#{{ detail.order.order_number|default:detail.order.pk }} · {{ detail.order.invoice.number|default:'No invoice' }}</div></div>
+      <div class="py-detail"><i class="bi bi-hash"></i><div><small>REFERENCE</small>{{ detail.reference|default:'Not recorded' }}</div></div>
+      <div class="py-detail"><i class="bi bi-clock"></i><div><small>RECORDED (IST)</small>{% timezone 'Asia/Kolkata' %}{{ detail.created_at|date:'d M Y, g:i A' }}{% endtimezone %}</div></div>
+      {% if detail.method_category == 'cash' %}<div class="py-detail"><i class="bi bi-cash-stack"></i><div><small>CASH TENDER / CHANGE</small>{{ detail.cash_received|default_if_none:'Not recorded' }} / {{ detail.change_given|default_if_none:'Not recorded' }}</div></div>{% endif %}
+    </div>
+    {% for refund in detail.refunds %}
+      <p class="py-note">Provider refund {{ refund.reference }} · {{ detail.order.currency }} {{ refund.amount }}</p>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Export dialog -->
+{% if pending_settlements %}
+<section class="card p-3 my-3">
+  <h2 class="h5">Recent settlements awaiting a sale</h2>
+  <ul class="mb-0">
+    {% for settlement in pending_settlements %}
+    <li>{{ settlement.outlet.name }} · {{ settlement.currency }} {{ settlement.amount }} · {{ settlement.reference }} · Checkout {{ settlement.order_id }}{% if settlement.refunded %} · Refunded {{ settlement.refunded }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if can_export %}
+<div class="modal fade py-modal" id="paymentExportModal" tabindex="-1" aria-labelledby="paymentExportTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content app-modal">
+  <div class="modal-header"><h5 class="modal-title" id="paymentExportTitle">Export transactions?</h5><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">Download matching payments as CSV. With no dates selected the export covers the last 31 days. The file may contain customer information.</div>
+  <div class="modal-footer"><button class="btn btn-light-soft" type="button" data-bs-dismiss="modal">Cancel</button><a class="btn btn-primary-soft" href="?{{ filters }}&amp;export=1" id="paymentExportLink">Download CSV</a></div>
+</div></div></div>
+{% endif %}
+
+<!-- Error dialog -->
+{% if error %}
+<div class="modal fade py-modal" id="paymentErrorModal" tabindex="-1" aria-labelledby="paymentErrorTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content app-modal">
+  <div class="modal-header"><h5 class="modal-title text-danger" id="paymentErrorTitle"><i class="bi bi-exclamation-circle"></i> Unable to complete request</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body" role="alert">{{ error }}</div>
+  <div class="modal-footer"><button type="button" class="btn btn-primary-soft" data-bs-dismiss="modal">OK</button></div>
+</div></div></div>
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  'use strict';
+
+  /* ---------- drawer / modals (unchanged behaviour) ---------- */
+  const page = document.querySelector('.py-page');
+  const drawer = document.getElementById('paymentDrawer');
+  const error = document.getElementById('paymentErrorModal');
+  if (window.bootstrap) {
+    if (error) bootstrap.Modal.getOrCreateInstance(error).show();
+    else if (drawer) {
+      drawer.addEventListener('hidden.bs.offcanvas', () => history.replaceState(null, '', page.dataset.directory));
+      bootstrap.Offcanvas.getOrCreateInstance(drawer).show();
+    }
+    const link = document.getElementById('paymentExportLink');
+    const exp = document.getElementById('paymentExportModal');
+    if (link && exp) link.addEventListener('click', () => bootstrap.Modal.getOrCreateInstance(exp).hide());
+  }
+
+  /* ---------- charts ---------- */
+  const PALETTE = ['#315b49', '#c7df68', '#8eadd0', '#e5b563', '#7663a7', '#b85c55', '#5aa27a', '#6b7f94'];
+  const nf = new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const cf = new Intl.NumberFormat('en-IN', {notation: 'compact', maximumFractionDigits: 1});
+  const tip = {backgroundColor: '#11271f', padding: 10, cornerRadius: 10};
+  const num = v => parseFloat(v) || 0;
+  const legend = (pos, extra) => Object.assign({position: pos, labels: {usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 12}}, extra || {});
+  const donut = (canvas, labels, values, colors, cur, total) => new Chart(canvas, {
+    type: 'doughnut',
+    data: {labels, datasets: [{data: values, backgroundColor: colors, borderColor: '#fff', borderWidth: 3, hoverOffset: 6}]},
+    options: {responsive: true, maintainAspectRatio: false, cutout: '66%',
+      plugins: {legend: legend('bottom'), tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.label + ': ' + cur + ' ' + nf.format(c.parsed) + ' (' + (total > 0 ? (c.parsed / total * 100).toFixed(1) : '0.0') + '%)'}})}}
+  });
+  const setKpi = (root, k, v) => { const el = root.querySelector('[data-kpi="' + k + '"]'); if (el) el.textContent = v; };
+
+  function run() {
+    Chart.defaults.font.family = "'DM Sans', sans-serif";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#66756b';
+
+    /* Payment mix: one doughnut + bar per currency, colours stay consistent per method */
+    const mixRows = [...document.querySelectorAll('#pyMixTable tbody tr[data-method]')];
+    const mixHost = document.getElementById('pyMixCharts');
+    if (mixRows.length && mixHost) {
+      const colorFor = {}; let ci = 0;
+      mixRows.forEach(tr => { const m = tr.dataset.method; if (!(m in colorFor)) colorFor[m] = PALETTE[ci++ % PALETTE.length]; const sw = tr.querySelector('.py-swatch'); if (sw) sw.style.background = colorFor[m]; });
+      const byCur = {};
+      mixRows.forEach(tr => (byCur[tr.dataset.currency] = byCur[tr.dataset.currency] || []).push({m: tr.dataset.method, amt: num(tr.dataset.amount), tx: num(tr.dataset.transactions)}));
+      Object.keys(byCur).forEach(cur => {
+        const rows = byCur[cur].sort((a, b) => b.amt - a.amt);
+        const total = rows.reduce((a, r) => a + r.amt, 0), txs = rows.reduce((a, r) => a + r.tx, 0);
+        const lead = rows[0];
+        const g = document.createElement('div');
+        g.className = 'py-grp';
+        g.innerHTML =
+          '<div class="py-grp-head"><div class="py-grp-title"><span class="py-cur"></span><div><h6>Collections by method</h6><small></small></div></div>' +
+          '<div class="py-kpi-row"><div class="py-mini"><small>Total collected</small><strong data-kpi="total"></strong></div>' +
+          '<div class="py-mini"><small>Records</small><strong data-kpi="txn"></strong></div>' +
+          '<div class="py-mini"><small>Leading method</small><strong data-kpi="lead"></strong><em data-kpi="lead-note"></em></div></div></div>' +
+          '<div class="py-chart-grid"><div class="py-chart-card"><h6>Amount by method</h6><p>Recorded amount per payment method.</p><div class="py-canvas"><canvas role="img"></canvas></div></div>' +
+          '<div class="py-chart-card"><h6>Method share</h6><p>Percentage of total collections.</p><div class="py-canvas"><canvas role="img"></canvas></div></div></div>';
+        g.querySelector('.py-cur').textContent = cur;
+        g.querySelector('small').textContent = rows.length + ' method' + (rows.length > 1 ? 's' : '') + ' used';
+        setKpi(g, 'total', cur + ' ' + nf.format(total));
+        setKpi(g, 'txn', String(txs));
+        setKpi(g, 'lead', lead.m);
+        setKpi(g, 'lead-note', total > 0 ? (lead.amt / total * 100).toFixed(1) + '% of collections' : '');
+        mixHost.appendChild(g);
+        const cvs = g.querySelectorAll('canvas');
+        cvs[0].setAttribute('aria-label', 'Bar chart of collections by payment method in ' + cur);
+        cvs[1].setAttribute('aria-label', 'Doughnut chart of payment method share in ' + cur);
+        const colors = rows.map(r => colorFor[r.m]);
+        new Chart(cvs[0], {
+          type: 'bar',
+          data: {labels: rows.map(r => r.m), datasets: [{label: 'Collected', data: rows.map(r => r.amt), backgroundColor: colors, borderRadius: 8, borderSkipped: false, maxBarThickness: 46}]},
+          options: {responsive: true, maintainAspectRatio: false,
+            plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + cur + ' ' + nf.format(c.parsed.y), footer: it => rows[it[0].dataIndex].tx + ' payment records'}})},
+            scales: {y: {beginAtZero: true, grid: {color: '#eef1ed'}, border: {display: false}, ticks: {callback: v => cf.format(v), maxTicksLimit: 6}}, x: {grid: {display: false}, border: {display: false}}}}
+        });
+        donut(cvs[1], rows.map(r => r.m), rows.map(r => r.amt), colors, cur, total);
+      });
+    }
+
+    /* Cash summary: net cash + change = tendered, one stacked strip per currency */
+    document.querySelectorAll('[data-py-cash]').forEach(box => {
+      const cur = box.dataset.currency || '', net = num(box.dataset.cash), chg = num(box.dataset.change);
+      const cv = box.querySelector('canvas'); if (!cv) return;
+      new Chart(cv, {
+        type: 'bar',
+        data: {labels: ['Cash received'], datasets: [
+          {label: 'Net collected', data: [net], backgroundColor: '#315b49', borderRadius: 8, borderSkipped: false, stack: 's'},
+          {label: 'Change given', data: [chg], backgroundColor: '#e5b563', borderRadius: 8, borderSkipped: false, stack: 's'}]},
+        options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: {legend: legend('top', {align: 'start'}), tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.dataset.label + ': ' + cur + ' ' + nf.format(c.parsed.x)}})},
+          scales: {x: {stacked: true, beginAtZero: true, grid: {color: '#eef1ed'}, border: {display: false}, ticks: {callback: v => cf.format(v), maxTicksLimit: 5}}, y: {stacked: true, display: false}}}
+      });
+    });
+
+    /* Outlet comparison */
+    document.querySelectorAll('[data-py-cmp]').forEach(group => {
+      const cur = group.dataset.currency || '';
+      const rows = [...group.querySelectorAll('tbody tr[data-name]')].map((tr, i) => ({tr, name: tr.dataset.name, color: PALETTE[i % PALETTE.length], amt: num(tr.dataset.amount), tx: num(tr.dataset.transactions), ord: num(tr.dataset.orders)}));
+      if (!rows.length) return;
+      const total = rows.reduce((a, r) => a + r.amt, 0), txs = rows.reduce((a, r) => a + r.tx, 0), ords = rows.reduce((a, r) => a + r.ord, 0);
+      const top = rows.reduce((a, r) => r.amt > a.amt ? r : a, rows[0]);
+      setKpi(group, 'total', cur + ' ' + nf.format(total));
+      setKpi(group, 'txn', String(txs));
+      setKpi(group, 'txn-note', ords + ' orders');
+      setKpi(group, 'top', top.name);
+      setKpi(group, 'top-note', total > 0 ? (top.amt / total * 100).toFixed(1) + '% of collections' : '');
+      rows.forEach(r => {
+        const sw = r.tr.querySelector('.py-swatch'); if (sw) sw.style.background = r.color;
+        const av = r.tr.querySelector('[data-avg]'); if (av) av.textContent = r.tx > 0 ? nf.format(r.amt / r.tx) : '—';
+        const sh = r.tr.querySelector('[data-share]'); if (sh) sh.textContent = total > 0 ? (r.amt / total * 100).toFixed(1) + '%' : '—';
+      });
+      const tb = top.tr.querySelector('.py-rank'); if (tb && rows.length > 1) tb.classList.add('show');
+      const barBox = group.querySelector('[data-chart="bar"]'), donutBox = group.querySelector('[data-chart="donut"]');
+      if (barBox) {
+        barBox.style.height = Math.max(240, rows.length * 48 + 70) + 'px';
+        new Chart(barBox.querySelector('canvas'), {
+          type: 'bar',
+          data: {labels: rows.map(r => r.name), datasets: [{label: 'Collected', data: rows.map(r => r.amt), backgroundColor: rows.map(r => r.color), borderRadius: 8, borderSkipped: false, maxBarThickness: 30}]},
+          options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+            plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + cur + ' ' + nf.format(c.parsed.x), footer: it => { const r = rows[it[0].dataIndex]; return r.tx + ' transactions · ' + r.ord + ' orders'; }}})},
+            scales: {x: {beginAtZero: true, grid: {color: '#eef1ed'}, border: {display: false}, ticks: {callback: v => cf.format(v), maxTicksLimit: 6}},
+                     y: {grid: {display: false}, border: {display: false}, ticks: {callback: function (v) { const l = String(this.getLabelForValue(v)); return l.length > 18 ? l.slice(0, 17) + '…' : l; }}}}}
+        });
+      }
+      if (donutBox) donut(donutBox.querySelector('canvas'), rows.map(r => r.name), rows.map(r => r.amt), rows.map(r => r.color), cur, total);
+    });
+  }
+
+  const needsCharts = document.querySelector('#pyMixTable, [data-py-cash], [data-py-cmp]');
+  if (needsCharts) {
+    if (window.Chart) run();
+    else {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+      sc.onload = run;
+      document.head.appendChild(sc);
+    }
+  }
+});
+</script>
+{% endblock content %}

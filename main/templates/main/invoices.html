@@ -1,0 +1,507 @@
+{% extends 'main/base.html' %}
+{% load static l10n %}
+{% block title %}Invoices | VersaBill{% endblock %}
+{% block content %}
+<style>
+/* =====================================================================
+   Invoices (iv-*) — built on the VersaBill tokens in globals.css
+   Mobile-first: base = phones, then 576 / 768 / 992 / 1200 / 1600
+   ===================================================================== */
+.iv-page [hidden]{display:none!important}
+.iv-page{min-width:0}
+.iv-page *{min-width:0}
+.iv-page :focus-visible,.iv-drawer :focus-visible{outline:2px solid var(--pine-700);outline-offset:2px;border-radius:8px}
+
+/* ---------- Heading ---------- */
+.iv-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.iv-head h1{margin-bottom:4px}
+.iv-head p{margin:0}
+.iv-scope{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11px;font-weight:700;color:#4d5f53;max-width:100%}
+.iv-scope i{color:var(--pine-700);flex:0 0 auto}
+.iv-scope span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- Summary cards ---------- */
+.stats-grid.iv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.iv-stats .stat-card{height:100%;min-width:0}
+.iv-stats .stat-card:first-child{grid-column:1/-1}
+.iv-stats .stat-card>strong{margin:10px 0 6px;overflow-wrap:anywhere}
+.iv-stats .iv-avg{font-size:15px;line-height:1.4;letter-spacing:-.3px}
+.iv-stats .iv-avg span{display:block}
+.iv-stats .stat-foot{font-size:10px;line-height:1.5}
+@media(min-width:576px){.stats-grid.iv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.iv-stats .iv-avg{font-size:16px}}
+@media(min-width:768px){.stats-grid.iv-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.iv-stats .stat-card:first-child{grid-column:auto}}
+@media(min-width:1200px){.stats-grid.iv-stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}.iv-stats .iv-avg{font-size:17px}}
+
+/* ---------- Outlet comparison (charts) ---------- */
+.iv-cmp-group{border:1px solid var(--line);border-radius:15px;background:#fff;padding:16px;margin:0 0 16px}
+.iv-cmp-group:last-child{margin-bottom:0}
+.iv-cmp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.iv-cmp-title{display:flex;align-items:center;gap:10px}
+.iv-cmp-cur{display:inline-grid;place-items:center;min-width:44px;height:30px;padding:0 10px;border-radius:9px;background:var(--pine-900);color:var(--citron);font:800 11px Manrope,sans-serif;letter-spacing:.5px}
+.iv-cmp-title h6{margin:0;font:800 14px Manrope,sans-serif;color:#25372d}
+.iv-cmp-title small{display:block;margin-top:2px;font-size:10px;color:var(--muted)}
+.iv-cmp-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.iv-cmp-kpi{padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#f8faf7}
+.iv-cmp-kpi small{display:block;font-size:10px;font-weight:700;color:#7c8980}
+.iv-cmp-kpi strong{display:block;margin-top:5px;font:800 15px/1.25 Manrope,sans-serif;letter-spacing:-.3px;color:var(--pine-900);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.iv-cmp-kpi em{display:block;margin-top:3px;font-style:normal;font-size:10px;color:var(--muted)}
+.iv-cmp-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.iv-cmp-card{border:1px solid var(--line);border-radius:13px;padding:14px;background:#fff}
+.iv-cmp-card h6{margin:0 0 2px;font:800 12px Manrope,sans-serif;color:#25372d}
+.iv-cmp-card>p{margin:0 0 10px;font-size:10px;color:var(--muted)}
+.iv-cmp-canvas{position:relative;width:100%;height:260px}
+.iv-cmp-canvas.is-donut{height:250px}
+.iv-cmp-table-wrap{margin-top:14px}
+.iv-cmp-table td,.iv-cmp-table th{vertical-align:middle}
+.iv-cmp-table td.num,.iv-cmp-table th.num{text-align:right;font-variant-numeric:tabular-nums}
+.iv-cmp-name{display:flex;align-items:center;gap:9px;font-weight:700;color:#2b3d32}
+.iv-cmp-swatch{width:10px;height:10px;border-radius:3px;flex:0 0 10px}
+.iv-cmp-rank{display:none;margin-left:6px}
+.iv-cmp-rank.show{display:inline-flex}
+@media(min-width:768px){.iv-cmp-kpis{width:auto;min-width:440px}}
+@media(min-width:992px){.iv-cmp-grid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+@media(min-width:768px) and (max-width:1199px){.iv-cmp-table{min-width:760px}}
+@media(max-width:767px){
+  .iv-cmp-group{padding:13px}
+  .iv-cmp-kpis{grid-template-columns:1fr 1fr}
+  .iv-cmp-kpis .iv-cmp-kpi:first-child{grid-column:1/-1}
+  .iv-cmp-canvas{height:230px}
+  .iv-cmp-table thead{display:none}
+  .iv-cmp-table,.iv-cmp-table tbody,.iv-cmp-table tr,.iv-cmp-table td{display:block;width:100%}
+  .iv-cmp-table tbody tr{padding:10px 12px;margin-bottom:10px;border:1px solid var(--line);border-radius:13px;background:#fff}
+  .iv-cmp-table tbody td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border:0;border-bottom:1px dashed #e6ebe5;text-align:right;white-space:normal}
+  .iv-cmp-table tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.8px;color:#9aa49c;text-align:left}
+  .iv-cmp-table tbody td.iv-cmp-first{padding:2px 0 10px;border-bottom:1px solid var(--line)}
+  .iv-cmp-table tbody td.iv-cmp-first::before{display:none}
+  .iv-cmp-table tbody td:last-child{border-bottom:0}
+}
+
+/* ---------- Filter bar ---------- */
+.iv-filter{margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8faf7}
+.iv-filter .form-label{margin-bottom:6px;font-size:10px;font-weight:700;color:#66756b}
+.iv-filter .form-control,.iv-filter .form-select{min-height:40px;font-size:12px}
+.iv-filter .input-icon{width:100%}
+.iv-filter-actions{display:flex;gap:8px}
+.iv-filter-actions .btn{flex:1 1 0;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+@media(min-width:992px){.iv-filter-actions .btn{flex:0 0 auto}}
+
+/* ---------- Table ---------- */
+.iv-who{display:flex;align-items:center;gap:11px;min-width:0}
+.iv-who b{display:block;font-size:11px;color:#2b3d32}
+.iv-who small{display:block;margin-top:3px;font-size:10px;color:#8a958e}
+.iv-who>div{min-width:0;overflow-wrap:anywhere}
+.iv-id{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--pine-50);color:var(--pine-900);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;font-weight:700;letter-spacing:.04em}
+.iv-spend{white-space:nowrap;font-weight:700;color:#34453b;font-variant-numeric:tabular-nums}
+.iv-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.iv-avatar-lg{width:52px;height:52px;flex:0 0 52px;font-size:15px}
+.iv-table td,.iv-table th{vertical-align:middle}
+.iv-table .iv-cust{max-width:220px;overflow-wrap:anywhere}
+
+/* tablet: let the table scroll sideways inside its own box */
+@media(min-width:768px) and (max-width:1199px){.iv-table{min-width:860px}}
+
+/* phones: each row becomes a card */
+@media(max-width:767px){
+  .iv-table thead{display:none}
+  .iv-table,.iv-table tbody,.iv-table tr,.iv-table td{display:block;width:100%}
+  .iv-table tbody tr{padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(20,40,28,.04)}
+  .iv-table tbody td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border:0;border-bottom:1px dashed #e6ebe5;text-align:right;white-space:normal}
+  .iv-table tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.8px;color:#9aa49c;text-align:left}
+  .iv-table tbody td.iv-cell-primary{padding:2px 0 12px;border-bottom:1px solid var(--line)}
+  .iv-table tbody td.iv-cell-primary::before{display:none}
+  .iv-table tbody td.iv-cell-primary .iv-who{text-align:left}
+  .iv-table tbody td.iv-cell-action{border-bottom:0;padding:12px 0 2px}
+  .iv-table tbody td.iv-cell-action::before{display:none}
+  .iv-table tbody td.iv-cell-action .iv-actions{width:100%}
+  .iv-table tbody td.iv-cell-action .btn{flex:1 1 0;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .iv-table .iv-cust{max-width:none}
+}
+
+/* ---------- Pager ---------- */
+.iv-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 2px 0;font-size:11px;color:#8a958e}
+.iv-pager-nav{display:flex;align-items:center;gap:8px}
+.iv-pager-nav .btn{min-height:36px;min-width:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center}
+.iv-pager-nav span{min-width:88px;text-align:center;font-weight:700;color:#4d5f53}
+@media(max-width:575px){.iv-pager{justify-content:center;text-align:center}.iv-pager>span:first-child{flex:1 1 100%}}
+
+/* ---------- Empty state ---------- */
+.iv-empty{display:grid;justify-items:center;gap:6px;text-align:center;padding:48px 16px}
+.iv-empty-icon{width:56px;height:56px;display:grid;place-items:center;border-radius:18px;background:var(--pine-50);color:var(--pine-700);font-size:24px;margin-bottom:6px}
+.iv-empty h4{margin:0;font:800 15px Manrope,sans-serif;color:#25372d}
+.iv-empty p{margin:0 0 12px;max-width:360px;font-size:12px;line-height:1.6;color:#8a958e}
+
+/* ---------- Panel header ---------- */
+.iv-page .panel-head{flex-wrap:wrap;gap:12px}
+.iv-page .panel-head p{max-width:640px}
+@media(max-width:575px){.iv-page .panel-head>.btn{width:100%}}
+
+/* ---------- Export modal ---------- */
+#invoiceExportDialog .modal-footer .btn,#invoiceErrorDialog .modal-footer .btn{min-height:40px}
+@media(max-width:575px){#invoiceExportDialog .modal-footer,#invoiceErrorDialog .modal-footer{flex-wrap:nowrap}#invoiceExportDialog .modal-footer .btn,#invoiceErrorDialog .modal-footer .btn{flex:1 1 0}}
+
+/* ---------- Detail drawer ---------- */
+.iv-drawer{width:min(720px,100vw)!important;border:0}
+.iv-drawer .offcanvas-header{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:18px 16px;border-bottom:1px solid var(--line);position:relative}
+.iv-drawer-id{display:flex;align-items:center;gap:14px;padding-right:36px}
+.iv-drawer-id h5{margin:0 0 4px;font:800 18px Manrope,sans-serif;letter-spacing:-.4px;color:#1d3027;overflow-wrap:anywhere}
+.iv-drawer-id p{margin:0;font-size:11px;color:#8a958e;overflow-wrap:anywhere}
+.iv-drawer-actions{display:flex;gap:8px;flex-wrap:wrap}
+.iv-drawer-actions .btn{flex:1 1 0;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.iv-drawer .offcanvas-body{display:block;overflow-y:auto;padding:16px;overscroll-behavior:contain}
+.iv-drawer .offcanvas-body>section{margin-bottom:20px}
+@media(min-width:576px){
+  .iv-drawer .offcanvas-header{flex-direction:row;align-items:center;justify-content:space-between;padding:20px 24px}
+  .iv-drawer-actions .btn{flex:0 0 auto}
+  .iv-drawer .offcanvas-body{padding:24px}
+}
+.iv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.iv-kpi{padding:14px 15px;background:#fcfcfd;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+.iv-kpi small{display:block;font-size:9px;font-weight:800;letter-spacing:1px;color:#9aa49c}
+.iv-kpi strong{display:block;margin-top:8px;font:800 17px/1.3 Manrope,sans-serif;letter-spacing:-.4px;color:var(--pine-900);font-variant-numeric:tabular-nums}
+.iv-details{display:grid;gap:10px}
+.iv-detail{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#f8faf7;border:1px solid var(--line);border-radius:12px;font-size:12px;color:#4b5c51;line-height:1.55;overflow-wrap:anywhere}
+.iv-detail i{margin-top:2px;color:#7d9684;font-size:15px}
+.iv-detail small{display:block;font-size:9px;font-weight:800;letter-spacing:1px;color:#9aa49c}
+.iv-pair{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
+.iv-pair span{color:#66756b}
+.iv-pair b{text-align:right;font-variant-numeric:tabular-nums;color:#2b3d32}
+.iv-history-empty{padding:24px 12px;text-align:center;font-size:12px;color:#8a958e;border:1px dashed #c7d2c8;border-radius:12px;background:#f8faf7;margin:0}
+.iv-drawer-note{font-size:11px;color:var(--muted);margin:0}
+
+/* line items table inside drawer: compact cards on phones */
+@media(max-width:575px){
+  .iv-hist-table thead{display:none}
+  .iv-hist-table,.iv-hist-table tbody,.iv-hist-table tr,.iv-hist-table td{display:block;width:100%}
+  .iv-hist-table tbody tr{padding:10px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .iv-hist-table tbody td{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border:0;text-align:right;white-space:normal}
+  .iv-hist-table tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.8px;color:#9aa49c;text-align:left}
+}
+
+@media(prefers-reduced-motion:reduce){.iv-page *,.iv-drawer *{transition:none!important;animation:none!important}}
+@media print{.iv-filter,.iv-actions,.iv-pager-nav{display:none!important}}
+</style>
+
+<div class="page-container iv-page" id="invoiceRegister" data-directory="{% url 'main:invoices' %}?{{ filters }}&amp;page={{ page.number }}">
+
+  <div class="page-heading iv-head">
+    <div>
+      <div class="eyebrow">BILLING &amp; TAX</div>
+      <h1>Invoices</h1>
+      <p>Track issued documents, collections and tax totals.</p>
+    </div>
+    <span class="iv-scope"><i class="bi bi-buildings"></i><span>{% if workspace_organisation_scope %}All outlets · Organisation overview{% else %}{{ workspace_selected_outlet.name }} · Outlet overview{% endif %}</span></span>
+  </div>
+
+  <!-- Summary -->
+  <div class="stats-grid iv-stats iv-summary">
+    <article class="stat-card"><div class="stat-top"><span>Invoices issued</span><i class="stat-icon mint bi bi-file-earmark-text"></i></div><strong>{{ count }}</strong><div class="stat-foot">{{ paid_count }} paid · {{ pending }} pending</div></article>
+    <article class="stat-card"><div class="stat-top"><span>Total invoiced</span><i class="stat-icon violet bi bi-receipt"></i></div><strong class="iv-avg">{% for t in totals %}<span>{{ t.order__currency }} {{ t.invoiced|floatformat:2 }}</span>{% empty %}0.00{% endfor %}</strong><div class="stat-foot">Issued document value</div></article>
+    <article class="stat-card"><div class="stat-top"><span>Paid amount</span><i class="stat-icon blue bi bi-check-circle"></i></div><strong class="iv-avg">{% for t in totals %}<span>{{ t.order__currency }} {{ t.collected|floatformat:2 }}</span>{% empty %}0.00{% endfor %}</strong><div class="stat-foot">Recorded payments</div></article>
+    <article class="stat-card"><div class="stat-top"><span>Outstanding</span><i class="stat-icon amber bi bi-clock-history"></i></div><strong class="iv-avg">{% for t in totals %}<span>{{ t.order__currency }} {{ t.outstanding|floatformat:2 }}</span>{% empty %}0.00{% endfor %}</strong><div class="stat-foot">{{ pending }} invoices with a balance</div></article>
+    <article class="stat-card"><div class="stat-top"><span>Recorded GST &amp; cess</span><i class="stat-icon mint bi bi-percent"></i></div><strong class="iv-avg">{% for t in totals %}<span>{{ t.order__currency }} {{ t.gst|floatformat:2 }} GST</span><span>{{ t.order__currency }} {{ t.cess|floatformat:2 }} cess</span>{% empty %}0.00{% endfor %}</strong><div class="stat-foot">Recorded tax, not net tax liability</div></article>
+  </div>
+
+  <!-- Outlet comparison -->
+  {% if workspace_organisation_scope %}
+  <section class="panel mb-3">
+    <div class="panel-head"><div><h3>Outlet invoice performance</h3><p>Compare issued value, collections and balances across outlets. Each currency is charted separately.</p></div></div>
+    {% for group in comparison %}
+    <div class="iv-cmp-group" data-iv-cmp data-currency="{{ group.currency }}">
+      <div class="iv-cmp-head">
+        <div class="iv-cmp-title"><span class="iv-cmp-cur">{{ group.currency|default:'—' }}</span><div><h6>{{ group.currency|default:'No issued invoices' }}</h6><small>{{ group.outlets|length }} outlet{{ group.outlets|length|pluralize }} compared</small></div></div>
+        <div class="iv-cmp-kpis">
+          <div class="iv-cmp-kpi"><small>Total invoiced</small><strong data-kpi="invoiced">—</strong></div>
+          <div class="iv-cmp-kpi"><small>Collection rate</small><strong data-kpi="rate">—</strong><em data-kpi="rate-note"></em></div>
+          <div class="iv-cmp-kpi"><small>Top outlet</small><strong data-kpi="top">—</strong><em data-kpi="top-note"></em></div>
+        </div>
+      </div>
+      {% if group.outlets %}
+      <div class="iv-cmp-grid">
+        <div class="iv-cmp-card"><h6>Invoiced vs collected</h6><p>Each bar is an outlet’s issued value, split into collected and outstanding.</p><div class="iv-cmp-canvas" data-chart="bar"><canvas role="img" aria-label="Stacked bar chart of collected and outstanding amounts by outlet in {{ group.currency }}"></canvas></div></div>
+        <div class="iv-cmp-card"><h6>Share of invoiced value</h6><p>How each outlet contributes to the total.</p><div class="iv-cmp-canvas is-donut" data-chart="donut"><canvas role="img" aria-label="Doughnut chart of each outlet’s share of invoiced value in {{ group.currency }}"></canvas></div></div>
+      </div>
+      <div class="iv-cmp-table-wrap table-responsive">
+        <table class="table app-table iv-cmp-table">
+          <thead><tr><th>OUTLET</th><th class="num">INVOICES</th><th class="num">INVOICED</th><th class="num">COLLECTED</th><th class="num">OUTSTANDING</th><th class="num">COLLECTION</th><th class="num">GST</th><th class="num">CESS</th></tr></thead>
+          <tbody>
+          {% for row in group.outlets %}
+          <tr data-name="{{ row.name }}" data-invoiced="{{ row.invoiced|unlocalize }}" data-collected="{{ row.collected|unlocalize }}" data-outstanding="{{ row.outstanding|unlocalize }}" data-documents="{{ row.documents|unlocalize }}">
+            <td class="iv-cmp-first" data-label="OUTLET"><div class="iv-cmp-name"><span class="iv-cmp-swatch"></span><span>{{ row.name }}</span><span class="badge-soft info iv-cmp-rank">Top</span></div></td>
+            <td class="num" data-label="INVOICES">{{ row.documents }}</td>
+            <td class="num" data-label="INVOICED"><b>{{ row.invoiced|floatformat:2 }}</b></td>
+            <td class="num" data-label="COLLECTED">{{ row.collected|floatformat:2 }}</td>
+            <td class="num" data-label="OUTSTANDING">{{ row.outstanding|floatformat:2 }}</td>
+            <td class="num" data-label="COLLECTION"><span class="badge-soft secondary" data-rate>—</span></td>
+            <td class="num" data-label="GST">{{ row.gst|floatformat:2 }}</td>
+            <td class="num" data-label="CESS">{{ row.cess|floatformat:2 }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="iv-history-empty">No issued invoices in this range.</div>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="iv-history-empty">No outlet data for the selected range.</div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <!-- Register -->
+  <section class="panel">
+    <div class="panel-head table-panel-head">
+      <div><h3>Invoice register</h3><p>Search issued documents. Summary cards and outlet comparison follow the date range; search and payment status narrow the register only.</p></div>
+      {% if can_export %}<button class="btn btn-light-soft" type="button" data-bs-toggle="modal" data-bs-target="#invoiceExportDialog"><i class="bi bi-download"></i> Export</button>{% endif %}
+    </div>
+
+    <form method="get" class="iv-filter" role="search">
+      <div class="row g-2 g-lg-3 align-items-end">
+        <div class="col-12 col-md-6 col-xl-4">
+          <label class="form-label" for="invoiceSearch">Search</label>
+          <div class="input-icon"><i class="bi bi-search"></i><input id="invoiceSearch" name="q" class="form-control" value="{{ q }}" maxlength="180" placeholder="Invoice, order, customer or phone"></div>
+        </div>
+        <div class="col-12 col-md-6 col-xl-2">
+          <label class="form-label" for="invoiceStatus">Status</label>
+          <select id="invoiceStatus" name="status" class="form-select"><option value="all">All invoices</option><option value="paid" {% if status == 'paid' %}selected{% endif %}>Paid</option><option value="pending" {% if status == 'pending' %}selected{% endif %}>Pending</option></select>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <label class="form-label" for="invoiceStart">From</label>
+          <input id="invoiceStart" class="form-control" type="date" name="start" value="{{ start }}">
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <label class="form-label" for="invoiceEnd">To</label>
+          <input id="invoiceEnd" class="form-control" type="date" name="end" value="{{ end }}">
+        </div>
+        <div class="col-12 col-md-6 col-xl-2">
+          <div class="iv-filter-actions"><button type="submit" class="btn btn-primary-soft"><i class="bi bi-funnel me-1"></i> Filter</button><a class="btn btn-light-soft" href="{% url 'main:invoices' %}">Reset</a></div>
+        </div>
+      </div>
+    </form>
+
+    {% if page.object_list %}
+    <div class="table-responsive">
+      <table class="table app-table iv-table">
+        <thead><tr><th>INVOICE NO.</th><th>DATE</th><th>CUSTOMER</th>{% if workspace_organisation_scope %}<th>OUTLET</th>{% endif %}<th>ORDER REF.</th><th>AMOUNT</th><th>STATUS</th><th class="text-end">ACTION</th></tr></thead>
+        <tbody>
+        {% for inv in page %}
+        <tr>
+          <td data-label="INVOICE" class="iv-cell-primary"><div class="iv-who"><span class="avatar avatar-dark"><i class="bi bi-receipt"></i></span><div><span class="iv-id">{{ inv.number }}</span><small>{{ inv.document_label }}</small></div></div></td>
+          <td data-label="DATE">{{ inv.issued_at|date:'d M Y' }}</td>
+          <td data-label="CUSTOMER" class="iv-cust">{{ inv.customer_label }}</td>
+          {% if workspace_organisation_scope %}<td data-label="OUTLET">{{ inv.order.outlet.name }}</td>{% endif %}
+          <td data-label="ORDER REF.">{{ inv.order_label }}</td>
+          <td data-label="AMOUNT" class="iv-spend">{{ inv.order.currency }} {{ inv.order.total|floatformat:2 }}</td>
+          <td data-label="STATUS">{% if inv.balance > 0 %}<div><span class="badge-soft warning">Pending</span><small class="d-block mt-1">{{ inv.balance|floatformat:2 }} due</small></div>{% else %}<span class="badge-soft success">Paid</span>{% endif %}</td>
+          <td data-label="ACTION" class="iv-cell-action"><div class="iv-actions"><a class="btn btn-sm btn-light-soft" href="?{{ filters }}&amp;page={{ page.number }}&amp;invoice={{ inv.pk }}"><i class="bi bi-eye"></i> View</a></div></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="iv-pager">
+      <span>Showing <b>{{ page.start_index }}–{{ page.end_index }}</b> of <b>{{ page.paginator.count }}</b> invoices</span>
+      <div class="iv-pager-nav">
+        {% if page.has_previous %}<a class="btn btn-light-soft" href="?{{ filters }}&amp;page={{ page.previous_page_number }}" aria-label="Previous page"><i class="bi bi-chevron-left"></i></a>{% endif %}
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="btn btn-light-soft" href="?{{ filters }}&amp;page={{ page.next_page_number }}" aria-label="Next page"><i class="bi bi-chevron-right"></i></a>{% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="iv-empty"><span class="iv-empty-icon"><i class="bi bi-file-earmark-text"></i></span><h4>No invoices found</h4><p>Issued POS invoices appear here. Try changing your filters.</p><a class="btn btn-light-soft" href="{% url 'main:invoices' %}">Clear filters</a></div>
+    {% endif %}
+  </section>
+
+  <footer class="app-footer"><span>&copy; 2026 VersaBill Technologies</span><span>Built for better business <i class="bi bi-heart-fill"></i></span></footer>
+</div>
+
+<!-- Export dialog -->
+{% if can_export %}
+<div class="modal fade" id="invoiceExportDialog" tabindex="-1" aria-labelledby="invoiceExportTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content app-modal">
+  <div class="modal-header"><h5 class="modal-title" id="invoiceExportTitle">Export invoice register?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">Download matching invoices as CSV. With no dates selected the export covers the last 31 days. The file may contain customer details and financial records.</div>
+  <div class="modal-footer"><button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button><a class="btn btn-primary-soft" href="?{{ filters }}&amp;export=1" data-invoice-download>Download CSV</a></div>
+</div></div></div>
+{% endif %}
+
+<!-- Invoice detail drawer -->
+{% if detail and not error %}
+<div class="offcanvas offcanvas-end iv-drawer" id="invoiceDrawer" tabindex="-1" aria-labelledby="invoiceDrawerTitle">
+  <div class="offcanvas-header">
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close" style="position:absolute;top:16px;right:16px"></button>
+    <div class="iv-drawer-id">
+      <span class="avatar avatar-dark iv-avatar-lg"><i class="bi bi-receipt"></i></span>
+      <div><div class="eyebrow">{{ detail.document_label }}</div><h5 id="invoiceDrawerTitle">{{ detail.number }}</h5><p>{{ detail.order.outlet.name }} · {{ detail.issued_at|date:'d M Y, g:i A' }}</p></div>
+    </div>
+    <div class="iv-drawer-actions">
+      {% if can_print %}<a class="btn btn-primary-soft" href="{% url 'main:invoice_print' detail.pk %}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print / Save PDF</a>{% endif %}
+      <button type="button" class="btn btn-light-soft" data-bs-dismiss="offcanvas">Close</button>
+    </div>
+  </div>
+  <div class="offcanvas-body">
+    <section class="iv-kpis">
+      <div class="iv-kpi"><small>INVOICE TOTAL</small><strong>{{ detail.order.currency }} {{ detail.order.total|floatformat:2 }}</strong></div>
+      <div class="iv-kpi"><small>PAID</small><strong>{{ detail.paid|floatformat:2 }}</strong></div>
+      <div class="iv-kpi"><small>OUTSTANDING</small><strong>{{ detail.balance|floatformat:2 }}</strong></div>
+    </section>
+
+    <section class="iv-details">
+      <div class="iv-detail">
+        <i class="bi bi-person"></i><div><small>CUSTOMER</small>{{ detail.customer_label }}{% if detail.snapshot.customer.phone %} {% endif %}</div>
+      </div>
+      <div class="iv-detail"><i class="bi bi-receipt"></i><div><small>ORDER REFERENCE</small>{{ detail.order_label }}</div></div>
+    </section>
+
+    <section>
+      <h6 class="iv-section-title">Invoice items</h6>
+      <div class="table-responsive">
+        <table class="table app-table iv-hist-table">
+          <thead><tr><th>ITEM</th><th>QTY</th><th class="text-end">AMOUNT</th></tr></thead>
+          <tbody>
+          {% for line in detail.snapshot.lines %}
+          <tr><td data-label="ITEM">{{ line.item_name }}{% if line.hsn_sac_code %}<small class="d-block text-muted">HSN/SAC {{ line.hsn_sac_code }}</small>{% endif %}</td><td data-label="QTY">{{ line.quantity }}</td><td data-label="AMOUNT" class="text-end">{{ line.total }}</td></tr>
+          {% empty %}
+          <tr><td colspan="3">No line snapshot available.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h6 class="iv-section-title">Invoice breakdown ({{ detail.order.currency }})</h6>
+      <div class="iv-pair"><span>Subtotal</span><b>{{ detail.snapshot.subtotal|default:'—' }}</b></div>
+      <div class="iv-pair"><span>Discount</span><b>{{ detail.snapshot.discount|default:'—' }}</b></div>
+      <div class="iv-pair"><span>Packaging</span><b>{{ detail.snapshot.packaging|default:'—' }}</b></div>
+      <div class="iv-pair"><span>GST</span><b>{{ detail.snapshot.gst_amount|default:'—' }}</b></div>
+      <div class="iv-pair"><span>Cess</span><b>{{ detail.snapshot.cess_amount|default:'—' }}</b></div>
+    </section>
+
+    <section>
+      <h6 class="iv-section-title">Payment breakdown</h6>
+      {% for payment in detail.snapshot.payments %}
+      <div class="iv-pair"><span>{{ payment.method_name }}</span><b>{{ payment.amount }}</b></div>
+      {% empty %}
+      <p class="iv-history-empty">No recorded payment snapshot.</p>
+      {% endfor %}
+    </section>
+
+    <p class="iv-drawer-note">Issued invoices are read-only. Print requests: {{ detail.print_requests }}.</p>
+  </div>
+</div>
+{% endif %}
+
+<!-- Error dialog -->
+{% if error %}
+<div class="modal fade" id="invoiceErrorDialog" data-invoice-auto tabindex="-1" aria-labelledby="invoiceErrorTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content app-modal">
+  <div class="modal-header"><h5 class="modal-title text-danger" id="invoiceErrorTitle"><i class="bi bi-exclamation-circle"></i> Unable to complete request</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body" role="alert">{{ error }}</div>
+  <div class="modal-footer"><button type="button" class="btn btn-primary-soft" data-bs-dismiss="modal">OK</button></div>
+</div></div></div>
+{% endif %}
+
+<script>
+(() => {
+  'use strict';
+  const PALETTE = ['#315b49','#c7df68','#8eadd0','#e5b563','#7663a7','#b85c55','#5aa27a','#6b7f94'];
+  function initComparison() {
+    const groups = document.querySelectorAll('[data-iv-cmp]');
+    if (!groups.length) return;
+    const nf = new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const cf = new Intl.NumberFormat('en-IN', {notation: 'compact', maximumFractionDigits: 1});
+    const run = () => {
+      Chart.defaults.font.family = "'DM Sans', sans-serif";
+      Chart.defaults.font.size = 11;
+      Chart.defaults.color = '#66756b';
+      groups.forEach(group => {
+        const cur = group.dataset.currency || '';
+        const rows = [...group.querySelectorAll('tbody tr[data-name]')].map((tr, i) => ({
+          tr, name: tr.dataset.name, color: PALETTE[i % PALETTE.length],
+          inv: parseFloat(tr.dataset.invoiced) || 0, col: parseFloat(tr.dataset.collected) || 0, out: parseFloat(tr.dataset.outstanding) || 0
+        }));
+        if (!rows.length) return;
+        const totInv = rows.reduce((a, r) => a + r.inv, 0), totCol = rows.reduce((a, r) => a + r.col, 0);
+        const top = rows.reduce((a, r) => r.inv > a.inv ? r : a, rows[0]);
+        const rate = (c, i) => i > 0 ? (c / i) * 100 : 0;
+        const set = (k, v) => { const el = group.querySelector('[data-kpi="' + k + '"]'); if (el) el.textContent = v; };
+        set('invoiced', cur + ' ' + nf.format(totInv));
+        set('rate', rate(totCol, totInv).toFixed(1) + '%');
+        set('rate-note', cur + ' ' + nf.format(totCol) + ' collected');
+        set('top', top.name);
+        set('top-note', totInv > 0 ? ((top.inv / totInv) * 100).toFixed(1) + '% of total invoiced' : '');
+        rows.forEach(r => {
+          const sw = r.tr.querySelector('.iv-cmp-swatch'); if (sw) sw.style.background = r.color;
+          const b = r.tr.querySelector('[data-rate]');
+          if (b) { const p = rate(r.col, r.inv); b.textContent = p.toFixed(1) + '%'; b.className = 'badge-soft ' + (p >= 90 ? 'success' : p >= 60 ? 'warning' : 'danger'); }
+        });
+        const tb = top.tr.querySelector('.iv-cmp-rank'); if (tb && rows.length > 1) tb.classList.add('show');
+
+        const barBox = group.querySelector('[data-chart="bar"]');
+        const donutBox = group.querySelector('[data-chart="donut"]');
+        if (barBox) {
+          barBox.style.height = Math.max(240, rows.length * 52 + 90) + 'px';
+          new Chart(barBox.querySelector('canvas'), {
+            type: 'bar',
+            data: { labels: rows.map(r => r.name), datasets: [
+              { label: 'Collected', data: rows.map(r => r.col), backgroundColor: '#315b49', borderRadius: 6, borderSkipped: false, stack: 's' },
+              { label: 'Outstanding', data: rows.map(r => r.out), backgroundColor: '#e5b563', borderRadius: 6, borderSkipped: false, stack: 's' }
+            ]},
+            options: {
+              indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+              plugins: {
+                legend: { position: 'top', align: 'end', labels: { usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8, boxHeight: 8 } },
+                tooltip: { backgroundColor: '#11271f', padding: 10, cornerRadius: 10,
+                  callbacks: { label: c => ' ' + c.dataset.label + ': ' + cur + ' ' + nf.format(c.parsed.x),
+                               footer: items => { const r = rows[items[0].dataIndex]; return 'Invoiced: ' + cur + ' ' + nf.format(r.inv); } } }
+              },
+              scales: {
+                x: { stacked: true, beginAtZero: true, grid: { color: '#eef1ed' }, border: { display: false }, ticks: { callback: v => cf.format(v), maxTicksLimit: 6 } },
+                y: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { callback: function (v) { const l = String(this.getLabelForValue(v)); return l.length > 18 ? l.slice(0, 17) + '…' : l; } } }
+              }
+            }
+          });
+        }
+        if (donutBox) {
+          new Chart(donutBox.querySelector('canvas'), {
+            type: 'doughnut',
+            data: { labels: rows.map(r => r.name), datasets: [{ data: rows.map(r => r.inv), backgroundColor: rows.map(r => r.color), borderColor: '#fff', borderWidth: 3, hoverOffset: 6 }] },
+            options: {
+              responsive: true, maintainAspectRatio: false, cutout: '66%',
+              plugins: {
+                legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 12 } },
+                tooltip: { backgroundColor: '#11271f', padding: 10, cornerRadius: 10,
+                  callbacks: { label: c => { const p = totInv > 0 ? (c.parsed / totInv) * 100 : 0; return ' ' + c.label + ': ' + cur + ' ' + nf.format(c.parsed) + ' (' + p.toFixed(1) + '%)'; } } }
+              }
+            }
+          });
+        }
+      });
+    };
+    if (window.Chart) run();
+    else {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+      sc.onload = run;
+      document.head.appendChild(sc);
+    }
+  }
+  function init() {
+    initComparison();
+    const root = document.getElementById('invoiceRegister');
+    const drawer = document.getElementById('invoiceDrawer');
+    if (drawer && window.bootstrap?.Offcanvas) {
+      drawer.addEventListener('hidden.bs.offcanvas', () => { if (root) history.replaceState(null, '', root.dataset.directory); });
+      bootstrap.Offcanvas.getOrCreateInstance(drawer).show();
+    }
+    const auto = document.getElementById('invoiceErrorDialog') || document.querySelector('[data-invoice-auto]');
+    if (auto && window.bootstrap?.Modal) bootstrap.Modal.getOrCreateInstance(auto).show();
+    document.querySelectorAll('[data-invoice-download]').forEach(link => link.addEventListener('click', () => {
+      const modal = link.closest('.modal');
+      if (modal && window.bootstrap?.Modal) bootstrap.Modal.getInstance(modal)?.hide();
+    }));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
+})();
+</script>
+{% endblock content %}

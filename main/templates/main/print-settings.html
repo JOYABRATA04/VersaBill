@@ -1,0 +1,1275 @@
+{% extends 'main/base.html' %}
+{% block content %}
+
+<style>
+    /* =====================================================================
+       Print settings (pt-*) — built on the VersaBill tokens in globals.css:
+       --pine-*, --citron, --line, --line-strong, --canvas, Manrope + DM Sans
+       ===================================================================== */
+
+    .pt-label { display: block; margin: 0 0 7px; font-size: 10px; font-weight: 700; color: #66756b; }
+    .pt-hint { display: block; margin-top: 6px; font-size: 9px; color: var(--muted); }
+
+    /* ---------- Summary cards (reuse .stats-grid / .stat-card) ---------- */
+    .pt-stats { margin-bottom: 0; }
+    .pt-stats .stat-card > strong { font-size: 18px; margin: 11px 0 0; letter-spacing: -.5px; }
+
+    /* ---------- Bill design layout ---------- */
+    .pt-design { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 26px; align-items: start; }
+    @media (max-width: 1299px) { .pt-design { grid-template-columns: 1fr; } }
+    .pt-design .settings-section:first-child { border-top: 0; padding-top: 0; }
+    .pt-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 575px) { .pt-two { grid-template-columns: 1fr; } }
+
+    /* ---------- Choice cards (bill type, print method) ---------- */
+    .pt-choices { display: grid; grid-template-columns: repeat(2, minmax(1, 1fr)); gap: 10px; }
+    .pt-choice { position: relative; display: flex; align-items: center; gap: 11px; padding: 12px; text-align: left; background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; color: var(--ink); transition: border-color .2s, box-shadow .2s, background .2s, transform .2s; }
+    .pt-choice:hover { border-color: #b6c9ba; transform: translateY(-1px); }
+    .pt-choice-icon { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--pine-50); color: var(--pine-700); font-size: 16px; transition: background .2s, color .2s; }
+    .pt-choice-copy { display: grid; gap: 3px; min-width: 0; }
+    .pt-choice-copy b { font-size: 11px; color: #2b3d32; }
+    .pt-choice-copy small { font-size: 9px; color: #98a39b; }
+    .pt-choice .pt-tick { position: absolute; top: 9px; right: 9px; font-size: 13px; color: var(--pine-700); opacity: 0; transform: scale(.6); transition: .2s; }
+    .pt-choice.active { border-color: #8ca991; background: #f5f9f3; box-shadow: 0 0 0 3px #315b4910; }
+    .pt-choice.active .pt-choice-icon { background: var(--citron); color: var(--pine-950); }
+    .pt-choice.active .pt-tick { opacity: 1; transform: scale(1); }
+
+    /* ---------- Template cards ---------- */
+    .pt-templates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .pt-template { position: relative; display: grid; justify-items: center; gap: 9px; padding: 12px 8px 10px; background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; transition: border-color .2s, box-shadow .2s, background .2s, transform .2s; }
+    .pt-template:hover { border-color: #b6c9ba; transform: translateY(-1px); }
+    .pt-template > b { font-size: 10px; color: #2b3d32; }
+    .pt-template .pt-tick { position: absolute; top: 7px; right: 7px; font-size: 12px; color: var(--pine-700); opacity: 0; transform: scale(.6); transition: .2s; }
+    .pt-template.active { border-color: #8ca991; background: #f5f9f3; box-shadow: 0 0 0 3px #315b4910; }
+    .pt-template.active .pt-tick { opacity: 1; transform: scale(1); }
+    .pt-mini { width: 46px; height: 60px; padding: 7px 6px; display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid #dfe5de; border-radius: 4px; box-shadow: 0 2px 6px #203a2b12; }
+    .pt-mini i { display: block; height: 3px; border-radius: 2px; background: #d5dcd5; }
+    .pt-mini i:first-child { width: 58%; margin: 0 auto; background: #9fb0a4; }
+    .pt-mini i:nth-child(3) { width: 78%; }
+    .pt-mini i:last-child { width: 44%; margin-left: auto; background: #9fb0a4; }
+    .pt-mini.classic { border: 2px double #9fb0a4; }
+    .pt-mini.pro { padding-top: 0; overflow: hidden; }
+    .pt-mini.pro::before { content: ""; display: block; height: 12px; margin: 0 -6px 3px; background: var(--pine-900); }
+
+    /* ---------- Logo upload ---------- */
+    .pt-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .pt-upload { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 126px; padding: 16px; text-align: center; background: #f8faf7; border: 1px dashed #c7d2c8; border-radius: 12px; cursor: pointer; margin: 0; transition: border-color .2s, background .2s; }
+    .pt-upload:hover, .pt-upload.drag { border-color: var(--pine-700); background: #f1f6ef; }
+    .pt-upload > i { font-size: 22px; color: var(--pine-700); }
+    .pt-upload b { font-size: 10px; color: #2b3d32; }
+    .pt-upload small { font-size: 9px; color: #98a39b; }
+    .pt-upload img { max-width: 100%; max-height: 58px; object-fit: contain; border-radius: 6px; }
+    .pt-remove-logo { display: none; margin-top: 8px; }
+    .pt-remove-logo.show { display: inline-flex; }
+
+    /* ---------- Switch rows (display options + behaviour) ---------- */
+    .pt-rows { display: grid; }
+    .pt-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 0; border-top: 1px solid #f0f2ee; margin: 0; cursor: pointer; }
+    .pt-row:first-child { border-top: 0; padding-top: 4px; }
+    .pt-row:last-child { padding-bottom: 2px; }
+    .pt-row > div:first-child { display: grid; gap: 4px; min-width: 0; }
+    .pt-row b { font-size: 10px; font-weight: 700; color: #34453b; }
+    .pt-row small { font-size: 9px; color: #9ba59e; }
+    .pt-row .form-check-input { margin: 0; float: none; flex: 0 0 auto; }
+
+    /* ---------- Live preview ---------- */
+    .pt-preview { position: sticky; top: 145px; background: #f7f8f5; border: 1px solid #eef1ea; border-radius: 14px; padding: 17px; }
+    @media (max-width: 1299px) { .pt-preview { position: static; } }
+    .pt-preview-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; font-size: 10px; font-weight: 800; color: #34453b; }
+    .pt-live { display: inline-flex; align-items: center; gap: 7px; }
+    .pt-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #65a97b; box-shadow: 0 0 0 4px #65a97b1e; animation: pulse 1.8s infinite; }
+    .pt-size-tag { font-size: 9px; font-weight: 700; color: #6c7970; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
+    .pt-stage { display: flex; justify-content: center; overflow-x: auto; padding: 4px 2px 10px; }
+
+    .pt-receipt { flex: 0 0 auto; width: 280px; background: #fff; color: #46534a; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; line-height: 1.55; padding: 20px 17px; box-shadow: 0 5px 20px #203a2b14; border-radius: 3px; transition: width .25s ease; }
+    .pt-receipt[data-paper="58mm"] { width: 215px; }
+    .pt-receipt[data-paper="80mm"] { width: 280px; }
+    .pt-receipt[data-paper="A5"]   { width: 360px; }
+    .pt-receipt[data-paper="A4"]   { width: 420px; }
+    .pt-receipt .r-brand { text-align: center; margin-bottom: 8px; }
+    .pt-receipt .r-brand img { max-width: 60px; max-height: 44px; object-fit: contain; margin-bottom: 6px; }
+    .pt-receipt .r-brand h4 { margin: 0 0 4px; font: 800 12px Manrope, sans-serif; letter-spacing: 2px; color: #1d3027; }
+    .pt-receipt .r-brand small { display: block; font-size: 8px; line-height: 1.7; color: #6c7970; }
+    .pt-receipt .r-divider { border-top: 1px dashed #aab4ac; margin: 9px 0; }
+    .pt-receipt .r-row { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0; text-align: left; }
+    .pt-receipt .r-total { font-size: 10px; font-weight: 800; color: #1d3027; }
+    .pt-receipt .r-footer { text-align: center; font-size: 8px; color: #6c7970; }
+
+    .pt-receipt[data-template="classic"] { border: 3px double #9fb0a4; border-radius: 2px; font-family: Georgia, "Times New Roman", serif; }
+    .pt-receipt[data-template="classic"] .r-brand h4 { font-variant: small-caps; letter-spacing: 3px; }
+    .pt-receipt[data-template="classic"] .r-divider { border-top: 1px solid #aab4ac; }
+    .pt-receipt[data-template="professional"] { padding-top: 0; overflow: hidden; font-family: 'DM Sans', sans-serif; }
+    .pt-receipt[data-template="professional"] .r-brand { margin: 0 -17px 12px; padding: 16px 17px 13px; background: var(--pine-900); }
+    .pt-receipt[data-template="professional"] .r-brand h4 { color: var(--citron); }
+    .pt-receipt[data-template="professional"] .r-brand small { color: #b4c4b8; }
+    .pt-receipt[data-template="professional"] .r-divider { border-top: 1px solid #e9ece7; }
+    .pt-receipt[data-template="professional"] .r-total { background: var(--pine-50); margin: 0 -8px; padding: 6px 8px; border-radius: 6px; color: var(--pine-900); }
+
+    .pt-preview-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 9px; line-height: 1.5; color: #98a39b; }
+    .pt-preview-note i { color: #8ca17d; font-size: 12px; }
+
+    /* ---------- Printer settings ---------- */
+    .pt-printer { display: grid; grid-template-columns: 1.25fr 1.1fr .65fr auto; gap: 16px; align-items: start; }
+    @media (max-width: 1299px) { .pt-printer { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 575px) { .pt-printer { grid-template-columns: 1fr; } }
+    .pt-status { display: flex; align-items: center; gap: 7px; margin-top: 7px; font-size: 9px; color: var(--muted); }
+    .pt-status i { color: #8ca17d; }
+
+    /* ---------- Copies stepper ---------- */
+    .pt-stepper { display: inline-flex; align-items: center; background: #fff; border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; }
+    .pt-stepper button { width: 32px; height: 33px; border: 0; background: #f8faf7; color: #56645b; font-size: 13px; transition: background .2s, color .2s; }
+    .pt-stepper button:hover { background: var(--pine-50); color: var(--pine-900); }
+    .pt-stepper input { width: 42px; height: 33px; border: 0; outline: 0; text-align: center; font-size: 11px; font-weight: 800; color: var(--pine-900); -moz-appearance: textfield; }
+    .pt-stepper input::-webkit-outer-spin-button, .pt-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+    /* ---------- Sticky save bar ---------- */
+    .pt-savebar { position: sticky; bottom: 14px; z-index: 20; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; background: #ffffffeb; backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 12px 34px #1b352a1f; }
+    .pt-savebar-note { display: flex; align-items: center; gap: 10px; max-width: 560px; font-size: 9px; line-height: 1.5; color: #8a968e; }
+    .pt-savebar-note i { color: #8ca17d; font-size: 14px; }
+    .pt-savebar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #dirtyBadge { display: none; }
+    #dirtyBadge.show { display: inline-flex; }
+
+    /* ---------- Toast ---------- */
+    .pt-toast { position: fixed; right: 22px; bottom: 86px; z-index: 1090; display: flex; align-items: center; gap: 10px; max-width: 340px; padding: 12px 15px; background: var(--pine-950); color: #fff; border-radius: 12px; font-size: 11px; font-weight: 600; box-shadow: 0 14px 38px #11271f40; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .25s, transform .25s; }
+    .pt-toast.show { opacity: 1; transform: translateY(0); }
+    .pt-toast i { color: var(--citron); font-size: 15px; }
+
+    /* ---------- Test print: only the receipt is printed ---------- */
+    @media print {
+        body.pt-printing * { visibility: hidden !important; }
+        body.pt-printing #printReceipt, body.pt-printing #printReceipt * { visibility: visible !important; }
+        body.pt-printing #printReceipt { position: absolute; left: 0; top: 0; margin: 0; box-shadow: none !important; border-radius: 0; }
+        body.pt-printing #printReceipt[data-paper="58mm"] { width: 58mm; }
+        body.pt-printing #printReceipt[data-paper="80mm"] { width: 80mm; }
+        body.pt-printing #printReceipt[data-paper="A5"]   { width: 148mm; }
+        body.pt-printing #printReceipt[data-paper="A4"]   { width: 210mm; }
+        .pt-toast { display: none !important; }
+    }
+</style>
+
+<div class="page-container print-page">
+
+    <!-- ===================== PAGE HEADING ===================== -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">CONFIGURATION</div>
+            <h1>Print preferences</h1>
+            <p>
+                {% if setting_scope == "organisation" %}
+                    Manage default printing preferences for all outlets.
+                {% else %}
+                    Customise printing preferences for {{ print_selected_outlet.name }}.
+                {% endif %}
+            </p>
+        </div>
+        <div class="heading-actions">
+            <button type="button" class="btn btn-light-soft" id="testPrintTop">
+                <i class="bi bi-printer"></i>
+                Test print
+            </button>
+        </div>
+    </div>
+
+    <div class="settings-layout">
+
+        <!-- ===================== SETTINGS NAVIGATION ===================== -->
+        <aside class="settings-nav">
+            <span>SETTINGS</span>
+            {% with current=request.resolver_match.url_name %}
+            {% if membership.role.code == "owner" %}
+            <a class="side-link{% if current == 'organisation-settings' %} active{% endif %}" href="{% url 'main:organisation-settings' %}"{% if current == 'organisation-settings' %} aria-current="page"{% endif %}><i class="bi bi-buildings"></i> Organisation settings</a>
+            {% endif %}
+            <a class="side-link{% if current == 'store-settings' %} active{% endif %}" href="{% url 'main:store-settings' %}"{% if current == 'store-settings' %} aria-current="page"{% endif %}><i class="bi bi-shop"></i> Outlet profile</a>
+            <a class="side-link{% if current == 'tax' %} active{% endif %}" href="{% url 'main:tax' %}"{% if current == 'tax' %} aria-current="page"{% endif %}><i class="bi bi-percent"></i> Tax configuration</a>
+            <a class="side-link{% if current == 'print-settings' %} active{% endif %}" href="{% url 'main:print-settings' %}"{% if current == 'print-settings' %} aria-current="page"{% endif %}><i class="bi bi-printer"></i> Print preferences</a>
+            <a class="side-link{% if current == 'payment-types' %} active{% endif %}" href="{% url 'main:payment-types' %}"{% if current == 'payment-types' %} aria-current="page"{% endif %}><i class="bi bi-wallet2"></i> Payment methods</a>
+            <a class="side-link{% if current == 'delivery' %} active{% endif %}" href="{% url 'main:delivery' %}"{% if current == 'delivery' %} aria-current="page"{% endif %}><i class="bi bi-bicycle"></i> Delivery setup</a>
+            <a class="side-link{% if current == 'notifications' %} active{% endif %}" href="{% url 'main:notifications' %}"{% if current == 'notifications' %} aria-current="page"{% endif %}><i class="bi bi-bell"></i> Notifications</a>
+            {% endwith %}
+        </aside>
+
+        <!-- ===================== SETTINGS CONTENT ===================== -->
+        <div class="settings-content">
+
+            <form id="printSettingsForm" method="POST" enctype="multipart/form-data" class="pt-form">
+                {% csrf_token %}
+
+                {% if is_owner %}
+
+                <div class="settings-section" style="padding-top:0; border-top:0;">
+
+                    <h4>Apply print settings to</h4>
+
+                    <p>
+                        Select the outlets whose print settings you want to manage.
+                    </p>
+
+                    <div class="field">
+                        <label for="printSettingScope">Settings scope</label>
+
+                        <select
+                            class="form-select"
+                            id="printSettingScope"
+                            onchange="window.location.href='?scope=' + encodeURIComponent(this.value)"
+                        >
+
+                            <option
+                                value="organisation"
+                                {% if setting_scope == "organisation" %}selected{% endif %}
+                            >
+                                All outlets (Organisation defaults)
+                            </option>
+
+                            {% for outlet in workspace_outlets %}
+
+                            <option
+                                value="outlet_{{ outlet.pk }}"
+                                {% if setting_scope == "outlet" and print_selected_outlet.pk == outlet.pk %}selected{% endif %}
+                            >
+                                {{ outlet.name }}
+                            </option>
+
+                            {% endfor %}
+
+                        </select>
+                    </div>
+
+                </div>
+
+                {% else %}
+
+                <div class="settings-section" style="padding-top:0; border-top:0;">
+                    <h4>Outlet print settings</h4>
+                    <p>
+                        Changes apply only to {{ print_selected_outlet.name }}.
+                    </p>
+                </div>
+
+                {% endif %}
+
+                <input type="hidden" name="bill_type" id="billTypeValue" value="{{ print_values.bill_type }}">
+                <input type="hidden" name="template_style" id="templateStyleValue" value="{{ print_values.template_style }}">
+                <input type="hidden" name="print_method" id="printMethodValue" value="{{ print_values.print_method }}">
+                <input type="hidden" name="remove_logo" id="removeLogoValue" value="false">
+
+            <!-- ---------- Live summary ---------- -->
+            <div class="stats-grid pt-stats">
+                <article class="stat-card">
+                    <div class="stat-top"><span>Bill type</span><i class="stat-icon mint bi bi-receipt"></i></div>
+                    <strong id="sumType">Thermal</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Template</span><i class="stat-icon violet bi bi-layout-text-window"></i></div>
+                    <strong id="sumTemplate">Simple</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Paper size</span><i class="stat-icon blue bi bi-aspect-ratio"></i></div>
+                    <strong id="sumPaper">80mm</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Printing method</span><i class="stat-icon amber bi bi-lightning-charge"></i></div>
+                    <strong id="sumMethod">Browser</strong>
+                </article>
+            </div>
+
+            <!-- ==========================================
+                 1. BILL DESIGN
+            =========================================== -->
+            <section class="panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Bill design</h3>
+                        <p>Choose a template, customise the bill and preview it live.</p>
+                    </div>
+                    <span class="badge-soft info" id="billTypeBadge">
+                        <i class="bi bi-receipt"></i>
+                        Thermal printer
+                    </span>
+                </div>
+
+                <div class="pt-design">
+
+                    <!-- ---------- Controls ---------- -->
+                    <div>
+
+                        <div class="settings-section">
+                            <h4>Layout</h4>
+                            <p>Pick the bill format and the template style.</p>
+
+                            <div class="pt-two">
+
+                                <div>
+                                    <span class="pt-label">Bill type</span>
+                                    <div class="pt-choices">
+                                        <button type="button" class="pt-choice{% if print_values.bill_type == 'thermal' %} active{% endif %}" data-bill-type="thermal">
+                                            <span class="pt-choice-icon"><i class="bi bi-receipt"></i></span>
+                                            <span class="pt-choice-copy"><b>Thermal</b><small>58mm / 80mm</small></span>
+                                            <i class="bi bi-check-circle-fill pt-tick"></i>
+                                        </button>
+                                        <button type="button" class="pt-choice{% if print_values.bill_type == 'regular' %} active{% endif %}" data-bill-type="regular">
+                                            <span class="pt-choice-icon"><i class="bi bi-file-earmark-text"></i></span>
+                                            <span class="pt-choice-copy"><b>Regular</b><small>A4 / A5</small></span>
+                                            <i class="bi bi-check-circle-fill pt-tick"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <span class="pt-label">Template</span>
+                                    <div class="pt-templates">
+                                        <button type="button" class="pt-template{% if print_values.template_style == 'simple' %} active{% endif %}" data-template="simple">
+                                            <i class="bi bi-check-circle-fill pt-tick"></i>
+                                            <div class="pt-mini"><i></i><i></i><i></i><i></i></div>
+                                            <b>Simple</b>
+                                        </button>
+                                        <button type="button" class="pt-template{% if print_values.template_style == 'classic' %} active{% endif %}" data-template="classic">
+                                            <i class="bi bi-check-circle-fill pt-tick"></i>
+                                            <div class="pt-mini classic"><i></i><i></i><i></i><i></i></div>
+                                            <b>Classic</b>
+                                        </button>
+                                        <button type="button" class="pt-template{% if print_values.template_style == 'professional' %} active{% endif %}" data-template="professional">
+                                            <i class="bi bi-check-circle-fill pt-tick"></i>
+                                            <div class="pt-mini pro"><i></i><i></i><i></i><i></i></div>
+                                            <b>Professional</b>
+                                        </button>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <div class="settings-section">
+                            <h4>Branding</h4>
+                            <p>Add your logo and the messages printed on every bill.</p>
+
+                            <div class="pt-two">
+
+                                <div>
+                                    <span class="pt-label">Your logo</span>
+                                    <label for="billLogoInput" class="pt-upload" id="logoDrop">
+                                        <img id="billLogoPreview" src="{% if print_values.logo %}{{ print_values.logo.url }}{% endif %}" alt="Logo preview" style="{% if print_values.logo %}display:block;{% else %}display:none;{% endif %}">
+                                        <i class="bi bi-cloud-arrow-up" id="logoUploadIcon"{% if print_values.logo %} style="display:none;"{% endif %}></i>
+                                        <b id="logoUploadText">{% if print_values.logo %}Change logo{% else %}Upload logo{% endif %}</b>
+                                        <small>PNG or JPG, up to 2MB</small>
+                                    </label>
+                                    <input type="file" id="billLogoInput" name="logo" class="pt-file" accept="image/png,image/jpeg">
+                                    <button type="button" class="btn btn-light-soft pt-remove-logo{% if print_values.logo %} show{% endif %}" id="removeLogo">
+                                        <i class="bi bi-trash"></i>
+                                        Remove logo
+                                    </button>
+                                </div>
+
+                                <div class="field">
+                                    <label for="receiptHeader">Header message</label>
+                                    <input type="text" class="form-control" id="receiptHeader" name="header_message" maxlength="80" value="{{ print_values.header_message }}" placeholder="Enter header message">
+
+                                    <label for="receiptFooter" class="mt-2">Footer message</label>
+                                    <input type="text" class="form-control" id="receiptFooter" name="footer_message" maxlength="100" value="{{ print_values.footer_message }}" placeholder="Enter footer message">
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <div class="settings-section">
+                            <h4>Display options</h4>
+                            <p>Choose which details appear on the printed bill.</p>
+
+                            <div class="pt-rows">
+                                <label class="pt-row" for="showAddress">
+                                    <div><b>Company address</b><small>Print the outlet address under the name.</small></div>
+                                    <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="showAddress" name="show_address" {% if print_values.show_address %}checked{% endif %}></div>
+                                </label>
+                                <label class="pt-row" for="showGstin">
+                                    <div><b>GSTIN</b><small>Print the GST registration number.</small></div>
+                                    <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="showGstin" name="show_gstin" {% if print_values.show_gstin %}checked{% endif %}></div>
+                                </label>
+                                <label class="pt-row" for="showCustomer">
+                                    <div><b>Customer details</b><small>Print customer name and contact.</small></div>
+                                    <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="showCustomer" name="show_customer" {% if print_values.show_customer %}checked{% endif %}></div>
+                                </label>
+                                <label class="pt-row" for="showTax">
+                                    <div><b>Tax breakdown</b><small>Show itemised tax lines on the bill.</small></div>
+                                    <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="showTax" name="show_tax" {% if print_values.show_tax %}checked{% endif %}></div>
+                                </label>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    
+                    <!-- ---------- Live preview ---------- -->
+                    <div class="pt-preview">
+
+                        <div class="pt-preview-head">
+                            <span class="pt-live">Live preview</span>
+                            <span class="pt-size-tag" id="previewPaperLabel">
+                                {{ print_values.paper_size|default:"80mm" }}
+                            </span>
+                        </div>
+
+                        <div class="pt-stage">
+
+                            <div
+                                class="pt-receipt"
+                                id="printReceipt"
+                                data-paper="{{ print_values.paper_size|default:'80mm' }}"
+                                data-template="{{ print_values.template_style|default:'simple' }}"
+                            >
+
+                                
+                                <!-- Business details -->
+                                <div class="r-brand">
+
+                                    <!-- Business logo -->
+                                    <img
+                                        id="receiptLogo"
+                                        src="{% if print_values.logo %}{{ print_values.logo.url }}{% endif %}"
+                                        alt="Business logo"
+                                        style="{% if print_values.logo %}display:inline-block;{% else %}display:none;{% endif %}"
+                                    >
+
+                                    <!-- Organisation name: same across all outlets -->
+                                    <h4 id="receiptBusinessName">
+                                        {{ preview_business_name|default:"Your Business" }}
+                                    </h4>
+
+                                    <!-- Header message: organisation print setting -->
+                                    <small id="receiptHeaderPreview">
+                                        {{ print_values.header_message|default:"Welcome to our store" }}
+                                    </small>
+
+                                    <!-- Selected outlet address -->
+                                    <small
+                                        id="receiptAddress"
+                                        {% if not print_values.show_address or not preview_address %}
+                                            style="display:none;"
+                                        {% endif %}
+                                    >
+                                        {{ preview_address }}
+                                    </small>
+
+                                    <!-- Selected outlet phone -->
+                                    <small
+                                        id="receiptPhone"
+                                        {% if not preview_phone %}
+                                            style="display:none;"
+                                        {% endif %}
+                                    >
+                                        {{ preview_phone }}
+                                    </small>
+
+                                    <!-- Selected outlet GSTIN -->
+                                    <small
+                                        id="receiptGstin"
+                                        {% if not print_values.show_gstin or not preview_gstin %}
+                                            style="display:none;"
+                                        {% endif %}
+                                    >
+                                    GSTIN:
+                                        {% if preview_gstin %}
+                                            GSTIN: {{ preview_gstin.gstin }}
+                                        {% endif %}
+                                    </small>
+
+                                </div>
+
+
+                                <div class="r-divider"></div>
+
+                                <!-- Sample bill information -->
+                                <div class="r-row">
+                                    <span>Bill No: #VB-2048</span>
+                                    <span>19/11/2026</span>
+                                </div>
+
+                                <!-- Customer information -->
+                                <div
+                                    id="receiptCustomer"
+                                    {% if not print_values.show_customer %}style="display:none;"{% endif %}
+                                >
+                                    <div class="r-row">
+                                        <span>Customer: Walk-in Customer</span>
+                                    </div>
+                                </div>
+
+                                <div class="r-divider"></div>
+
+                                <!-- Items -->
+                                <div class="r-row">
+                                    <strong>Item</strong>
+                                    <strong>Amount</strong>
+                                </div>
+
+                                <div class="r-row">
+                                    <span>Product One × 2</span>
+                                    <b>₹598.00</b>
+                                </div>
+
+                                <div class="r-row">
+                                    <span>Product Two × 1</span>
+                                    <b>₹129.00</b>
+                                </div>
+
+                                <div class="r-divider"></div>
+
+                                <!-- Bill calculation -->
+                                <div class="r-row">
+                                    <span>Subtotal</span>
+                                    <b>₹727.00</b>
+                                </div>
+
+                                <div
+                                    class="r-row"
+                                    id="receiptTax"
+                                    {% if not print_values.show_tax %}style="display:none;"{% endif %}
+                                >
+                                    <span>Tax</span>
+                                    <b>₹36.35</b>
+                                </div>
+
+                                <div class="r-row r-total">
+                                    <span>TOTAL</span>
+                                    <span>₹763.35</span>
+                                </div>
+
+                                <div class="r-divider"></div>
+
+                                <!-- Footer message -->
+                                <div class="r-footer" id="receiptFooterPreview">
+                                    {{ print_values.footer_message|default:"Thank you for visiting us!" }}
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="pt-preview-note">
+                            <i class="bi bi-info-circle"></i>
+                            <span>
+                                Sample bill. Actual bill details appear during printing.
+                            </span>
+                        </div>
+
+                    </div>
+
+
+                </div>
+
+            </section>
+
+
+            <!-- ==========================================
+                 2. PRINTER SETTINGS
+            =========================================== -->
+            <section class="panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Printer settings</h3>
+                        <p>Select a printer, paper size and printing method.</p>
+                    </div>
+                </div>
+
+                <div class="pt-printer">
+
+                    <div>
+                        <span class="pt-label">Printing method</span>
+                        <div class="pt-choices">
+                            <button type="button" class="pt-choice{% if print_values.print_method == 'browser' %} active{% endif %}" data-print-method="browser">
+                                <span class="pt-choice-icon"><i class="bi bi-display"></i></span>
+                                <span class="pt-choice-copy"><b>Browser</b><small>Print dialog</small></span>
+                                <i class="bi bi-check-circle-fill pt-tick"></i>
+                            </button>
+                            <button type="button" class="pt-choice{% if print_values.print_method == 'automatic' %} active{% endif %}" data-print-method="automatic">
+                                <span class="pt-choice-icon"><i class="bi bi-lightning-charge-fill"></i></span>
+                                <span class="pt-choice-copy"><b>Automatic</b><small>Direct print</small></span>
+                                <i class="bi bi-check-circle-fill pt-tick"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="printerSelect">Printer</label>
+                        <select class="form-select" id="printerSelect" name="printer_name">
+                            <option value="">Select printer</option>
+                            <option value="default" {% if print_values.printer_name == 'default' %}selected{% endif %}>System default printer</option>
+                        </select>
+                        <div class="pt-status" id="printerStatus">
+                            <i class="bi bi-info-circle"></i>
+                            Printer selection will be available after setup.
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="paperSize">Paper size</label>
+                        <select class="form-select" id="paperSize" name="paper_size">
+                            {% if print_values.bill_type == 'thermal' %}
+                            <option value="58mm" {% if print_values.paper_size == '58mm' %}selected{% endif %}>58mm</option>
+                            <option value="80mm" {% if print_values.paper_size == '80mm' %}selected{% endif %}>80mm</option>
+                            {% else %}
+                            <option value="A4" {% if print_values.paper_size == 'A4' %}selected{% endif %}>A4</option>
+                            <option value="A5" {% if print_values.paper_size == 'A5' %}selected{% endif %}>A5</option>
+                            {% endif %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <span class="pt-label">&nbsp;</span>
+                        <button type="button" class="btn btn-light-soft w-100" id="testPrintButton">
+                            <i class="bi bi-printer"></i>
+                            Test print
+                        </button>
+                    </div>
+
+                </div>
+
+                <div class="tax-note" id="automaticNote" hidden>
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <span>
+                        Automatic printing needs a compatible local printing service.
+                        Browser printing works without installing any extra software.
+                    </span>
+                </div>
+
+            </section>
+
+
+            <!-- ==========================================
+                 3. PRINT BEHAVIOUR
+            =========================================== -->
+            <section class="panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Print behaviour</h3>
+                        <p>Control automatic printing and reprint rules.</p>
+                    </div>
+                </div>
+
+                <div class="settings-section" style="border-top:0; padding-top:0;">
+                    <h4>Automatic printing</h4>
+                    <p>Decide what prints without staff having to press a button.</p>
+
+                    <div class="pt-rows">
+                        <label class="pt-row" for="autoPrintBill">
+                            <div><b>Auto-print customer bill</b><small>Print after successful payment.</small></div>
+                            <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="autoPrintBill" name="auto_print_bill" {% if print_values.auto_print_bill %}checked{% endif %}></div>
+                        </label>
+                        <label class="pt-row" for="autoPrintKot">
+                            <div><b>Print kitchen token</b><small>Print the KOT after order confirmation.</small></div>
+                            <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="autoPrintKot" name="auto_print_kot" {% if print_values.auto_print_kot %}checked{% endif %}></div>
+                        </label>
+                        <div class="pt-row" style="cursor:default;">
+                            <div><b>Number of copies</b><small>Copies printed for each bill (1 to 5).</small></div>
+                            <div class="pt-stepper">
+                                <button type="button" id="decreaseCopies" aria-label="Decrease copies"><i class="bi bi-dash"></i></button>
+                                <input type="number" id="numberOfCopies" name="number_of_copies" min="1" max="5" value="{{ print_values.number_of_copies }}" aria-label="Number of copies">
+                                <button type="button" id="increaseCopies" aria-label="Increase copies"><i class="bi bi-plus"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-section" style="padding-bottom:0;">
+                    <h4>Reprints</h4>
+                    <p>Control who can print a bill again and how it is marked.</p>
+
+                    <div class="pt-rows">
+                        <label class="pt-row" for="allowReprint">
+                            <div><b>Allow bill reprinting</b><small>Let authorised users reprint bills.</small></div>
+                            <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="allowReprint" name="allow_reprint" {% if print_values.allow_reprint %}checked{% endif %}></div>
+                        </label>
+                        <label class="pt-row" for="duplicateWatermark">
+                            <div><b>Duplicate watermark</b><small>Mark reprinted bills as duplicate.</small></div>
+                            <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="duplicateWatermark" name="duplicate_watermark" {% if print_values.duplicate_watermark %}checked{% endif %}></div>
+                        </label>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- ==========================================
+                 SAVE BAR
+            =========================================== -->
+            <div class="pt-savebar">
+
+                <div class="pt-savebar-note">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <span>
+                        {% if setting_scope == "organisation" %}
+                            These are the default print settings for all outlets.
+                        {% else %}
+                            These settings apply to {{ print_selected_outlet.name }}. Unchanged settings use organisation defaults.
+                        {% endif %}
+                    </span>
+                </div>
+
+                <div class="pt-savebar-actions">
+                    <span class="badge-soft warning" id="dirtyBadge">Unsaved changes</span>
+                    {% if setting_scope == "outlet" %}
+                    <button
+                        type="submit"
+                        name="action"
+                        value="reset_outlet"
+                        class="btn btn-light-soft"
+                        onclick="return confirm('Restore organisation print defaults for this outlet?');"
+                    >
+                        Use organisation defaults
+                    </button>
+                    {% endif %}
+                    <button type="button" class="btn btn-light-soft" id="resetPrintSettings">Reset</button>
+                    <button type="submit" class="btn btn-primary-soft" id="savePrintSettings">
+                        Save preferences
+                        <i class="bi bi-check2"></i>
+                    </button>
+                </div>
+
+            </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div><!-- /.page-container -->
+
+<div class="pt-toast" id="ptToast" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill"></i>
+    <span id="ptToastText"></span>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const page = document.querySelector(".print-page");
+        if (!page) return;
+
+        const $ = (selector) => page.querySelector(selector);
+        const $$ = (selector) => page.querySelectorAll(selector);
+
+        const form = $("#printSettingsForm");
+        const receipt = $("#printReceipt");
+        const dirtyBadge = $("#dirtyBadge");
+
+        const billTypeValue = $("#billTypeValue");
+        const templateStyleValue = $("#templateStyleValue");
+        const printMethodValue = $("#printMethodValue");
+        const removeLogoValue = $("#removeLogoValue");
+
+        const paperSelect = $("#paperSize");
+        const logoInput = $("#billLogoInput");
+        const logoPreview = $("#billLogoPreview");
+        const receiptLogo = $("#receiptLogo");
+        const logoIcon = $("#logoUploadIcon");
+        const logoText = $("#logoUploadText");
+        const removeLogo = $("#removeLogo");
+        const logoDrop = $("#logoDrop");
+
+        let logoUrl = null;
+
+        // --------------------------------------------------
+        // Initial values from Django
+        // --------------------------------------------------
+
+        let billType = billTypeValue.value || "thermal";
+        let templateStyle = templateStyleValue.value || "simple";
+        let printMethod = printMethodValue.value || "browser";
+
+        const initialPaper = paperSelect.value || "80mm";
+
+        function markDirty() {
+            dirtyBadge.classList.add("show");
+        }
+
+        let toastTimer = null;
+
+        function toast(message) {
+            // The toast sits outside .print-page, so look it up on the document.
+            const el = document.getElementById("ptToast");
+
+            document.getElementById("ptToastText").textContent = message;
+            el.classList.add("show");
+
+            clearTimeout(toastTimer);
+
+            toastTimer = setTimeout(function () {
+                el.classList.remove("show");
+            }, 3500);
+        }
+
+        function selectOne(buttons, active) {
+            buttons.forEach(function (item) {
+                item.classList.toggle("active", item === active);
+            });
+        }
+
+        function setPaper(size) {
+            receipt.dataset.paper = size;
+
+            $("#sumPaper").textContent = size;
+            $("#previewPaperLabel").textContent = size;
+        }
+
+        function setBillType(type) {
+            billType = type;
+            billTypeValue.value = type;
+
+            const isThermal = type === "thermal";
+
+            $("#billTypeBadge").innerHTML = isThermal
+                ? '<i class="bi bi-receipt"></i> Thermal printer'
+                : '<i class="bi bi-file-earmark-text"></i> Regular printer';
+
+            $("#sumType").textContent = isThermal ? "Thermal" : "Regular";
+
+            const sizes = isThermal
+                ? ["58mm", "80mm"]
+                : ["A4", "A5"];
+
+            const previousSize = paperSelect.value;
+
+            paperSelect.innerHTML = sizes.map(function (size) {
+                return (
+                    '<option value="' +
+                    size +
+                    '">' +
+                    size +
+                    "</option>"
+                );
+            }).join("");
+
+            paperSelect.value = sizes.includes(previousSize)
+                ? previousSize
+                : (isThermal ? "80mm" : "A4");
+
+            setPaper(paperSelect.value);
+        }
+
+        // --------------------------------------------------
+        // Initialise bill type
+        // --------------------------------------------------
+
+        const billButtons = $$("[data-bill-type]");
+
+        selectOne(
+            billButtons,
+            Array.from(billButtons).find(
+                button => button.dataset.billType === billType
+            )
+        );
+
+        setBillType(billType);
+
+        billButtons.forEach(function (button) {
+            button.addEventListener("click", function () {
+
+                selectOne(billButtons, this);
+
+                setBillType(this.dataset.billType);
+
+                markDirty();
+            });
+        });
+
+        paperSelect.addEventListener("change", function () {
+            setPaper(this.value);
+            markDirty();
+        });
+
+        // --------------------------------------------------
+        // Initialise template
+        // --------------------------------------------------
+
+        const templateButtons = $$("[data-template]");
+
+        function setTemplate(name) {
+            templateStyle = name;
+            templateStyleValue.value = name;
+
+            receipt.dataset.template = name;
+
+            $("#sumTemplate").textContent =
+                name.charAt(0).toUpperCase() + name.slice(1);
+        }
+
+        selectOne(
+            templateButtons,
+            Array.from(templateButtons).find(
+                button => button.dataset.template === templateStyle
+            )
+        );
+
+        setTemplate(templateStyle);
+
+        templateButtons.forEach(function (button) {
+            button.addEventListener("click", function () {
+
+                selectOne(templateButtons, this);
+
+                setTemplate(this.dataset.template);
+
+                markDirty();
+            });
+        });
+
+        // --------------------------------------------------
+        // Logo upload and removal
+        // --------------------------------------------------
+
+        function clearLogo(markChange = true) {
+
+            if (logoUrl) {
+                URL.revokeObjectURL(logoUrl);
+                logoUrl = null;
+            }
+
+            logoInput.value = "";
+
+            logoPreview.src = "";
+            receiptLogo.src = "";
+
+            logoPreview.style.display = "none";
+            receiptLogo.style.display = "none";
+
+            logoIcon.style.display = "";
+            logoText.textContent = "Upload logo";
+
+            removeLogo.classList.remove("show");
+
+            // Tell Django to remove the existing stored logo.
+            removeLogoValue.value = "true";
+
+            if (markChange) {
+                markDirty();
+            }
+        }
+
+        function applyLogo(file) {
+
+            if (!file) return;
+
+            if (
+                ["image/png", "image/jpeg"].indexOf(file.type) === -1
+            ) {
+                toast("Please upload a PNG or JPG image.");
+                logoInput.value = "";
+                return;
+            }
+
+            if (file.size > 2 * 1024 * 1024) {
+                toast("Logo size must not exceed 2MB.");
+                logoInput.value = "";
+                return;
+            }
+
+            if (logoUrl) {
+                URL.revokeObjectURL(logoUrl);
+            }
+
+            logoUrl = URL.createObjectURL(file);
+
+            logoPreview.src = logoUrl;
+            receiptLogo.src = logoUrl;
+
+            logoPreview.style.display = "block";
+            receiptLogo.style.display = "inline-block";
+
+            logoIcon.style.display = "none";
+            logoText.textContent = "Change logo";
+
+            removeLogo.classList.add("show");
+
+            // A new upload takes priority over logo removal.
+            removeLogoValue.value = "false";
+
+            markDirty();
+        }
+
+        logoInput.addEventListener("change", function () {
+            applyLogo(this.files[0]);
+        });
+
+        removeLogo.addEventListener("click", function () {
+            clearLogo();
+        });
+
+        ["dragenter", "dragover"].forEach(function (eventName) {
+
+            logoDrop.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                logoDrop.classList.add("drag");
+            });
+
+        });
+
+        ["dragleave", "drop"].forEach(function (eventName) {
+
+            logoDrop.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                logoDrop.classList.remove("drag");
+            });
+
+        });
+
+        logoDrop.addEventListener("drop", function (event) {
+
+            const file = event.dataTransfer &&
+                event.dataTransfer.files[0];
+
+            if (!file) return;
+
+            // Assign dropped file to the actual file input so it is
+            // included in the form submission.
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            logoInput.files = transfer.files;
+
+            applyLogo(file);
+        });
+
+        // --------------------------------------------------
+        // Live header and footer preview
+        // --------------------------------------------------
+
+        $("#receiptHeader").addEventListener("input", function () {
+
+            $("#receiptHeaderPreview").textContent = this.value;
+
+            markDirty();
+        });
+
+        $("#receiptFooter").addEventListener("input", function () {
+
+            $("#receiptFooterPreview").textContent = this.value;
+
+            markDirty();
+        });
+
+        // --------------------------------------------------
+        // Display options
+        // --------------------------------------------------
+
+        [
+            ["showAddress", "receiptAddress"],
+            ["showGstin", "receiptGstin"],
+            ["showCustomer", "receiptCustomer"],
+            ["showTax", "receiptTax"]
+        ].forEach(function (pair) {
+
+            const checkbox = $("#" + pair[0]);
+            const target = $("#" + pair[1]);
+
+            target.style.display = checkbox.checked ? "" : "none";
+
+            checkbox.addEventListener("change", function () {
+
+                target.style.display = this.checked ? "" : "none";
+
+                markDirty();
+            });
+
+        });
+
+        // --------------------------------------------------
+        // Printing method
+        // --------------------------------------------------
+
+        const methodButtons = $$("[data-print-method]");
+
+        function setPrintMethod(method) {
+
+            printMethod = method;
+            printMethodValue.value = method;
+
+            const automatic = method === "automatic";
+
+            $("#automaticNote").hidden = !automatic;
+
+            $("#sumMethod").textContent =
+                automatic ? "Automatic" : "Browser";
+        }
+
+        selectOne(
+            methodButtons,
+            Array.from(methodButtons).find(
+                button => button.dataset.printMethod === printMethod
+            )
+        );
+
+        setPrintMethod(printMethod);
+
+        methodButtons.forEach(function (button) {
+
+            button.addEventListener("click", function () {
+
+                selectOne(methodButtons, this);
+
+                setPrintMethod(this.dataset.printMethod);
+
+                markDirty();
+            });
+
+        });
+
+        // --------------------------------------------------
+        // Printer selection and behaviour
+        // --------------------------------------------------
+
+        $("#printerSelect").addEventListener("change", function () {
+            markDirty();
+        });
+
+        [
+            "autoPrintBill",
+            "autoPrintKot",
+            "allowReprint",
+            "duplicateWatermark"
+        ].forEach(function (id) {
+
+            $("#" + id).addEventListener("change", markDirty);
+
+        });
+
+        // --------------------------------------------------
+        // Copies
+        // --------------------------------------------------
+
+        const copies = $("#numberOfCopies");
+
+        $("#decreaseCopies").addEventListener("click", function () {
+
+            copies.value = Math.max(
+                1,
+                Number(copies.value || 1) - 1
+            );
+
+            markDirty();
+        });
+
+        $("#increaseCopies").addEventListener("click", function () {
+
+            copies.value = Math.min(
+                5,
+                Number(copies.value || 1) + 1
+            );
+
+            markDirty();
+        });
+
+        copies.addEventListener("change", function () {
+
+            this.value = Math.max(
+                1,
+                Math.min(5, Number(this.value) || 1)
+            );
+
+            markDirty();
+        });
+
+        // --------------------------------------------------
+        // Summary initialisation
+        // --------------------------------------------------
+
+        $("#sumType").textContent =
+            billType === "thermal" ? "Thermal" : "Regular";
+
+        $("#sumTemplate").textContent =
+            templateStyle.charAt(0).toUpperCase() +
+            templateStyle.slice(1);
+
+        setPaper(initialPaper);
+
+        // --------------------------------------------------
+        // Test print
+        // --------------------------------------------------
+
+        function testPrint() {
+
+            document.body.classList.add("pt-printing");
+
+            window.print();
+        }
+
+        window.addEventListener("afterprint", function () {
+            document.body.classList.remove("pt-printing");
+        });
+
+        $("#testPrintButton").addEventListener("click", testPrint);
+        $("#testPrintTop").addEventListener("click", testPrint);
+
+        // --------------------------------------------------
+        // Reset
+        // --------------------------------------------------
+
+        $("#resetPrintSettings").addEventListener("click", function () {
+
+            if (
+                !confirm(
+                    "Discard your unsaved changes and reload saved print settings?"
+                )
+            ) {
+                return;
+            }
+
+            window.location.reload();
+        });
+
+        // --------------------------------------------------
+        // Save to Django
+        // --------------------------------------------------
+
+        form.addEventListener("submit", function (event) {
+
+            // Ensure the selected values are submitted.
+            billTypeValue.value = billType;
+            templateStyleValue.value = templateStyle;
+            printMethodValue.value = printMethod;
+
+            // Ensure the selected paper size is valid.
+            if (
+                billType === "thermal" &&
+                !["58mm", "80mm"].includes(paperSelect.value)
+            ) {
+                event.preventDefault();
+                toast("Please select a valid thermal paper size.");
+                return;
+            }
+
+            if (
+                billType === "regular" &&
+                !["A4", "A5"].includes(paperSelect.value)
+            ) {
+                event.preventDefault();
+                toast("Please select a valid regular paper size.");
+                return;
+            }
+
+            if (
+                !Number.isInteger(Number(copies.value)) ||
+                Number(copies.value) < 1 ||
+                Number(copies.value) > 5
+            ) {
+                event.preventDefault();
+                toast("Number of copies must be between 1 and 5.");
+                return;
+            }
+
+            // The browser now submits the form, including CSRF token
+            // and any selected logo file, to the Django view.
+        });
+
+    });
+</script>
+
+{% endblock content %}

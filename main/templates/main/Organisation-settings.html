@@ -1,0 +1,375 @@
+
+{% extends 'main/base.html' %}
+
+{% block content %}
+
+<style>
+    .vb-alert {
+        display: flex;
+        position: relative;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 48px 14px 16px;
+        border: 1px solid transparent;
+        border-left-width: 4px;
+        border-radius: 14px;
+        box-shadow: 0 6px 18px rgba(16, 24, 40, 0.06);
+    }
+
+    .vb-alert-icon {
+        flex: 0 0 auto;
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        font-size: 1.1rem;
+        color: #fff;
+    }
+
+    .vb-alert-body {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        line-height: 1.35;
+    }
+
+    .vb-alert-body strong {
+        font-size: 0.95rem;
+    }
+
+    .vb-alert-body span {
+        font-size: 0.85rem;
+        opacity: 0.85;
+    }
+
+    .vb-alert .btn-close {
+        top: 50%;
+        transform: translateY(-50%);
+        padding: 0;
+        right: 16px;
+    }
+
+    .vb-alert-success {
+        background: linear-gradient(90deg, #ecfdf3 0%, #f6fffa 100%);
+        border-color: #abefc6;
+        border-left-color: #12b76a;
+        color: #054f31;
+    }
+
+    .vb-alert-success .vb-alert-icon {
+        background: #12b76a;
+        box-shadow: 0 0 0 5px rgba(18, 183, 106, 0.15);
+    }
+
+    .vb-alert-danger {
+        background: linear-gradient(90deg, #fef3f2 0%, #fffafa 100%);
+        border-color: #fecdca;
+        border-left-color: #f04438;
+        color: #7a271a;
+    }
+
+    .vb-alert-danger .vb-alert-icon {
+        background: #f04438;
+        box-shadow: 0 0 0 5px rgba(240, 68, 56, 0.15);
+    }
+
+    .organisation-id-field {
+        background-color: #f5f7fa !important;
+        cursor: not-allowed;
+    }
+
+        .outlet-code-display {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        background: #f1f4ed;
+        border: 1px solid #e2e8dc;
+        border-radius: 8px;
+        color: #294b36;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .5px;
+    }
+</style>
+
+<div class="page-container">
+
+    <!-- PAGE HEADING -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">CONFIGURATION</div>
+            <h1>Organisation settings</h1>
+            <p>Manage your organisation's business information and contact details.</p>
+        </div>
+
+        <div class="heading-actions">
+            <span class="settings-status">
+                <i class="bi bi-building"></i>
+                Organisation-wide settings
+            </span>
+        </div>
+    </div>
+
+    <!-- FORM ERRORS -->
+    {% if form.errors %}
+    <div class="vb-alert vb-alert-danger alert alert-dismissible fade show mx-4 mt-3 mb-0"
+         role="alert">
+
+        <span class="vb-alert-icon">
+            <i class="bi bi-exclamation-lg"></i>
+        </span>
+
+        <div class="vb-alert-body">
+            <strong>We couldn't save your changes</strong>
+
+            {% if form.non_field_errors %}
+                {% for error in form.non_field_errors %}
+                    <span>{{ error }}</span>
+                {% endfor %}
+            {% else %}
+                <span>
+                    Please review the highlighted fields below and try again.
+                </span>
+            {% endif %}
+        </div>
+
+        <button type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Close">
+        </button>
+    </div>
+    {% endif %}
+
+    <div class="settings-layout">
+
+        <!-- SETTINGS NAVIGATION -->
+        <aside class="settings-nav">
+
+            <span>SETTINGS</span>
+
+            {% with current=request.resolver_match.url_name %}
+
+                {% if is_owner %}
+                <a class="side-link{% if current == 'organisation-settings' %} active{% endif %}"
+                   href="{% url 'main:organisation-settings' %}">
+                    <i class="bi bi-buildings"></i>
+                    Organisation settings
+                </a>
+                {% endif %}
+
+                <a class="side-link{% if current == 'store-settings' %} active{% endif %}"
+                   href="{% url 'main:store-settings' %}">
+                    <i class="bi bi-shop"></i>
+                    Outlet profile
+                </a>
+
+                <a class="side-link{% if current == 'tax' %} active{% endif %}"
+                   href="{% url 'main:tax' %}">
+                    <i class="bi bi-percent"></i>
+                    Tax configuration
+                </a>
+
+                <a class="side-link{% if current == 'print-settings' %} active{% endif %}"
+                   href="{% url 'main:print-settings' %}">
+                    <i class="bi bi-printer"></i>
+                    Print preferences
+                </a>
+
+                <a class="side-link{% if current == 'payment-types' %} active{% endif %}"
+                   href="{% url 'main:payment-types' %}">
+                    <i class="bi bi-wallet2"></i>
+                    Payment methods
+                </a>
+
+                <a class="side-link{% if current == 'delivery' %} active{% endif %}"
+                   href="{% url 'main:delivery' %}">
+                    <i class="bi bi-bicycle"></i>
+                    Delivery setup
+                </a>
+
+                <a class="side-link{% if current == 'notifications' %} active{% endif %}"
+                   href="{% url 'main:notifications' %}">
+                    <i class="bi bi-bell"></i>
+                    Notifications
+                </a>
+
+            {% endwith %}
+
+        </aside>
+
+        <!-- SETTINGS CONTENT -->
+        <div class="settings-content">
+
+            <section class="panel settings-panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Organisation profile</h3>
+                        <p>Business details shared across all outlets.</p>
+                    </div>
+
+                    <span class="badge-soft success">
+                        <i class="bi bi-shield-check"></i>
+                        Owner access
+                    </span>
+                </div>
+
+                <form method="post" class="settings-form" novalidate>
+
+                    {% csrf_token %}
+
+                    <!-- ORGANISATION INFORMATION -->
+                    <div class="settings-section">
+
+                        <h4>Organisation information</h4>
+
+                        <p>
+                            These details belong to your organisation and
+                            remain the same when switching between outlets.
+                        </p>
+
+                        <div class="form-grid">
+
+                            <!-- Organisation ID -->
+                            <div class="field">
+                                <label for="organisation_id">Organisation ID</label>
+
+                                <input
+                                    type="text"
+                                    id="organisation_id"
+                                    class="outlet-code-display"
+                                    value="{{ organisation.organisation_id }}"
+                                    readonly
+                                >
+                            </div>
+
+                            <!-- Organisation Name -->
+                            <div class="field">
+                                <label for="{{ form.name.id_for_label }}">
+                                    Organisation name
+                                </label>
+
+                                {{ form.name }}
+
+                                {% for error in form.name.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ error }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+
+                            <!-- Business Category -->
+                            <div class="field">
+                                <label for="{{ form.business_category.id_for_label }}">
+                                    Business category
+                                </label>
+
+                                {{ form.business_category }}
+
+                                {% for error in form.business_category.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ error }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+
+                            <!-- Phone -->
+                            <div class="field">
+                                <label for="{{ form.phone_number.id_for_label }}">
+                                    Contact number
+                                </label>
+
+                                {{ form.phone_number }}
+
+                                {% for error in form.phone_number.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ error }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+
+                            <!-- Email -->
+                            <div class="field">
+                                <label for="{{ form.email.id_for_label }}">
+                                    Email address
+                                </label>
+
+                                {{ form.email }}
+
+                                {% for error in form.email.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ error }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+
+                            <!-- Website -->
+                            <div class="field">
+                                <label for="{{ form.website.id_for_label }}">
+                                    Website
+                                </label>
+
+                                {{ form.website }}
+
+                                {% for error in form.website.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ error }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+
+                            <!-- Address -->
+                            <div class="field full">
+                                <label for="{{ form.address.id_for_label }}">
+                                    Organisation address
+                                </label>
+
+                                {{ form.address }}
+
+                                {% for error in form.address.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {{ error }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- ACTIONS -->
+                    <div class="settings-actions">
+
+                        <button class="btn btn-light-soft" type="reset">
+                            Discard changes
+                        </button>
+
+                        <button class="btn btn-primary-soft" type="submit">
+                            Save changes
+                            <i class="bi bi-check2"></i>
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </section>
+
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div>
+
+{% endblock content %}

@@ -1,0 +1,654 @@
+
+{% extends 'main/base.html' %}
+
+{% block content %}
+
+<style>
+    .vb-alert {
+        display: flex;
+        position: relative;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 48px 14px 16px;
+        border: 1px solid transparent;
+        border-left-width: 4px;
+        border-radius: 14px;
+        box-shadow: 0 6px 18px rgba(16, 24, 40, 0.06);
+    }
+
+    .vb-alert-icon {
+        flex: 0 0 auto;
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        font-size: 1.1rem;
+        color: #fff;
+    }
+
+    .vb-alert-body {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        line-height: 1.35;
+    }
+
+    .vb-alert-body strong {
+        font-size: 0.95rem;
+    }
+
+    .vb-alert-body span {
+        font-size: 0.85rem;
+        opacity: 0.85;
+    }
+
+    .vb-alert .btn-close {
+        top: 50%;
+        transform: translateY(-50%);
+        padding: 0;
+        right: 16px;
+    }
+
+    .vb-alert-success {
+        background: linear-gradient(90deg, #ecfdf3 0%, #f6fffa 100%);
+        border-color: #abefc6;
+        border-left-color: #12b76a;
+        color: #054f31;
+    }
+
+    .vb-alert-success .vb-alert-icon {
+        background: #12b76a;
+        box-shadow: 0 0 0 5px rgba(18, 183, 106, 0.15);
+    }
+
+    .vb-alert-danger {
+        background: linear-gradient(90deg, #fef3f2 0%, #fffafa 100%);
+        border-color: #fecdca;
+        border-left-color: #f04438;
+        color: #7a271a;
+    }
+
+    .vb-alert-danger .vb-alert-icon {
+        background: #f04438;
+        box-shadow: 0 0 0 5px rgba(240, 68, 56, 0.15);
+    }
+
+    .outlet-code-display {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        background: #f1f4ed;
+        border: 1px solid #e2e8dc;
+        border-radius: 8px;
+        color: #294b36;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .5px;
+    }
+
+    .outlet-modal .modal-content {
+        border: 0;
+        border-radius: 16px;
+        overflow: hidden;
+    }
+
+    .outlet-modal .modal-header {
+        padding: 20px 22px;
+        border-bottom: 1px solid #edf0e9;
+    }
+
+    .outlet-modal .modal-body {
+        padding: 22px;
+    }
+
+    .outlet-modal .modal-footer {
+        padding: 15px 22px;
+        border-top: 1px solid #edf0e9;
+    }
+
+    .outlet-modal .form-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: #526052;
+        margin-bottom: 7px;
+    }
+
+    .outlet-modal .form-control {
+        min-height: 42px;
+        border-color: #e2e8df;
+        border-radius: 8px;
+        font-size: 13px;
+    }
+
+    .outlet-modal textarea.form-control {
+        min-height: 85px;
+    }
+
+    .outlet-modal .form-control:focus {
+        border-color: #78956b;
+        box-shadow: 0 0 0 3px rgba(120, 149, 107, .12);
+    }
+
+    .outlet-modal .required-mark {
+        color: #d9534f;
+    }
+</style>
+
+
+<div class="page-container">
+
+    <!-- PAGE HEADING -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">CONFIGURATION</div>
+            <h1>Outlet settings</h1>
+            <p>Manage the profile and regional preferences of your selected outlet.</p>
+        </div>
+
+        <div class="heading-actions">
+
+            {% if is_owner %}
+            <button
+                type="button"
+                class="btn btn-primary-soft"
+                data-bs-toggle="modal"
+                data-bs-target="#addOutletModal">
+                <i class="bi bi-plus-lg"></i>
+                Add Another Outlet
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-outline-danger"
+                data-bs-toggle="modal"
+                data-bs-target="#deleteOutletModal">
+                <i class="bi bi-trash3"></i>
+                Delete This Outlet
+            </button>
+            {% endif %}
+
+        </div>
+    </div>
+
+
+    <!-- SUCCESS MESSAGE -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="vb-alert {% if message.tags == 'success' %}vb-alert-success{% else %}vb-alert-danger{% endif %} alert alert-dismissible fade show mx-4 mt-3 mb-0"
+                 role="alert">
+
+                <span class="vb-alert-icon">
+                    {% if message.tags == 'success' %}
+                        <i class="bi bi-check-lg"></i>
+                    {% else %}
+                        <i class="bi bi-exclamation-lg"></i>
+                    {% endif %}
+                </span>
+
+                <div class="vb-alert-body">
+                    <strong>
+                        {% if message.tags == 'success' %}
+                            Success
+                        {% else %}
+                            Please check
+                        {% endif %}
+                    </strong>
+                    <span>{{ message }}</span>
+                </div>
+
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+
+    <!-- FORM ERRORS -->
+    {% if profile_form.errors or preferences_form.errors or add_form.errors %}
+    <div class="vb-alert vb-alert-danger alert alert-dismissible fade show mx-4 mt-3 mb-0"
+         role="alert">
+
+        <span class="vb-alert-icon">
+            <i class="bi bi-exclamation-lg"></i>
+        </span>
+
+        <div class="vb-alert-body">
+            <strong>We couldn't save your changes</strong>
+            <span>Please review the highlighted fields and try again.</span>
+        </div>
+
+        <button type="button" class="btn-close"
+                data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endif %}
+
+
+    <div class="settings-layout">
+
+        <!-- SETTINGS NAVIGATION -->
+        <aside class="settings-nav">
+
+            <span>SETTINGS</span>
+
+            {% with current=request.resolver_match.url_name %}
+
+                {% if is_owner %}
+                <a class="side-link{% if current == 'organisation-settings' %} active{% endif %}"
+                   href="{% url 'main:organisation-settings' %}">
+                    <i class="bi bi-buildings"></i>
+                    Organisation settings
+                </a>
+                {% endif %}
+
+                <a class="side-link{% if current == 'store-settings' %} active{% endif %}"
+                   href="{% url 'main:store-settings' %}">
+                    <i class="bi bi-shop"></i>
+                    Outlet profile
+                </a>
+
+                <a class="side-link{% if current == 'tax' %} active{% endif %}"
+                   href="{% url 'main:tax' %}">
+                    <i class="bi bi-percent"></i>
+                    Tax configuration
+                </a>
+
+                <a class="side-link{% if current == 'print-settings' %} active{% endif %}"
+                   href="{% url 'main:print-settings' %}">
+                    <i class="bi bi-printer"></i>
+                    Print preferences
+                </a>
+
+                <a class="side-link{% if current == 'payment-types' %} active{% endif %}"
+                   href="{% url 'main:payment-types' %}">
+                    <i class="bi bi-wallet2"></i>
+                    Payment methods
+                </a>
+
+                <a class="side-link{% if current == 'delivery' %} active{% endif %}"
+                   href="{% url 'main:delivery' %}">
+                    <i class="bi bi-bicycle"></i>
+                    Delivery setup
+                </a>
+
+                <a class="side-link{% if current == 'notifications' %} active{% endif %}"
+                   href="{% url 'main:notifications' %}">
+                    <i class="bi bi-bell"></i>
+                    Notifications
+                </a>
+
+            {% endwith %}
+
+        </aside>
+
+
+        <!-- SETTINGS CONTENT -->
+        <div class="settings-content">
+
+            <section class="panel settings-panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Outlet profile</h3>
+                        <p>Business details and regional preferences for this outlet.</p>
+                    </div>
+
+                    <span class="badge-soft success">
+                        <i class="bi bi-shop"></i>
+                        {{ outlet.name }}
+                    </span>
+                </div>
+
+
+                <form method="post" class="settings-form" novalidate>
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_settings">
+
+
+                    <!-- OUTLET INFORMATION -->
+                    <div class="settings-section">
+
+                        <h4>Outlet information</h4>
+                        <p>Manage the contact and business details of this outlet.</p>
+
+                        <div class="form-grid">
+
+                            <div class="field">
+                                <label for="{{ profile_form.name.id_for_label }}">
+                                    Outlet name
+                                </label>
+                                {{ profile_form.name }}
+                                {% for error in profile_form.name.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+
+                            <div class="field">
+                                <label>Outlet code</label>
+                                <div class="outlet-code-display">
+                                    <i class="bi bi-upc-scan"></i>
+                                    {{ outlet.code }}
+                                </div>
+                            </div>
+
+
+                            <div class="field">
+                                <label for="{{ profile_form.phone_number.id_for_label }}">
+                                    Contact number
+                                </label>
+                                {{ profile_form.phone_number }}
+                                {% for error in profile_form.phone_number.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+
+                            <div class="field">
+                                <label for="{{ profile_form.email.id_for_label }}">
+                                    Email address
+                                </label>
+                                {{ profile_form.email }}
+                                {% for error in profile_form.email.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+
+                            <div class="field">
+                                <label for="{{ profile_form.website.id_for_label }}">
+                                    Website
+                                </label>
+                                {{ profile_form.website }}
+                                {% for error in profile_form.website.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+
+                            <div class="field full">
+                                <label for="{{ profile_form.address.id_for_label }}">
+                                    Outlet address
+                                </label>
+                                {{ profile_form.address }}
+                                {% for error in profile_form.address.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                        </div>
+                    </div>
+
+
+                    <!-- REGIONAL PREFERENCES -->
+                    <div class="settings-section">
+
+                        <h4>Regional preferences</h4>
+                        <p>Set currency, time zone and date formats for this outlet.</p>
+
+                        <div class="form-grid">
+
+                            <div class="field">
+                                <label for="{{ preferences_form.currency.id_for_label }}">
+                                    Currency
+                                </label>
+                                {{ preferences_form.currency }}
+                                {% for error in preferences_form.currency.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+
+                            <div class="field">
+                                <label for="{{ preferences_form.timezone.id_for_label }}">
+                                    Time zone
+                                </label>
+                                {{ preferences_form.timezone }}
+                                {% for error in preferences_form.timezone.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+
+                            <div class="field">
+                                <label for="{{ preferences_form.date_format.id_for_label }}">
+                                    Date format
+                                </label>
+                                {{ preferences_form.date_format }}
+                                {% for error in preferences_form.date_format.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                        </div>
+                    </div>
+
+
+                    <!-- ACTIONS -->
+                    <div class="settings-actions">
+
+                        <button class="btn btn-light-soft" type="reset">
+                            Discard changes
+                        </button>
+
+                        <button class="btn btn-primary-soft" type="submit">
+                            Save changes
+                            <i class="bi bi-check2"></i>
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </section>
+
+        </div>
+    </div>
+
+
+    <!-- FOOTER -->
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- ADD OUTLET MODAL - OWNER ONLY                              -->
+<!-- ========================================================= -->
+
+{% if is_owner %}
+<div class="modal fade outlet-modal" id="addOutletModal"
+     tabindex="-1" aria-labelledby="addOutletModalLabel" aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_outlet">
+
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title fw-bold" id="addOutletModalLabel">
+                            <i class="bi bi-shop me-2"></i>
+                            Add new outlet
+                        </h5>
+                        <p class="text-muted small mb-0 mt-1">
+                            Create another outlet under {{ organisation.name }}.
+                        </p>
+                    </div>
+
+                    <button type="button" class="btn-close"
+                            data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+
+                <div class="modal-body">
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                Outlet name <span class="required-mark">*</span>
+                            </label>
+                            {{ add_form.name }}
+                            {% for error in add_form.name.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+
+                        <div class="col-md-6">
+                            <label class="form-label">Contact number</label>
+                            {{ add_form.phone_number }}
+                            {% for error in add_form.phone_number.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+
+                        <div class="col-md-6">
+                            <label class="form-label">Email address</label>
+                            {{ add_form.email }}
+                            {% for error in add_form.email.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+
+                        <div class="col-md-6">
+                            <label class="form-label">Website</label>
+                            {{ add_form.website }}
+                            {% for error in add_form.website.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+
+                        <div class="col-12">
+                            <label class="form-label">Outlet address</label>
+                            {{ add_form.address }}
+                            {% for error in add_form.address.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                    </div>
+
+                    <div class="alert alert-light border small mt-3 mb-0">
+                        <i class="bi bi-info-circle me-1"></i>
+                        An outlet code will be generated automatically after creation.
+                    </div>
+
+                </div>
+
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft"
+                            data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+
+                    <button type="submit" class="btn btn-primary-soft">
+                        Create outlet
+                        <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ========================================================= -->
+<!-- DELETE OUTLET MODAL - OWNER ONLY                              -->
+<!-- ========================================================= -->
+{% if is_owner %}
+<div class="modal fade" id="deleteOutletModal"
+     tabindex="-1" aria-labelledby="deleteOutletModalLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete_outlet">
+
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="deleteOutletModalLabel">
+                        <i class="bi bi-exclamation-triangle text-danger me-2"></i>
+                        Delete outlet?
+                    </h5>
+
+                    <button type="button" class="btn-close"
+                            data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <p>
+                        Are you sure you want to deactivate
+                        <strong>{{ outlet.name }}</strong>?
+                    </p>
+
+                    <div class="alert alert-warning small mb-0">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Users assigned to this outlet will lose access to it.
+                        Historical records will be preserved.
+                        This outlet will no longer be available for normal use.
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft"
+                            data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+
+                    <button type="submit" class="btn btn-danger">
+                        Deactivate outlet
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endif %}
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        // Automatically close success/error alerts.
+        document.querySelectorAll(".vb-alert").forEach(function (alertEl) {
+            if (!window.bootstrap) return;
+
+            setTimeout(function () {
+                bootstrap.Alert.getOrCreateInstance(alertEl).close();
+            }, 5000);
+        });
+
+        // Reopen the Add Outlet modal when its submitted form has errors.
+        {% if add_form.errors %}
+            const outletModalElement = document.getElementById("addOutletModal");
+
+            if (outletModalElement && window.bootstrap) {
+                bootstrap.Modal.getOrCreateInstance(outletModalElement).show();
+            }
+        {% endif %}
+
+    });
+</script>
+
+{% endblock content %}

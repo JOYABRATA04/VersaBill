@@ -1,0 +1,806 @@
+{% extends 'main/base.html' %}
+{% load static l10n %}
+{% block title %}Dashboard | VersaBill{% endblock %}
+{% block content %}
+<style>
+/* =====================================================================
+   Dashboard (dv-*) — built on the VersaBill tokens in globals.css
+   Self-contained: replaces dashboard.css and dashboard.js
+   Mobile-first: base = phones, then 576 / 768 / 992 / 1200 / 1600
+   ===================================================================== */
+.dv-page [hidden]{display:none!important}
+.dv-page,.dv-page *{min-width:0}
+.dv-page :focus-visible{outline:2px solid var(--pine-700);outline-offset:2px;border-radius:8px}
+.dv-page .panel{margin:0}
+.dv-page .panel-head{flex-wrap:wrap;gap:12px}
+.dv-page .panel-head p{max-width:640px}
+.dv-muted{color:var(--ink-soft);font-size:11px}
+.dv-empty{margin:0;padding:22px 12px;text-align:center;font-size:12px;color:#8a958e;border:1px dashed #c7d2c8;border-radius:12px;background:#f8faf7}
+
+/* ---------- Hero (organisation identity) ---------- */
+.dv-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px;padding:20px 18px;border-radius:20px;background:linear-gradient(135deg,var(--pine-950) 0%,var(--pine-900) 55%,var(--pine-800) 100%);color:#fff}
+.dv-hero::after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(217,244,119,.22),transparent 68%);pointer-events:none}
+.dv-hero-main{display:flex;align-items:center;gap:14px;min-width:0;position:relative;z-index:1}
+.dv-mark{flex:0 0 52px;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--citron);color:var(--pine-950);font-size:24px;box-shadow:0 8px 22px rgba(217,244,119,.25)}
+.dv-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.6px;color:#a9c2b3;margin-bottom:5px}
+.dv-hero h1{margin:0;font:800 clamp(21px,4.4vw,30px)/1.15 Manrope,sans-serif;letter-spacing:-.8px;color:#fff;overflow-wrap:anywhere}
+.dv-hero p{margin:6px 0 0;font-size:12px;color:#c3d4c9}
+.dv-asof{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:10px;font-weight:700;color:#dbe8df}
+.dv-asof i{color:var(--citron);font-size:6px}
+.dv-hero-actions{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
+.dv-hero-actions .btn{min-height:40px}
+.dv-hero .btn-primary-soft{background:var(--citron);border-color:var(--citron);color:var(--pine-950);box-shadow:none}
+.dv-hero .btn-primary-soft:hover{background:#e6fa95;border-color:#e6fa95;color:var(--pine-950)}
+.dv-hero .btn-primary-soft i{color:var(--pine-950)}
+.dv-hero .btn-light-soft{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22);color:#fff}
+.dv-hero .btn-light-soft:hover{background:rgba(255,255,255,.18);color:#fff}
+@media(min-width:768px){.dv-hero{padding:26px 28px}.dv-mark{flex-basis:60px;width:60px;height:60px;font-size:28px}}
+@media(max-width:575px){.dv-hero-actions{width:100%}.dv-hero-actions .btn{flex:1 1 0}}
+
+/* ---------- Currency bar ---------- */
+.dv-scope{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.dv-scope label{font-size:11px;font-weight:700;color:#66756b;margin:0}
+.dv-scope .form-select{width:auto;min-width:110px;min-height:40px}
+.dv-scope .btn{min-height:40px}
+.dv-scope small{flex-basis:100%;font-size:10px;color:var(--muted);line-height:1.5}
+
+/* ---------- KPI cards ---------- */
+.stats-grid.dv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.dv-stats .stat-card{height:100%}
+.dv-stats .stat-card>strong{margin:10px 0 6px;font-size:clamp(17px,4.6vw,24px);overflow-wrap:anywhere}
+.dv-stats .stat-foot{font-size:10px;line-height:1.5}
+.dv-chg{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:#f0f2ef;color:#78837b}
+.dv-chg.is-up{background:#e7f4ea;color:#3f8558}
+.dv-chg.is-down{background:#fcebea;color:#b85c55}
+@media(min-width:992px){.stats-grid.dv-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+@media(min-width:1200px){.stats-grid.dv-stats{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}}
+
+/* ---------- Layout ---------- */
+.dv-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.dv-main,.dv-side{display:grid;gap:16px;align-content:start;min-width:0}
+.dv-duo{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:1200px){.dv-grid{grid-template-columns:minmax(0,1.75fr) minmax(310px,.85fr)}}
+@media(min-width:992px){.dv-duo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- Range control ---------- */
+.dv-ranges{display:flex;background:#f4f6f2;border-radius:10px;padding:3px;gap:2px}
+.dv-ranges a{display:block;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:700;color:var(--ink-soft);white-space:nowrap}
+.dv-ranges a.active{background:#fff;color:var(--pine-700);box-shadow:0 2px 6px #18392f12}
+@media(max-width:575px){.dv-page .panel-tools{width:100%}.dv-ranges{width:100%}.dv-ranges a{flex:1 1 0;text-align:center}}
+
+/* ---------- Charts ---------- */
+.dv-canvas{position:relative;width:100%;height:250px}
+.dv-canvas.is-tall{height:320px}
+.dv-canvas.is-sm{height:190px}
+.dv-canvas.is-ring{height:200px}
+@media(max-width:767px){.dv-canvas{height:220px}.dv-canvas.is-tall{height:260px}}
+.dv-box{border:1px solid var(--line);border-radius:13px;padding:14px;background:#fff}
+.dv-box h6{margin:0 0 2px;font:800 12px Manrope,sans-serif;color:#25372d}
+.dv-box>p{margin:0 0 10px;font-size:10px;color:var(--muted)}
+.dv-legend{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 10px;font-size:11px;color:#66756b}
+.dv-legend span{display:inline-flex;align-items:center;gap:6px}
+.dv-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.dv-chart-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:992px){.dv-chart-grid.is-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.dv-minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.dv-mini{padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#f8faf7}
+.dv-mini small{display:block;font-size:10px;font-weight:700;color:#7c8980}
+.dv-mini strong{display:block;margin-top:5px;font:800 14px/1.25 Manrope,sans-serif;letter-spacing:-.3px;color:var(--pine-900);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.dv-mini em{display:block;margin-top:3px;font-style:normal;font-size:10px;color:var(--muted)}
+.dv-minis .is-total strong{font-size:16px}
+@media(min-width:768px){.dv-minis{grid-template-columns:repeat(4,minmax(0,1fr))}.dv-minis.is-3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ---------- Lists ---------- */
+.dv-list{display:grid;margin-top:12px}
+.dv-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:12px}
+.dv-row:last-child{border-bottom:0}
+.dv-dot{width:10px;height:10px;border-radius:3px;flex:0 0 10px}
+.dv-row-name{color:#2b3d32;font-weight:700;overflow-wrap:anywhere}
+.dv-row-name small{display:block;margin-top:2px;font-size:10px;font-weight:500;color:var(--muted)}
+.dv-row-val{text-align:right;font-weight:700;color:#34453b;font-variant-numeric:tabular-nums}
+.dv-row-val small{display:block;margin-top:2px;font-size:10px;font-weight:600;color:var(--muted)}
+.dv-ico{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--pine-50);color:var(--pine-700);font-size:15px}
+.dv-rank{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--pine-50);color:var(--pine-900);font:800 10px Manrope,sans-serif}
+
+/* ---------- Payment overview ---------- */
+.dv-collected{display:grid;gap:4px;text-align:center;padding:14px;background:var(--pine-50);border-radius:14px;color:var(--pine-900)}
+.dv-collected small{font-size:10px;font-weight:700;color:#66756b}
+.dv-collected strong{font:800 24px Manrope,sans-serif;letter-spacing:-.6px;overflow-wrap:anywhere}
+
+/* ---------- Pulse / tables ---------- */
+.dv-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dv-tile{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8faf7;text-align:center}
+.dv-tile b{font:800 22px Manrope,sans-serif;color:var(--pine-900)}
+.dv-tile small{font-size:10px;color:var(--muted);line-height:1.3}
+.dv-orders{display:grid;margin-top:12px}
+.dv-order{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.dv-order:last-child{border-bottom:0}
+.dv-order b{font-size:12px;color:#2b3d32}
+.dv-order small{display:block;margin-top:3px;font-size:10px;color:var(--muted)}
+.dv-order>div:last-child{text-align:right}
+.dv-link{display:inline-flex;align-items:center;gap:7px;margin-top:10px;color:var(--pine-700);font-size:11px;font-weight:800}
+.dv-ring-wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.dv-ring{position:relative;width:130px;height:130px;flex:0 0 130px}
+.dv-ring-center{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.dv-ring-center b{font:800 20px Manrope,sans-serif;color:var(--pine-900)}
+.dv-ring-center small{font-size:10px;color:var(--muted)}
+.dv-ring-info{flex:1 1 140px;display:grid;gap:8px}
+.dv-ring-info>div{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#66756b}
+.dv-ring-info b{color:#2b3d32}
+
+/* ---------- Data tables ---------- */
+.dv-tablewrap{margin-top:14px}
+.dv-data td,.dv-data th{vertical-align:middle}
+.dv-data td.num,.dv-data th.num{text-align:right;font-variant-numeric:tabular-nums}
+.dv-name{display:flex;align-items:center;gap:9px;font-weight:700;color:#2b3d32}
+.dv-top{display:none;margin-left:6px}
+.dv-top.show{display:inline-flex}
+@media(min-width:768px) and (max-width:1199px){.dv-data{min-width:720px}}
+@media(max-width:767px){
+  .dv-data thead{display:none}
+  .dv-data,.dv-data tbody,.dv-data tr,.dv-data td{display:block;width:100%}
+  .dv-data tbody tr{padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(20,40,28,.04)}
+  .dv-data tbody td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border:0;border-bottom:1px dashed #e6ebe5;text-align:right;white-space:normal}
+  .dv-data tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.8px;color:#9aa49c;text-align:left}
+  .dv-data tbody td.dv-first{padding:2px 0 12px;border-bottom:1px solid var(--line)}
+  .dv-data tbody td.dv-first::before{display:none}
+  .dv-data tbody td:last-child{border-bottom:0}
+  .dv-data tbody td.dv-emptycell{display:block;text-align:center}
+  .dv-data tbody td.dv-emptycell::before{display:none}
+}
+
+@media(prefers-reduced-motion:reduce){.dv-page *{transition:none!important;animation:none!important}}
+@media print{.dv-hero-actions,.dv-scope,.dv-ranges{display:none!important}}
+/* ---------- Dashboard invoice preloader ---------- */
+.dv-loader[hidden] {
+  display: none !important;
+}
+
+.dv-loader {
+  --dv-loader-ink: var(--pine-950, #11271f);
+  --dv-loader-accent: var(--citron, #d9f477);
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(217, 244, 119, .12), transparent 55%),
+    linear-gradient(145deg, var(--dv-loader-ink), var(--pine-800, #244438));
+  color: #fff;
+  text-align: center;
+  transition: opacity 180ms ease, visibility 180ms ease;
+}
+
+.dv-loader.is-ready {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.dv-loader__art {
+  position: relative;
+  width: 136px;
+  height: 120px;
+  margin: 0 auto 16px;
+}
+
+.dv-loader__printer {
+  position: absolute;
+  inset: auto 0 0;
+  height: 34px;
+  border: 1px solid rgba(217, 244, 119, .22);
+  border-radius: 12px;
+  background: var(--dv-loader-ink);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, .22);
+}
+
+.dv-loader__printer::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  inset-inline: 8px;
+  height: 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, .38);
+}
+
+.dv-loader__printer::after {
+  content: "";
+  position: absolute;
+  inset: auto 13px 8px auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dv-loader-accent);
+  box-shadow: 0 0 9px var(--dv-loader-accent);
+}
+
+.dv-loader__paper-track {
+  position: absolute;
+  z-index: 1;
+  inset: 0 15px 23px;
+  overflow: hidden;
+}
+
+.dv-loader__paper {
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  left: 0;
+  padding: 9px 11px 11px;
+  border-radius: 9px 9px 0 0;
+  background: #f8faf7;
+  color: var(--dv-loader-ink);
+  text-align: left;
+  animation: dv-loader-print 1.6s ease-in-out infinite;
+}
+
+.dv-loader__invoice-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font: 800 9px/1 Manrope, sans-serif;
+  letter-spacing: .1em;
+}
+
+.dv-loader__currency {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--dv-loader-accent);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.dv-loader__item {
+  height: 3px;
+  margin: 5px 0;
+  border-radius: 4px;
+  background: linear-gradient(to right, #c7d2c8 0 55%, transparent 55% 80%, #c7d2c8 80%);
+}
+
+.dv-loader__item + .dv-loader__item {
+  background: linear-gradient(to right, #d9e1d8 0 40%, transparent 40% 85%, #d9e1d8 85%);
+}
+
+.dv-loader__total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 7px;
+  padding-top: 5px;
+  border-top: 1px dashed #c7d2c8;
+  font: 800 8px/1 Manrope, sans-serif;
+}
+
+.dv-loader__brand {
+  display: block;
+  font: 800 25px/1.2 Manrope, sans-serif;
+  letter-spacing: -.6px;
+}
+
+.dv-loader__brand span {
+  color: var(--dv-loader-accent);
+}
+
+.dv-loader__status {
+  margin: 6px 0 0;
+  color: #dbe8df;
+  font-size: 13px;
+}
+
+@keyframes dv-loader-print {
+  0% { transform: translateY(24px); }
+  55%, 82% { transform: translateY(0); }
+  100% { transform: translateY(24px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dv-loader { transition: none; }
+  .dv-loader__paper { animation: none; }
+}
+
+@media print {
+  .dv-loader { display: none !important; }
+}
+
+</style>
+
+<div id="vb-dashboard-loader" class="dv-loader" hidden>
+  <div>
+    <div class="dv-loader__art" aria-hidden="true">
+      <div class="dv-loader__paper-track">
+        <div class="dv-loader__paper">
+          <div class="dv-loader__invoice-label">
+            <span>INVOICE</span>
+            <span class="dv-loader__currency">{% if currency == 'USD' %}${% elif currency == 'EUR' %}€{% elif currency == 'GBP' %}£{% elif currency == 'INR' %}₹{% else %}#{% endif %}</span>
+          </div>
+          <div class="dv-loader__item"></div>
+          <div class="dv-loader__item"></div>
+          <div class="dv-loader__total"><span>TOTAL</span><span>···</span></div>
+        </div>
+      </div>
+      <div class="dv-loader__printer"></div>
+    </div>
+    <strong class="dv-loader__brand">Versa<span>Bill</span></strong>
+    <p class="dv-loader__status" role="status"></p>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const loader = document.getElementById('vb-dashboard-loader');
+
+  function dismiss() {
+    if (loader.classList.contains('is-ready')) return;
+    window.clearTimeout(fallback);
+    loader.classList.add('is-ready');
+    window.setTimeout(() => loader.remove(), 180);
+  }
+
+  // Reveal billing data even if a chart or a third-party asset stalls.
+  const fallback = window.setTimeout(dismiss, 2500);
+  document.addEventListener('vb:dashboard-ready', dismiss, {once: true});
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) dismiss();
+  });
+
+  document.body.appendChild(loader);
+  loader.hidden = false;
+  loader.querySelector('[role="status"]').textContent = 'Loading dashboard…';
+})();
+</script>
+
+<div class="page-container dv-page vb-dashboard">
+
+  <!-- Hero: organisation identity -->
+  <header class="dv-hero">
+    <div class="dv-hero-main">
+      <span class="dv-mark"><i class="bi bi-{% if dashboard_all %}buildings{% else %}shop{% endif %}"></i></span>
+      <div>
+        <div class="dv-eyebrow">DASHBOARD · {% if dashboard_all %}ORGANISATION OVERVIEW{% else %}OUTLET OVERVIEW{% endif %}</div>
+        <h1>{{ dashboard_scope }}</h1>
+        <p>{% if dashboard_all %}All active outlets{% else %}Selected outlet{% endif %} · last {{ days }} days</p>
+        <span class="dv-asof"><i class="bi bi-circle-fill"></i>As of {{ as_of }}</span>
+      </div>
+    </div>
+    <div class="dv-hero-actions">
+      {% if not dashboard_all and workspace_nav.pos %}<a class="btn btn-primary-soft" href="{% url 'main:pos' %}"><i class="bi bi-plus-lg"></i> New order</a>{% endif %}
+      <a class="btn btn-light-soft" href="?days={{ days }}&amp;currency={{ currency }}"><i class="bi bi-arrow-clockwise"></i> Refresh</a>
+    </div>
+  </header>
+
+  {% if currencies|length > 1 %}
+  <form method="get" class="dv-scope">
+    <input type="hidden" name="days" value="{{ days }}">
+    <label for="dashCurrency">Reporting currency</label>
+    <select class="form-select" id="dashCurrency" name="currency">{% for c in currencies %}<option value="{{ c }}" {% if c == currency %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    <button class="btn btn-primary-soft">Apply</button>
+    <small>Amounts in different currencies are never combined. Sales, customers served and payment figures below use the selected currency.</small>
+  </form>
+  {% endif %}
+
+  <!-- KPI cards -->
+  <div class="stats-grid dv-stats">
+    {% for card in cards %}
+    <article class="stat-card">
+      <div class="stat-top"><span>{{ card.label }}</span><i class="stat-icon {{ card.tone }} bi bi-{{ card.icon }}"></i></div>
+      <strong>{{ card.value }}</strong>
+      <div class="stat-foot"><b class="dv-chg {% if card.change|slice:':1' == '-' %}is-down{% elif card.change %}is-up{% endif %}">{{ card.change }}</b><span>{% if not forloop.last %}vs. yesterday at the same time{% endif %}</span></div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="dv-grid">
+    <!-- ================= MAIN ================= -->
+    <div class="dv-main">
+
+      <!-- Sales overview -->
+      <section class="panel">
+        <div class="panel-head">
+          <div><div class="eyebrow">PERFORMANCE</div><h3>Sales overview</h3><p>Paid sales and orders · {{ currency }} · last {{ days }} days including today</p></div>
+          <div class="panel-tools"><div class="dv-ranges">
+            <a class="{% if days == 7 %}active{% endif %}" href="?days=7&amp;currency={{ currency }}">7 days</a>
+            <a class="{% if days == 30 %}active{% endif %}" href="?days=30&amp;currency={{ currency }}">30 days</a>
+            <a class="{% if days == 90 %}active{% endif %}" href="?days=90&amp;currency={{ currency }}">90 days</a>
+          </div></div>
+        </div>
+        <div class="dv-minis" id="dvTrendKpis">
+          <div class="dv-mini is-total"><small>Total sales</small><strong>{{ range_total }}</strong><em>{{ range_change }}</em></div>
+          <div class="dv-mini"><small>Average per day</small><strong data-kpi="avg">—</strong><em data-kpi="avg-note"></em></div>
+          <div class="dv-mini"><small>Best day</small><strong data-kpi="best">—</strong><em data-kpi="best-note"></em></div>
+          <div class="dv-mini"><small>Paid orders</small><strong data-kpi="orders">—</strong><em data-kpi="orders-note"></em></div>
+        </div>
+        <div class="dv-legend"><span><i style="background:#315b49"></i>Sales (line)</span><span><i style="background:#c7df68"></i>Orders (bars)</span></div>
+        <div class="dv-canvas is-tall"><canvas id="vbDashboardTrend" aria-label="Daily paid sales and order count" role="img"></canvas></div>
+        <details class="dash-data mt-3">
+          <summary class="dv-muted" style="cursor:pointer">View daily figures</summary>
+          <div class="table-responsive">
+            <table class="table app-table"><thead><tr><th>Date</th><th>Sales ({{ currency }})</th><th>Paid orders</th></tr></thead>
+              <tbody>{% for row in trend %}<tr><td>{{ row.label }}</td><td>{{ row.sales|floatformat:2 }}</td><td>{{ row.orders }}</td></tr>{% endfor %}</tbody></table>
+          </div>
+        </details>
+      </section>
+
+      <!-- Outlet comparison (organisation) -->
+      {% if dashboard_all %}
+      <section class="panel" id="dvOutlets">
+        <div class="panel-head"><div><h3>Outlet performance</h3><p>Compare outlets on paid sales, orders and reach · last {{ days }} days</p></div><i class="bi bi-buildings" style="color:var(--pine-700);font-size:20px"></i></div>
+        <div class="dv-minis is-3">
+          <div class="dv-mini"><small>Outlets compared</small><strong data-kpi="count">—</strong></div>
+          <div class="dv-mini"><small>Top outlet by sales</small><strong data-kpi="top">—</strong><em data-kpi="top-note"></em></div>
+          <div class="dv-mini"><small>Paid orders (all outlets)</small><strong data-kpi="orders">—</strong></div>
+        </div>
+        <div class="dv-chart-grid is-2">
+          <div class="dv-box"><h6>Sales by outlet</h6><p>Paid sales, indexed against the leading outlet.</p><div class="dv-canvas" data-chart="sales"><canvas role="img" aria-label="Horizontal bar chart of paid sales by outlet"></canvas></div></div>
+          <div class="dv-box"><h6>Orders and customers by outlet</h6><p>Paid orders compared with customers served{% if can_staff %} and assigned users{% endif %}.</p><div class="dv-canvas" data-chart="reach"><canvas role="img" aria-label="Grouped bar chart of orders, customers and users by outlet"></canvas></div></div>
+        </div>
+        <div class="dv-box mt-3" data-radar-box hidden><h6>Outlet profile</h6><p>Relative strength of each outlet across sales, orders, customers{% if can_staff %} and team size{% endif %} (100 = best outlet).</p><div class="dv-canvas is-tall" data-chart="radar"><canvas role="img" aria-label="Radar chart comparing outlets across sales, orders, customers and team"></canvas></div></div>
+        <div class="dv-tablewrap table-responsive">
+          <table class="table app-table dv-data">
+            <thead><tr><th>OUTLET</th><th class="num">PAID SALES</th><th class="num">PAID ORDERS</th><th class="num">AVG BILL</th><th class="num">CUSTOMERS</th>{% if can_staff %}<th class="num">ASSIGNED USERS</th>{% endif %}</tr></thead>
+            <tbody>
+            {% for o in comparison %}
+              <tr data-name="{{ o.name }}" data-sales="{{ o.sales }}" data-share="{{ o.share|floatformat:'1u' }}" data-orders="{{ o.orders|unlocalize }}" data-customers="{{ o.customers|unlocalize }}" data-custshare="{{ o.customer_share|floatformat:'1u' }}" data-staff="{% if can_staff %}{{ o.staff|unlocalize }}{% endif %}" data-staffshare="{% if can_staff %}{{ o.staff_share|floatformat:'1u' }}{% endif %}">
+                <td class="dv-first" data-label="OUTLET"><div class="dv-name"><span class="dv-dot"></span><span>{{ o.name }}</span><span class="badge-soft info dv-top">Top</span></div></td>
+                <td class="num" data-label="PAID SALES"><b>{{ o.sales }}</b></td>
+                <td class="num" data-label="PAID ORDERS">{{ o.orders }}</td>
+                <td class="num" data-label="AVG BILL">{{ o.average }}</td>
+                <td class="num" data-label="CUSTOMERS">{{ o.customers }}</td>
+                {% if can_staff %}<td class="num" data-label="ASSIGNED USERS">{{ o.staff }}</td>{% endif %}
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="dv-muted mt-2 mb-0">Customers and users can appear in more than one outlet; organisation totals count each person once.</p>
+      </section>
+      {% endif %}
+
+      <div class="dv-duo">
+        <!-- Order channels -->
+        <section class="panel">
+          <div class="panel-head"><div><h3>Order channels</h3><p>Today’s paid orders</p></div></div>
+          {% if channels %}
+          <div id="dvChannels">
+            <div class="dv-canvas is-sm" data-chart="channels"><canvas role="img" aria-label="Doughnut chart of today’s paid orders by channel"></canvas></div>
+            <div class="dv-list">
+              {% for c in channels %}
+              <div class="dv-row" data-label="{{ c.label }}" data-count="{{ c.count|unlocalize }}">
+                <span class="dv-ico"><i class="bi bi-{{ c.icon }}"></i></span>
+                <div class="dv-row-name">{{ c.label }}<small>{{ c.count }} orders</small></div>
+                <div class="dv-row-val">{{ c.share }}%</div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% else %}<p class="dv-empty">No completed orders today.</p>{% endif %}
+        </section>
+
+        <!-- Top selling items -->
+        <section class="panel">
+          <div class="panel-head"><div><h3>Top selling items</h3><p>Today’s paid item totals, including tax</p></div></div>
+          {% if top_items %}
+          <div id="dvItems">
+            <div class="dv-canvas is-sm" data-chart="items"><canvas role="img" aria-label="Bar chart of quantity sold for today’s top items"></canvas></div>
+            <div class="dv-list">
+              {% for item in top_items %}
+              <div class="dv-row" data-name="{{ item.item_name }}" data-qty="{{ item.qty|unlocalize }}" data-unit="{{ item.stock_unit }}">
+                <span class="dv-rank">{{ forloop.counter|stringformat:'02d' }}</span>
+                <div class="dv-row-name">{{ item.item_name }}<small>{{ item.qty|floatformat:-3 }} {{ item.stock_unit }} sold</small></div>
+                <div class="dv-row-val">{{ item.display }}</div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% else %}<p class="dv-empty">No completed sales today.</p>{% endif %}
+        </section>
+      </div>
+
+      <!-- Team & customers -->
+      <section class="panel">
+        <div class="panel-head"><div><h3>Team &amp; customers</h3><p>Current active assignments and customers served in the selected period</p></div></div>
+        <div class="dv-minis">
+          {% if can_staff %}<div class="dv-mini"><small>Unique assigned users</small><strong>{{ unique_staff }}</strong></div>{% endif %}
+          <div class="dv-mini"><small>Unique customers</small><strong>{{ customer_count }}</strong></div>
+          <div class="dv-mini"><small>Repeat customers</small><strong>{{ repeated }}</strong></div>
+          <div class="dv-mini"><small>Anonymous orders</small><strong>{{ walkins }}</strong></div>
+        </div>
+        <div class="dv-ring-wrap" id="dvCustomers" data-customers="{{ customer_count|unlocalize }}" data-repeat="{{ repeated|unlocalize }}" data-anon="{{ walkins|unlocalize }}">
+          <div class="dv-ring"><canvas role="img" aria-label="Customer mix: repeat, one-time and anonymous"></canvas><div class="dv-ring-center"><b data-kpi="repeat-rate">—</b><small>repeat rate</small></div></div>
+          <div class="dv-ring-info">
+            <div><span><i class="dv-dot" style="background:#315b49;display:inline-block;margin-right:7px"></i>Repeat customers</span><b data-kpi="n-repeat">—</b></div>
+            <div><span><i class="dv-dot" style="background:#8eadd0;display:inline-block;margin-right:7px"></i>One-time customers</span><b data-kpi="n-once">—</b></div>
+            <div><span><i class="dv-dot" style="background:#e5b563;display:inline-block;margin-right:7px"></i>Anonymous orders</span><b data-kpi="n-anon">—</b></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= SIDE ================= -->
+    <div class="dv-side">
+
+      <!-- Payment overview -->
+      <section class="panel">
+        <div class="panel-head"><div><h3>Payment overview</h3><p>Recorded payments · last {{ days }} days</p></div><i class="bi bi-wallet2" style="color:var(--pine-700);font-size:20px"></i></div>
+        <div class="dv-collected"><small>Collections after refunds</small><strong>{{ collected }}</strong></div>
+        {% if payments %}
+        <div class="dv-canvas is-ring mt-3"><canvas id="vbDashboardPayments" role="img" aria-label="Payment distribution by method"></canvas></div>
+        <div class="dv-list" id="dvPayList">
+          {% for p in payments %}
+          <div class="dv-row" data-color="{{ p.color }}">
+            <span class="dv-dot" style="background:{{ p.color }}"></span>
+            <div class="dv-row-name">{{ p.method_name }}</div>
+            <div class="dv-row-val">{{ p.display }}<small>{{ p.share }}%</small></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<p class="dv-empty mt-3">No recorded payments in this period.</p>{% endif %}
+      </section>
+
+      <!-- Live order pulse -->
+      {% if dashboard_can_orders %}
+      <section class="panel">
+        <div class="panel-head"><div><h3>Live order pulse</h3><p>Current open orders and kitchen activity</p></div></div>
+        <div class="dv-tiles">
+          <div class="dv-tile"><b>{{ running_count }}</b><small>Open orders</small></div>
+          <div class="dv-tile"><b>{{ preparing }}</b><small>New / preparing</small></div>
+          <div class="dv-tile"><b>{{ ready }}</b><small>Ready</small></div>
+        </div>
+        <div class="dv-orders">
+          {% for o in live %}
+          <div class="dv-order"><div><b>{{ o.number }}</b><small>{% if dashboard_all %}{{ o.outlet }} · {% endif %}{{ o.mode }}</small></div><div><span class="badge-soft {{ o.style }}">{{ o.status }}</span><small>{{ o.time }}</small></div></div>
+          {% empty %}<p class="dv-empty">No running orders.</p>{% endfor %}
+        </div>
+        {% if not dashboard_all %}<a class="dv-link" href="{% url 'main:orders' %}">View all orders <i class="bi bi-arrow-right"></i></a>{% endif %}
+      </section>
+      {% endif %}
+
+      <!-- Table overview -->
+      {% if table_total %}
+      <section class="panel">
+        <div class="panel-head"><div><h3>Table overview</h3><p>Dining room status</p></div></div>
+        <div class="dv-ring-wrap" id="dvTables" data-occupied="{{ occupied|unlocalize }}" data-available="{{ available|unlocalize }}">
+          <div class="dv-ring"><canvas role="img" aria-label="Table occupancy"></canvas><div class="dv-ring-center"><b data-kpi="occ">—</b><small>occupied</small></div></div>
+          <div class="dv-ring-info">
+            <div><span><i class="dv-dot" style="background:#e5b563;display:inline-block;margin-right:7px"></i>Occupied</span><b>{{ occupied }}</b></div>
+            <div><span><i class="dv-dot" style="background:#5aa27a;display:inline-block;margin-right:7px"></i>Available</span><b>{{ available }}</b></div>
+            <div><span>Active tables</span><b>{{ table_total }}</b></div>
+          </div>
+        </div>
+        {% if not dashboard_all and workspace_nav.orders %}<a class="dv-link" href="{% url 'main:tables' %}">Floor plan <i class="bi bi-arrow-right"></i></a>{% endif %}
+      </section>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recent orders -->
+  {% if dashboard_can_orders %}
+  <section class="panel mt-3">
+    <div class="panel-head">
+      <div><h3>Recent orders</h3><p>Latest activity, all currencies and statuses</p></div>
+      {% if not dashboard_all %}<a class="dv-link" style="margin:0" href="{% url 'main:orders' %}">All orders <i class="bi bi-arrow-right"></i></a>{% endif %}
+    </div>
+    <div class="table-responsive">
+      <table class="table app-table dv-data">
+        <thead><tr><th>ORDER</th>{% if dashboard_all %}<th>OUTLET</th>{% endif %}<th>TIME</th><th>CUSTOMER</th><th>TYPE</th><th>KITCHEN / ORDER</th><th>FINANCIAL STATUS</th><th class="num">TOTAL</th></tr></thead>
+        <tbody>
+        {% for o in recent %}
+          <tr>
+            <td class="dv-first" data-label="ORDER"><b class="order-id">{{ o.number }}</b></td>
+            {% if dashboard_all %}<td data-label="OUTLET">{{ o.outlet }}</td>{% endif %}
+            <td data-label="TIME">{{ o.time }}</td>
+            <td data-label="CUSTOMER">{{ o.customer }}</td>
+            <td data-label="TYPE">{{ o.mode }}</td>
+            <td data-label="KITCHEN / ORDER"><span class="badge-soft {{ o.style }}">{{ o.status }}</span></td>
+            <td data-label="FINANCIAL STATUS">{{ o.payment }}</td>
+            <td class="num" data-label="TOTAL"><b>{{ o.total }}</b></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="{% if dashboard_all %}8{% else %}7{% endif %}" class="dv-emptycell dv-muted" style="text-align:center;padding:24px">No orders yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <footer class="app-footer"><span>&copy; {% now 'Y' %} VersaBill Technologies</span><span>Built for better business <i class="bi bi-heart-fill"></i></span></footer>
+</div>
+
+{{ trend|json_script:'vb-dashboard-trend' }}
+{{ payment_chart|json_script:'vb-dashboard-payments' }}
+{{ currency|json_script:'vb-dashboard-currency' }}
+
+<script>
+(() => {
+  'use strict';
+  const PALETTE = ['#315b49', '#c7df68', '#8eadd0', '#e5b563', '#7663a7', '#b85c55', '#5aa27a', '#6b7f94'];
+  const tip = {backgroundColor: '#11271f', padding: 10, cornerRadius: 10};
+  const num = v => parseFloat(v) || 0;
+  const $ = (r, s) => r.querySelector(s);
+  const setKpi = (root, k, v) => { const el = root && root.querySelector('[data-kpi="' + k + '"]'); if (el) el.textContent = v; };
+  const trunc = (l, n) => { l = String(l); return l.length > n ? l.slice(0, n - 1) + '…' : l; };
+  const read = id => { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return null; } };
+  const legend = pos => ({position: pos, labels: {usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 12}});
+  const grid = {color: '#eef1ed'};
+
+  function init() {
+    const trendCanvas = document.getElementById('vbDashboardTrend');
+    const details = document.querySelector('.dash-data');
+    if (!window.Chart) {
+      if (trendCanvas) trendCanvas.parentElement.hidden = true;
+      if (details) details.open = true;
+      return;
+    }
+    Chart.defaults.font.family = "'DM Sans', sans-serif";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#66756b';
+
+    const currency = read('vb-dashboard-currency') || 'INR';
+    let money, compact, plain = new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    try {
+      money = new Intl.NumberFormat('en-IN', {style: 'currency', currency});
+      compact = new Intl.NumberFormat('en-IN', {style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1});
+    } catch (e) { money = plain; compact = new Intl.NumberFormat('en-IN', {notation: 'compact', maximumFractionDigits: 1}); }
+
+    /* ---- Sales trend: sales line over order bars ---- */
+    const trend = read('vb-dashboard-trend') || [];
+    if (trendCanvas && trend.length) {
+      const dense = trend.length > 30;
+      new Chart(trendCanvas, {
+        data: {labels: trend.map(x => x.label), datasets: [
+          {type: 'line', label: 'Sales', data: trend.map(x => num(x.sales)), borderColor: '#315b49', backgroundColor: 'rgba(49,91,73,.10)', fill: true, tension: .3, borderWidth: 2.5, pointRadius: dense ? 0 : 3, pointHoverRadius: 5, pointBackgroundColor: '#fff', pointBorderColor: '#315b49', pointBorderWidth: 2, yAxisID: 'sales', order: 1},
+          {type: 'bar', label: 'Orders', data: trend.map(x => num(x.orders)), backgroundColor: 'rgba(199,223,104,.85)', borderRadius: 5, maxBarThickness: 22, yAxisID: 'orders', order: 2}]},
+        options: {responsive: true, maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+          plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.dataset.label + ': ' + (c.dataset.yAxisID === 'sales' ? money.format(c.parsed.y) : c.parsed.y)}})},
+          scales: {x: {grid: {display: false}, border: {display: false}, ticks: {maxTicksLimit: 8, maxRotation: 0}},
+                   sales: {beginAtZero: true, position: 'left', grid, border: {display: false}, ticks: {maxTicksLimit: 6, callback: v => compact.format(v)}},
+                   orders: {beginAtZero: true, position: 'right', grid: {drawOnChartArea: false}, border: {display: false}, ticks: {precision: 0, maxTicksLimit: 6}}}}
+      });
+      const k = document.getElementById('dvTrendKpis');
+      const total = trend.reduce((a, x) => a + num(x.sales), 0), ords = trend.reduce((a, x) => a + num(x.orders), 0);
+      const best = trend.reduce((a, x) => num(x.sales) > num(a.sales) ? x : a, trend[0]);
+      setKpi(k, 'avg', money.format(total / trend.length));
+      setKpi(k, 'avg-note', 'over ' + trend.length + ' days');
+      setKpi(k, 'best', money.format(num(best.sales)));
+      setKpi(k, 'best-note', best.label);
+      setKpi(k, 'orders', String(ords));
+      setKpi(k, 'orders-note', ords > 0 ? 'Avg bill ' + money.format(total / ords) : '');
+    } else if (trendCanvas) { trendCanvas.parentElement.hidden = true; if (details) details.open = true; }
+
+    /* ---- Payments ---- */
+    const payCanvas = document.getElementById('vbDashboardPayments');
+    const pay = read('vb-dashboard-payments');
+    if (payCanvas && pay) {
+      const colors = [...document.querySelectorAll('#dvPayList .dv-row')].map(r => r.dataset.color);
+      const total = pay.values.reduce((a, v) => a + num(v), 0);
+      new Chart(payCanvas, {type: 'doughnut',
+        data: {labels: pay.labels, datasets: [{data: pay.values.map(Number), backgroundColor: pay.labels.map((_, i) => colors[i] || PALETTE[i % PALETTE.length]), borderColor: '#fff', borderWidth: 3, hoverOffset: 6}]},
+        options: {responsive: true, maintainAspectRatio: false, cutout: '70%',
+          plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.label + ': ' + money.format(c.raw) + ' (' + (total > 0 ? (c.raw / total * 100).toFixed(1) : '0.0') + '%)'}})}}});
+    }
+
+    /* ---- Channels ---- */
+    const ch = document.getElementById('dvChannels');
+    if (ch) {
+      const rows = [...ch.querySelectorAll('.dv-row')].map((el, i) => ({el, l: el.dataset.label, v: num(el.dataset.count), c: PALETTE[i % PALETTE.length]}));
+      rows.forEach(r => { const ic = $(r.el, '.dv-ico'); if (ic) { ic.style.background = r.c + '26'; ic.style.color = '#25372d'; } });
+      const total = rows.reduce((a, r) => a + r.v, 0);
+      new Chart($(ch, 'canvas'), {type: 'doughnut',
+        data: {labels: rows.map(r => r.l), datasets: [{data: rows.map(r => r.v), backgroundColor: rows.map(r => r.c), borderColor: '#fff', borderWidth: 3, hoverOffset: 6}]},
+        options: {responsive: true, maintainAspectRatio: false, cutout: '64%',
+          plugins: {legend: legend('right'), tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.label + ': ' + c.raw + ' orders (' + (total > 0 ? (c.raw / total * 100).toFixed(1) : '0.0') + '%)'}})}}});
+    }
+
+    /* ---- Top items ---- */
+    const it = document.getElementById('dvItems');
+    if (it) {
+      const rows = [...it.querySelectorAll('.dv-row')].map(el => ({n: el.dataset.name, q: num(el.dataset.qty), u: el.dataset.unit}));
+      const box = $(it, '[data-chart="items"]');
+      box.style.height = Math.max(190, rows.length * 38 + 50) + 'px';
+      new Chart($(box, 'canvas'), {type: 'bar',
+        data: {labels: rows.map(r => r.n), datasets: [{data: rows.map(r => r.q), backgroundColor: rows.map((r, i) => i === 0 ? '#315b49' : '#8fb09b'), borderRadius: 8, borderSkipped: false, maxBarThickness: 22}]},
+        options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.parsed.x + ' ' + rows[c.dataIndex].u + ' sold'}})},
+          scales: {x: {beginAtZero: true, grid, border: {display: false}, ticks: {maxTicksLimit: 5}},
+                   y: {grid: {display: false}, border: {display: false}, ticks: {callback: function (v) { return trunc(this.getLabelForValue(v), 14); }}}}}});
+    }
+
+    /* ---- Customer mix ---- */
+    const cu = document.getElementById('dvCustomers');
+    if (cu) {
+      const uniq = num(cu.dataset.customers), rep = num(cu.dataset.repeat), anon = num(cu.dataset.anon), once = Math.max(uniq - rep, 0), sum = rep + once + anon;
+      setKpi(cu, 'repeat-rate', uniq > 0 ? (rep / uniq * 100).toFixed(0) + '%' : '—');
+      setKpi(cu, 'n-repeat', String(rep)); setKpi(cu, 'n-once', String(once)); setKpi(cu, 'n-anon', String(anon));
+      if (sum > 0) new Chart($(cu, 'canvas'), {type: 'doughnut',
+        data: {labels: ['Repeat customers', 'One-time customers', 'Anonymous orders'], datasets: [{data: [rep, once, anon], backgroundColor: ['#315b49', '#8eadd0', '#e5b563'], borderColor: '#fff', borderWidth: 3}]},
+        options: {responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: {legend: {display: false}, tooltip: tip}}});
+    }
+
+    /* ---- Table occupancy ---- */
+    const tb = document.getElementById('dvTables');
+    if (tb) {
+      const occ = num(tb.dataset.occupied), av = num(tb.dataset.available), tot = occ + av;
+      setKpi(tb, 'occ', tot > 0 ? (occ / tot * 100).toFixed(0) + '%' : '—');
+      new Chart($(tb, 'canvas'), {type: 'doughnut',
+        data: {labels: ['Occupied', 'Available'], datasets: [{data: [occ, av], backgroundColor: ['#e5b563', '#5aa27a'], borderColor: '#fff', borderWidth: 3}]},
+        options: {responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: {legend: {display: false}, tooltip: tip}}});
+    }
+
+    /* ---- Outlet comparison ---- */
+    const od = document.getElementById('dvOutlets');
+    if (od) {
+      const rows = [...od.querySelectorAll('tbody tr[data-name]')].map((tr, i) => ({
+        tr, name: tr.dataset.name, salesLabel: tr.dataset.sales, share: num(tr.dataset.share), ord: num(tr.dataset.orders), cust: num(tr.dataset.customers),
+        custShare: num(tr.dataset.custshare), staff: num(tr.dataset.staff), staffShare: num(tr.dataset.staffshare), color: PALETTE[i % PALETTE.length]}));
+      if (rows.length) {
+        const top = rows.reduce((a, r) => r.share > a.share ? r : a, rows[0]);
+        const hasStaff = rows.some(r => r.tr.dataset.staff !== '');
+        setKpi(od, 'count', String(rows.length));
+        setKpi(od, 'top', top.name);
+        setKpi(od, 'top-note', top.salesLabel + ' paid sales');
+        setKpi(od, 'orders', String(rows.reduce((a, r) => a + r.ord, 0)));
+        rows.forEach(r => { const d = $(r.tr, '.dv-dot'); if (d) d.style.background = r.color; });
+        const tp = $(top.tr, '.dv-top'); if (tp && rows.length > 1) tp.classList.add('show');
+
+        const sBox = od.querySelector('[data-chart="sales"]');
+        sBox.style.height = Math.max(230, rows.length * 46 + 70) + 'px';
+        new Chart($(sBox, 'canvas'), {type: 'bar',
+          data: {labels: rows.map(r => r.name), datasets: [{data: rows.map(r => r.share), backgroundColor: rows.map(r => r.color), borderRadius: 8, borderSkipped: false, maxBarThickness: 26}]},
+          options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+            plugins: {legend: {display: false}, tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + rows[c.dataIndex].salesLabel, footer: it => it[0].parsed.x.toFixed(1) + '% of leading outlet'}})},
+            scales: {x: {beginAtZero: true, max: 100, grid, border: {display: false}, ticks: {callback: v => v + '%', maxTicksLimit: 6}},
+                     y: {grid: {display: false}, border: {display: false}, ticks: {callback: function (v) { return trunc(this.getLabelForValue(v), 16); }}}}}});
+
+        const rBox = od.querySelector('[data-chart="reach"]');
+        rBox.style.height = Math.max(230, rows.length * 70 + 80) + 'px';
+        const ds = [{label: 'Paid orders', data: rows.map(r => r.ord), backgroundColor: '#315b49'}, {label: 'Customers', data: rows.map(r => r.cust), backgroundColor: '#8eadd0'}];
+        if (hasStaff) ds.push({label: 'Assigned users', data: rows.map(r => r.staff), backgroundColor: '#c7df68'});
+        ds.forEach(d => { d.borderRadius = 6; d.borderSkipped = false; d.maxBarThickness = 16; });
+        new Chart($(rBox, 'canvas'), {type: 'bar', data: {labels: rows.map(r => r.name), datasets: ds},
+          options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+            plugins: {legend: Object.assign(legend('top'), {align: 'end'}), tooltip: tip},
+            scales: {x: {beginAtZero: true, grid, border: {display: false}, ticks: {precision: 0, maxTicksLimit: 6}},
+                     y: {grid: {display: false}, border: {display: false}, ticks: {callback: function (v) { return trunc(this.getLabelForValue(v), 16); }}}}}});
+
+        if (rows.length >= 3 && rows.length <= 8) {
+          const rb = od.querySelector('[data-radar-box]'); rb.hidden = false;
+          const maxOrd = Math.max.apply(null, rows.map(r => r.ord)) || 1;
+          const axes = ['Sales', 'Orders', 'Customers'].concat(hasStaff ? ['Team'] : []);
+          new Chart($(rb, 'canvas'), {type: 'radar',
+            data: {labels: axes, datasets: rows.map(r => ({label: r.name, data: [r.share, r.ord / maxOrd * 100, r.custShare].concat(hasStaff ? [r.staffShare] : []), borderColor: r.color, backgroundColor: r.color + '26', borderWidth: 2, pointRadius: 3, pointBackgroundColor: r.color}))},
+            options: {responsive: true, maintainAspectRatio: false,
+              plugins: {legend: legend('bottom'), tooltip: Object.assign({}, tip, {callbacks: {label: c => ' ' + c.dataset.label + ': ' + c.parsed.r.toFixed(0) + ' / 100'}})},
+              scales: {r: {beginAtZero: true, max: 100, ticks: {display: false, stepSize: 25}, grid: grid, angleLines: grid, pointLabels: {font: {size: 11, weight: '700'}}}}}});
+        }
+      }
+    }
+  }
+
+  function finishBoot() {
+    try {
+      init();
+    } finally {
+      document.dispatchEvent(new Event('vb:dashboard-ready'));
+    }
+  }
+
+  function boot() {
+    if (window.Chart) return finishBoot();
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+    sc.onload = finishBoot;
+    sc.onerror = finishBoot;
+    document.head.appendChild(sc);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once: true}); else boot();
+})();
+</script>
+{% endblock content %}

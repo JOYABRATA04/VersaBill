@@ -1,0 +1,5 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="page-container"><div class="page-heading"><div><h1>Select an outlet</h1><p>This action needs a specific outlet. Choose one to continue.</p></div></div>
+<section class="panel"><div class="table-responsive"><table class="table"><tbody>{% for outlet in outlets %}<tr><td>{{ outlet.name }}</td><td class="text-end"><button type="button" class="btn btn-primary-soft" data-outlet-switch="{{ outlet.pk }}" data-switch-next="{{ request.path }}">Select</button></td></tr>{% endfor %}</tbody></table></div></section></div>
+{% endblock %}

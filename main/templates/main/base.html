@@ -1,0 +1,107 @@
+{% include 'main/header.html' %}
+{% if request.resolver_match.url_name in 'reservation,customers,invoices,payments,reports,addons,delivery,notifications' %}
+
+{% endif %}
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index:1090">
+</div>
+<div class="offcanvas offcanvas-end notification-panel" id="notificationPanel" tabindex="-1">
+    <div class="offcanvas-header">
+        <div>
+            <div class="eyebrow">
+                YOUR WORKSPACE
+            </div>
+            <h5 class="offcanvas-title">
+                Notifications
+            </h5>
+        </div>
+        <button class="btn-close" data-bs-dismiss="offcanvas">
+        </button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="notification-item unread">
+            <span class="notification-symbol mint">
+                <i class="bi bi-bag-check">
+                </i>
+            </span>
+            <div>
+                <b>
+                    New order received
+                </b>
+                <p>
+                    Order #VB-2048 &middot; Table 06
+                </p>
+                <small>
+                    4 minutes ago
+                </small>
+            </div>
+        </div>
+        <div class="notification-item">
+            <span class="notification-symbol amber">
+                <i class="bi bi-clock-history">
+                </i>
+            </span>
+            <div>
+                <b>
+                    Kitchen ticket delayed
+                </b>
+                <p>
+                    Order #VB-2041 is taking longer than usual.
+                </p>
+                <small>
+                    18 minutes ago
+                </small>
+            </div>
+        </div>
+        <div class="notification-item">
+            <span class="notification-symbol blue">
+                <i class="bi bi-credit-card">
+                </i>
+            </span>
+            <div>
+                <b>
+                    Payment settled
+                </b>
+                <p>
+                    ₹2,450 received via UPI.
+                </p>
+                <small>
+                    32 minutes ago
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="actionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-modal">
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">
+                        VERSABILL WORKSPACE
+                    </div>
+                    <h5 class="modal-title" id="actionModalTitle">
+                        Create new
+                    </h5>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal">
+                </button>
+            </div>
+            <div class="modal-body" id="actionModalBody">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light-soft" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <button class="btn btn-primary-soft" id="actionModalSave">
+                    Save changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block content %}
+    
+{% endblock content %}
+
+{% include 'main/footer.html' %}

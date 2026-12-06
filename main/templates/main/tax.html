@@ -1,0 +1,734 @@
+{% extends 'main/base.html' %}
+{% block title %}Tax configuration | VersaBill{% endblock %}
+{% block content %}
+
+<style>
+    /* =====================================================================
+       Tax configuration (tx-*) — built on the VersaBill tokens in globals.css
+       --pine-*, --citron, --line, --line-strong, Manrope + DM Sans
+       ===================================================================== */
+
+    [hidden] { display: none !important; }
+
+    .tx-label { display: block; margin: 0 0 7px; font-size: 10px; font-weight: 700; color: #66756b; }
+    .tx-hint { display: block; margin-top: 6px; font-size: 9px; color: var(--muted); }
+    .tx-page .panel-head { flex-wrap: wrap; }
+
+    /* ---------- Summary cards ---------- */
+    .stats-grid.tx-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 0; }
+    .tx-stats .stat-card > strong { font-size: 18px; margin: 11px 0 0; letter-spacing: -.5px; }
+
+    /* ---------- Icon tiles ---------- */
+    .tx-icon { flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; font-size: 16px; }
+    .tx-icon.mint   { background: #e8f2e9; color: #467858; }
+    .tx-icon.blue   { background: #e9f1fb; color: #426b9b; }
+    .tx-icon.amber  { background: #fff3df; color: #a56a16; }
+    .tx-icon.violet { background: #f0ebfb; color: #7663a7; }
+    .tx-icon.pine   { background: var(--pine-900); color: var(--citron); }
+
+    /* ---------- Messages ---------- */
+    .vb-alert { display: flex; align-items: center; gap: 14px; padding: 14px 48px 14px 16px; border: 1px solid transparent; border-left-width: 4px; border-radius: 14px; box-shadow: 0 6px 18px #101e1a0f; }
+    .vb-alert-icon { flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; font-size: 1.1rem; color: #fff; }
+    .vb-alert-body { display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+    .vb-alert-body strong { font-size: 12px; }
+    .vb-alert-body span { font-size: 11px; opacity: .85; }
+    .vb-alert .btn-close { top: 50%; transform: translateY(-50%); padding: 0; right: 16px; }
+    .vb-alert-success { background: linear-gradient(90deg, #ecfdf3, #f6fffa); border-color: #abefc6; border-left-color: #12b76a; color: #054f31; }
+    .vb-alert-success .vb-alert-icon { background: #12b76a; box-shadow: 0 0 0 5px #12b76a26; }
+    .vb-alert-danger { background: linear-gradient(90deg, #fef3f2, #fffafa); border-color: #fecdca; border-left-color: #f04438; color: #7a271a; }
+    .vb-alert-danger .vb-alert-icon { background: #f04438; box-shadow: 0 0 0 5px #f0443826; }
+    .vb-alert-warning { background: linear-gradient(90deg, #fffaeb, #fffdf6); border-color: #fedf89; border-left-color: #f79009; color: #7a2e0e; }
+    .vb-alert-warning .vb-alert-icon { background: #f79009; box-shadow: 0 0 0 5px #f7900926; }
+
+    /* ---------- Billing preferences ---------- */
+    .tx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .tx-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 14px; background: #fcfcfd; border: 1px solid var(--line); border-radius: 12px; margin: 0; cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+    .tx-switch:hover { border-color: #b6c9ba; box-shadow: 0 4px 14px #315b4910; }
+    .tx-switch > div:first-child { display: grid; gap: 4px; min-width: 0; }
+    .tx-switch b { font-size: 10px; color: #34453b; }
+    .tx-switch small { font-size: 9px; color: #9ba59e; }
+    .tx-switch .form-check-input { margin: 0; float: none; flex: 0 0 auto; }
+
+    /* ---------- GST registrations table ---------- */
+    .tx-gstin { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 4px 9px; border-radius: 7px; background: var(--pine-50); color: var(--pine-900); }
+    .tx-type { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 600; color: #4b5c51; }
+    .tx-type::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #6e93c4; }
+    .tx-type.composition::before { background: #d5a04d; }
+    .tx-table .tx-name b { display: block; font-size: 10px; color: #2b3d32; }
+    .tx-table .tx-name small { display: block; margin-top: 3px; font-size: 9px; color: #9ba59e; }
+
+    @media (max-width: 767px) {
+        .tx-table thead { display: none; }
+        .tx-table, .tx-table tbody, .tx-table tr, .tx-table td { display: block; width: 100%; }
+        .tx-table tbody tr { padding: 10px 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+        .tx-table tbody td { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px dashed #eef1ec; text-align: right; white-space: normal; }
+        .tx-table tbody tr td:last-child { border-bottom: 0; padding-top: 12px; }
+        .tx-table tbody td::before { content: attr(data-label); flex: 0 0 auto; font-size: 8px; font-weight: 800; letter-spacing: 1px; color: #9aa49c; text-align: left; }
+        .tx-table tbody td:last-child::before { display: none; }
+        .tx-table tbody td:last-child .btn { width: 100%; }
+        .tx-table .tx-name { text-align: right; }
+    }
+
+    /* ---------- Outlet assignments ---------- */
+    .tx-outlets { display: grid; gap: 14px; }
+    .tx-outlet { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; min-width: 0; }
+    .tx-outlet-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 14px 16px; background: #f8faf7; border-bottom: 1px solid var(--line); }
+    .tx-outlet-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .tx-outlet-title h5 { margin: 0; font: 800 13px/1.3 Manrope, sans-serif; letter-spacing: -.3px; color: #1d3027; }
+    .tx-outlet-title small { display: block; margin-top: 3px; font-size: 9px; color: #8a958e; }
+    .tx-outlet-body { padding: 4px 16px; }
+    .tx-assign-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 13px 0; border-bottom: 1px dashed var(--line-strong); }
+    .tx-assign-row:last-of-type { border-bottom: 0; }
+    .tx-assign-row small { display: block; margin-top: 5px; font-size: 9px; color: #8a958e; }
+    .tx-assign-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tx-assign-actions form { margin: 0; }
+    .tx-empty-hint { display: flex; align-items: center; gap: 8px; padding: 14px 0; font-size: 10px; color: #8a958e; }
+    .tx-empty-hint i { color: #8ca17d; }
+    .tx-assign-row ~ .tx-empty-hint { display: none; }
+    .tx-outlet-foot { padding: 13px 16px; background: #f8faf7; border-top: 1px solid var(--line); }
+    .tx-assign-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+    @media (max-width: 575px) {
+        .tx-assign-form { grid-template-columns: 1fr; }
+        .tx-assign-form .btn { width: 100%; }
+        .tx-assign-actions { width: 100%; }
+        .tx-assign-actions form, .tx-assign-actions .btn { flex: 1 1 0; }
+        .tx-assign-actions .btn { width: 100%; }
+    }
+
+    /* ---------- Empty states ---------- */
+    .tx-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 36px 16px; }
+    .tx-empty-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 16px; background: var(--pine-50); color: var(--pine-700); font-size: 24px; margin-bottom: 6px; }
+    .tx-empty h5 { margin: 0; font: 800 14px Manrope, sans-serif; color: #25372d; }
+    .tx-empty p { margin: 0 0 10px; max-width: 400px; font-size: 11px; line-height: 1.6; color: #8a958e; }
+
+    /* ---------- Tax classification ---------- */
+    .tx-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .tx-info-item { display: flex; gap: 13px; padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: #fcfcfd; }
+    .tx-info-item b { display: block; margin-bottom: 4px; font-size: 11px; color: #25372d; }
+    .tx-info-item p { margin: 0; font-size: 10px; line-height: 1.6; color: #8a958e; }
+
+    /* ---------- Modals (header + footer fixed, form body scrolls) ---------- */
+    .tx-modal .modal-dialog { margin: .5rem auto; max-height: calc(100% - 1rem); }
+    .tx-modal .app-modal { display: flex; flex-direction: column; max-height: calc(100vh - 1rem); }
+    .tx-modal .app-modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .tx-modal .modal-header { flex: 0 0 auto; }
+    .tx-modal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .tx-modal .modal-footer { flex: 0 0 auto; }
+    @media (min-width: 576px) {
+        .tx-modal .modal-dialog { margin: 1.75rem auto; max-height: calc(100% - 3.5rem); }
+        .tx-modal .app-modal { max-height: calc(100vh - 3.5rem); }
+    }
+    @media (max-width: 575px) {
+        .tx-modal .modal-footer { flex-wrap: nowrap; }
+        .tx-modal .modal-footer .btn { flex: 1 1 0; }
+    }
+</style>
+
+<div class="page-container tx-page">
+
+    <!-- ===================== PAGE HEADING ===================== -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">CONFIGURATION</div>
+            <h1>Tax configuration</h1>
+            <p>Manage GST registrations, outlet assignments and billing preferences.</p>
+        </div>
+        <div class="heading-actions">
+            <button type="button" class="btn btn-primary-soft" data-bs-toggle="modal" data-bs-target="#createRegistrationModal">
+                <i class="bi bi-plus-lg"></i>
+                Add GST registration
+            </button>
+        </div>
+    </div>
+
+    <div class="settings-layout">
+
+        <!-- ===================== SETTINGS NAVIGATION ===================== -->
+        <aside class="settings-nav">
+            <span>SETTINGS</span>
+            {% with current=request.resolver_match.url_name %}
+            {% if membership.role.code == "owner" %}
+            <a class="side-link{% if current == 'organisation-settings' %} active{% endif %}" href="{% url 'main:organisation-settings' %}"{% if current == 'organisation-settings' %} aria-current="page"{% endif %}><i class="bi bi-buildings"></i> Organisation settings</a>
+            {% endif %}
+            <a class="side-link{% if current == 'store-settings' %} active{% endif %}" href="{% url 'main:store-settings' %}"{% if current == 'store-settings' %} aria-current="page"{% endif %}><i class="bi bi-shop"></i> Outlet profile</a>
+            <a class="side-link{% if current == 'tax' %} active{% endif %}" href="{% url 'main:tax' %}"{% if current == 'tax' %} aria-current="page"{% endif %}><i class="bi bi-percent"></i> Tax configuration</a>
+            <a class="side-link{% if current == 'print-settings' %} active{% endif %}" href="{% url 'main:print-settings' %}"{% if current == 'print-settings' %} aria-current="page"{% endif %}><i class="bi bi-printer"></i> Print preferences</a>
+            <a class="side-link{% if current == 'payment-types' %} active{% endif %}" href="{% url 'main:payment-types' %}"{% if current == 'payment-types' %} aria-current="page"{% endif %}><i class="bi bi-wallet2"></i> Payment methods</a>
+            <a class="side-link{% if current == 'delivery' %} active{% endif %}" href="{% url 'main:delivery' %}"{% if current == 'delivery' %} aria-current="page"{% endif %}><i class="bi bi-bicycle"></i> Delivery setup</a>
+            <a class="side-link{% if current == 'notifications' %} active{% endif %}" href="{% url 'main:notifications' %}"{% if current == 'notifications' %} aria-current="page"{% endif %}><i class="bi bi-bell"></i> Notifications</a>
+            {% endwith %}
+        </aside>
+
+        <!-- ===================== SETTINGS CONTENT ===================== -->
+        <div class="settings-content">
+
+            <!-- ---------- Messages ---------- -->
+            {% if messages %}
+            {% for message in messages %}
+            <div class="vb-alert {% if message.tags == 'error' %}vb-alert-danger{% elif message.tags == 'warning' %}vb-alert-warning{% else %}vb-alert-success{% endif %} alert alert-dismissible fade show" role="alert">
+                <span class="vb-alert-icon">
+                    <i class="bi {% if message.tags == 'error' %}bi-exclamation-lg{% elif message.tags == 'warning' %}bi-exclamation-triangle{% else %}bi-check-lg{% endif %}"></i>
+                </span>
+                <div class="vb-alert-body">
+                    <strong>{% if message.tags == 'error' %}Something went wrong{% elif message.tags == 'warning' %}Please note{% else %}Done{% endif %}</strong>
+                    <span>{{ message }}</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+            {% endif %}
+
+            <!-- ---------- Overview ---------- -->
+            <div class="stats-grid tx-stats">
+                <article class="stat-card">
+                    <div class="stat-top"><span>GST registrations</span><i class="stat-icon mint bi bi-receipt-cutoff"></i></div>
+                    <strong>{{ gst_registrations|length }}</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Outlets</span><i class="stat-icon blue bi bi-shop"></i></div>
+                    <strong>{{ gst_outlets|length }}</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Default billing</span><i class="stat-icon violet bi bi-file-earmark-text"></i></div>
+                    <strong>{% if gst_billing_settings.default_billing_mode == "non_gst" %}Non-GST{% else %}GST{% endif %}</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Price mode</span><i class="stat-icon amber bi bi-tag"></i></div>
+                    <strong>{% if gst_billing_settings.price_mode == "inclusive" %}Tax inclusive{% else %}Tax exclusive{% endif %}</strong>
+                </article>
+            </div>
+
+            <!-- ==========================================
+                 1. BILLING PREFERENCES
+            =========================================== -->
+            <section class="panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Billing preferences</h3>
+                        <p>Applies across your organisation, regardless of the selected outlet.</p>
+                    </div>
+                    <span class="badge-soft success"><i class="bi bi-building"></i> Organisation level</span>
+                </div>
+
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_billing_preferences">
+
+                    <div class="settings-section" style="border-top:0; padding-top:0;">
+                        <h4>Invoice types</h4>
+                        <p>Choose which kinds of invoices your outlets can issue.</p>
+
+                        <div class="tx-two">
+                            <label class="tx-switch" for="enable_gst_billing">
+                                <div><b>GST invoices</b><small>Issue tax invoices with GST breakup.</small></div>
+                                <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="enable_gst_billing" name="enable_gst_billing" value="on" {% if gst_billing_settings.enable_gst_billing %}checked{% endif %}></div>
+                            </label>
+
+                            <label class="tx-switch" for="enable_non_gst_billing">
+                                <div><b>Non-GST invoices</b><small>Allow billing without tax for unregistered sales.</small></div>
+                                <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="enable_non_gst_billing" name="enable_non_gst_billing" value="on" {% if gst_billing_settings.enable_non_gst_billing %}checked{% endif %}></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="settings-section">
+                        <h4>Defaults</h4>
+                        <p>Applied when a new bill is created.</p>
+
+                        <div class="tx-two">
+                            <div>
+                                <label class="tx-label" for="default_billing_mode">Default billing mode</label>
+                                <select class="form-select" id="default_billing_mode" name="default_billing_mode" required>
+                                    <option value="gst" {% if gst_billing_settings.default_billing_mode == "gst" %}selected{% endif %}>GST billing</option>
+                                    <option value="non_gst" {% if gst_billing_settings.default_billing_mode == "non_gst" %}selected{% endif %}>Non-GST billing</option>
+                                </select>
+                                <span class="tx-hint">Used as the default when creating a new bill.</span>
+                            </div>
+
+                            <div>
+                                <label class="tx-label" for="price_mode">Product price mode</label>
+                                <select class="form-select" id="price_mode" name="price_mode" required>
+                                    <option value="exclusive" {% if gst_billing_settings.price_mode == "exclusive" %}selected{% endif %}>Tax exclusive</option>
+                                    <option value="inclusive" {% if gst_billing_settings.price_mode == "inclusive" %}selected{% endif %}>Tax inclusive</option>
+                                </select>
+                                <span class="tx-hint">Controls whether the selling price entered on GST items includes tax. Set each item’s HSN/SAC on the Items page.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-actions">
+                        <button type="submit" class="btn btn-primary-soft">
+                            Save billing preferences
+                            <i class="bi bi-check2"></i>
+                        </button>
+                    </div>
+                </form>
+
+            </section>
+
+            <!-- ==========================================
+                 2. GST REGISTRATIONS
+            =========================================== -->
+            <section class="panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>GST registrations</h3>
+                        <p>Registrations belonging to {{ organisation.name }}.</p>
+                    </div>
+                    <span class="badge-soft info">{{ gst_registrations|length }} registration{{ gst_registrations|length|pluralize }}</span>
+                </div>
+
+                {% if gst_registrations %}
+
+                <div class="table-responsive">
+                    <table class="table app-table tx-table">
+                        <thead>
+                            <tr>
+                                <th>GSTIN</th>
+                                <th>LEGAL / TRADE NAME</th>
+                                <th>TYPE</th>
+                                <th>STATE</th>
+                                <th>STATUS</th>
+                                <th class="text-end">ACTION</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for registration in gst_registrations %}
+                            <tr>
+                                <td data-label="GSTIN"><span class="tx-gstin">{{ registration.gstin }}</span></td>
+                                <td data-label="NAME" class="tx-name">
+                                    <div>
+                                        <b>{{ registration.legal_name }}</b>
+                                        {% if registration.trade_name %}
+                                        <small>{{ registration.trade_name }}</small>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td data-label="TYPE">
+                                    {% if registration.registration_type == "composition" %}
+                                    <span class="tx-type composition">Composition</span>
+                                    {% else %}
+                                    <span class="tx-type">Regular</span>
+                                    {% endif %}
+                                </td>
+                                <td data-label="STATE">{{ registration.state_name|default:"—" }}</td>
+                                <td data-label="STATUS">
+                                    {% if registration.status == "active" %}
+                                    <span class="badge-soft success">Active</span>
+                                    {% elif registration.status == "suspended" %}
+                                    <span class="badge-soft warning">Suspended</span>
+                                    {% else %}
+                                    <span class="badge-soft danger">Cancelled</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-light-soft" data-bs-toggle="modal" data-bs-target="#editRegistrationModal{{ registration.id }}">
+                                        <i class="bi bi-pencil-square"></i>
+                                        Edit
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% else %}
+
+                <div class="tx-empty">
+                    <span class="tx-empty-icon"><i class="bi bi-receipt-cutoff"></i></span>
+                    <h5>No GST registrations added</h5>
+                    <p>Add your organisation's GST registration to start configuring GST billing for your outlets.</p>
+                    <button type="button" class="btn btn-primary-soft" data-bs-toggle="modal" data-bs-target="#createRegistrationModal">
+                        <i class="bi bi-plus-lg"></i>
+                        Add GST registration
+                    </button>
+                </div>
+
+                {% endif %}
+
+            </section>
+
+            <!-- ==========================================
+                 3. OUTLET GST ASSIGNMENTS
+            =========================================== -->
+            <section class="panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Outlet GST assignments</h3>
+                        <p>Assign registrations to outlets and choose a default for each.</p>
+                    </div>
+                </div>
+
+                {% if gst_outlets %}
+
+                <div class="tx-outlets">
+                    {% for outlet in gst_outlets %}
+                    <div class="tx-outlet">
+
+                        <div class="tx-outlet-head">
+                            <div class="tx-outlet-title">
+                                <span class="tx-icon pine"><i class="bi bi-shop"></i></span>
+                                <div>
+                                    <h5>{{ outlet.name }}</h5>
+                                    <small>Outlet code: {{ outlet.code|default:"—" }}</small>
+                                </div>
+                            </div>
+
+                            {% if outlet.default_gst_registration %}
+                            <span class="badge-soft success"><i class="bi bi-star-fill"></i> Default: {{ outlet.default_gst_registration.gstin }}</span>
+                            {% else %}
+                            <span class="badge-soft warning">No default GST registration</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="tx-outlet-body">
+                            {% for assignment in gst_assignments %}
+                            {% if assignment.outlet_id == outlet.id and assignment.is_active %}
+                            <div class="tx-assign-row">
+                                <div>
+                                    <span class="tx-gstin">{{ assignment.gst_registration.gstin }}</span>
+                                    <small>{{ assignment.gst_registration.legal_name }}</small>
+                                </div>
+
+                                <div class="tx-assign-actions">
+                                    {% if outlet.default_gst_registration_id == assignment.gst_registration_id %}
+                                    <span class="badge-soft success">Default</span>
+                                    {% else %}
+                                    <form method="POST">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="set_default_registration">
+                                        <input type="hidden" name="outlet_id" value="{{ outlet.id }}">
+                                        <input type="hidden" name="registration_id" value="{{ assignment.gst_registration_id }}">
+                                        <button type="submit" class="btn btn-sm btn-light-soft">
+                                            <i class="bi bi-star"></i>
+                                            Set as default
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    <form method="POST">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="deactivate_assignment">
+                                        <input type="hidden" name="outlet_id" value="{{ outlet.id }}">
+                                        <input type="hidden" name="registration_id" value="{{ assignment.gst_registration_id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Remove this GST registration from this outlet?');">
+                                            <i class="bi bi-x-circle"></i>
+                                            Remove
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+
+                            <div class="tx-empty-hint">
+                                <i class="bi bi-info-circle"></i>
+                                No GST registration is assigned to this outlet yet.
+                            </div>
+                        </div>
+
+                        <div class="tx-outlet-foot">
+                            <form method="POST" class="tx-assign-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="assign_registration">
+                                <input type="hidden" name="outlet_id" value="{{ outlet.id }}">
+
+                                <div>
+                                    <label class="tx-label">Assign a GST registration</label>
+                                    <select class="form-select" name="registration_id" required>
+                                        <option value="">Select GST registration</option>
+                                        {% for registration in gst_registrations %}
+                                        {% if registration.status == "active" %}
+                                        <option value="{{ registration.id }}">{{ registration.gstin }} — {{ registration.legal_name }} ({{ registration.get_registration_type_display }})</option>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary-soft">
+                                    <i class="bi bi-link-45deg"></i>
+                                    Assign
+                                </button>
+                            </form>
+                        </div>
+
+                    </div>
+                    {% endfor %}
+                </div>
+
+                {% else %}
+
+                <div class="tx-empty">
+                    <span class="tx-empty-icon"><i class="bi bi-shop"></i></span>
+                    <h5>No accessible outlets</h5>
+                    <p>There are no active outlets available for your account.</p>
+                </div>
+
+                {% endif %}
+
+            </section>
+
+            <!-- ==========================================
+                 4. TAX CLASSIFICATION
+            =========================================== -->
+            <section class="panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Tax classification</h3>
+                        <p>VersaBill manages HSN/SAC classifications and tax rates centrally.</p>
+                    </div>
+                    <span class="badge-soft success"><i class="bi bi-shield-check"></i> System managed</span>
+                </div>
+
+                <div class="tx-info">
+                    <div class="tx-info-item">
+                        <span class="tx-icon blue"><i class="bi bi-magic"></i></span>
+                        <div>
+                            <b>Automatic HSN/SAC classification</b>
+                            <p>VersaBill suggests the appropriate HSN/SAC code from product or service information. You can review and confirm it when required.</p>
+                        </div>
+                    </div>
+                    <div class="tx-info-item">
+                        <span class="tx-icon mint"><i class="bi bi-shield-check"></i></span>
+                        <div>
+                            <b>Centrally maintained tax rates</b>
+                            <p>Rates and effective dates are maintained by VersaBill. Historical invoices keep the tax details that applied when they were created.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tax-note">
+                    <i class="bi bi-info-circle"></i>
+                    <span>
+                        GST treatment depends on registration type, place of supply, product or service
+                        classification and applicable tax rules. Composition registrations require the
+                        appropriate bill-of-supply treatment.
+                    </span>
+                </div>
+
+            </section>
+
+        </div>
+    </div>
+
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div><!-- /.page-container -->
+
+
+<!-- ===================== CREATE REGISTRATION MODAL ===================== -->
+<div class="modal fade tx-modal" id="createRegistrationModal" tabindex="-1" aria-labelledby="createRegistrationTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">GST REGISTRATION</div>
+                    <h5 class="modal-title" id="createRegistrationTitle">Add GST registration</h5>
+                    <p class="text-muted small mb-0">Fields marked * are required.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_registration">
+
+                <div class="modal-body">
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="tx-label" for="gstin">GSTIN *</label>
+                            <input type="text" class="form-control" id="gstin" name="gstin" maxlength="15" minlength="15" pattern="[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]" placeholder="15-character GSTIN" style="text-transform:uppercase" data-gstin required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label" for="registration_type">Registration type *</label>
+                            <select class="form-select" id="registration_type" name="registration_type" required>
+                                <option value="regular">Regular</option>
+                                <option value="composition">Composition</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label" for="legal_name">Legal name *</label>
+                            <input type="text" class="form-control" id="legal_name" name="legal_name" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label" for="trade_name">Trade name</label>
+                            <input type="text" class="form-control" id="trade_name" name="trade_name">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label" for="registration_date">Registration date</label>
+                            <input type="date" class="form-control" id="registration_date" name="registration_date">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label" for="state_name">State *</label>
+                            <input type="text" class="form-control" id="state_name" name="state_name" placeholder="e.g. West Bengal" required>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="tx-label" for="pincode">PIN code</label>
+                            <input type="text" class="form-control" id="pincode" name="pincode" maxlength="6" inputmode="numeric" pattern="[0-9]{6}">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="tx-label" for="contact_number">Contact number</label>
+                            <input type="text" class="form-control" id="contact_number" name="contact_number">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="tx-label" for="email">Email</label>
+                            <input type="email" class="form-control" id="email" name="email">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="tx-label" for="registered_address">Registered address</label>
+                            <textarea class="form-control" id="registered_address" name="registered_address" rows="2"></textarea>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-soft">
+                        <i class="bi bi-check2"></i>
+                        Save registration
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- ===================== EDIT REGISTRATION MODALS ===================== -->
+{% for registration in gst_registrations %}
+<div class="modal fade tx-modal" id="editRegistrationModal{{ registration.id }}" tabindex="-1" aria-labelledby="editRegistrationTitle{{ registration.id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">GST REGISTRATION</div>
+                    <h5 class="modal-title" id="editRegistrationTitle{{ registration.id }}">Edit registration</h5>
+                    <p class="mb-0"><span class="tx-gstin">{{ registration.gstin }}</span></p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_registration">
+                <input type="hidden" name="registration_id" value="{{ registration.id }}">
+
+                <div class="modal-body">
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="tx-label">GSTIN</label>
+                            <input type="text" class="form-control" name="gstin" value="{{ registration.gstin }}" maxlength="15" style="text-transform:uppercase" data-gstin required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label">Registration type</label>
+                            <select class="form-select" name="registration_type">
+                                <option value="regular" {% if registration.registration_type == "regular" %}selected{% endif %}>Regular</option>
+                                <option value="composition" {% if registration.registration_type == "composition" %}selected{% endif %}>Composition</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label">Legal name</label>
+                            <input type="text" class="form-control" name="legal_name" value="{{ registration.legal_name }}" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label">Trade name</label>
+                            <input type="text" class="form-control" name="trade_name" value="{{ registration.trade_name|default:'' }}">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label">Registration date</label>
+                            <input type="date" class="form-control" name="registration_date" value="{{ registration.registration_date|date:'Y-m-d' }}">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label">State</label>
+                            <input type="text" class="form-control" name="state_name" value="{{ registration.state_name|default:'' }}">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="tx-label">PIN code</label>
+                            <input type="text" class="form-control" name="pincode" value="{{ registration.pincode|default:'' }}" maxlength="6" inputmode="numeric">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="tx-label">Contact number</label>
+                            <input type="text" class="form-control" name="contact_number" value="{{ registration.contact_number|default:'' }}">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="tx-label">Email</label>
+                            <input type="email" class="form-control" name="email" value="{{ registration.email|default:'' }}">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="tx-label">Registered address</label>
+                            <textarea class="form-control" name="registered_address" rows="2">{{ registration.registered_address|default:'' }}</textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="tx-label">Status</label>
+                            <select class="form-select" name="status">
+                                <option value="active" {% if registration.status == "active" %}selected{% endif %}>Active</option>
+                                <option value="suspended" {% if registration.status == "suspended" %}selected{% endif %}>Suspended</option>
+                                <option value="cancelled" {% if registration.status == "cancelled" %}selected{% endif %}>Cancelled</option>
+                            </select>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-soft">
+                        <i class="bi bi-check2"></i>
+                        Save changes
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<script>
+    // Keep GSTIN input uppercase so it matches the validation pattern.
+    document.querySelectorAll("input[data-gstin]").forEach(function (input) {
+        input.addEventListener("input", function () {
+            const start = input.selectionStart;
+            input.value = input.value.toUpperCase();
+            input.setSelectionRange(start, start);
+        });
+    });
+</script>
+
+{% endblock content %}

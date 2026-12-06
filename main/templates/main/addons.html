@@ -1,0 +1,394 @@
+{% extends 'main/base.html' %}
+{% load static %}
+{% block content %}
+
+
+<div class="page-container">
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">
+                MENU MANAGEMENT
+            </div>
+            <h1>
+                Add-ons
+            </h1>
+            <p>
+                Offer customisations and upgrades without slowing down checkout.
+            </p>
+        </div>
+        <div class="heading-actions">
+            <button class="btn btn-primary-soft" data-open-modal="addon">
+                <i class="bi bi-plus-lg">
+                </i>
+                New add-on group
+            </button>
+        </div>
+    </div>
+    <div class="stats-grid compact-stats">
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>
+                    Add-on groups
+                </span>
+                <i class="stat-icon mint bi bi-plus-square">
+                </i>
+            </div>
+            <strong>
+                08
+            </strong>
+            <div class="stat-foot">
+                <b class="positive">
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                    2 created
+                </b>
+                <span>
+                    vs. previous period
+                </span>
+            </div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>
+                    Add-on options
+                </span>
+                <i class="stat-icon blue bi bi-list-check">
+                </i>
+            </div>
+            <strong>
+                24
+            </strong>
+            <div class="stat-foot">
+                <b class="positive">
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                    4 new
+                </b>
+                <span>
+                    vs. previous period
+                </span>
+            </div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>
+                    Items linked
+                </span>
+                <i class="stat-icon violet bi bi-link-45deg">
+                </i>
+            </div>
+            <strong>
+                36
+            </strong>
+            <div class="stat-foot">
+                <b class="positive">
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                    75% of menu
+                </b>
+                <span>
+                    vs. previous period
+                </span>
+            </div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>
+                    Upsell revenue
+                </span>
+                <i class="stat-icon amber bi bi-graph-up-arrow">
+                </i>
+            </div>
+            <strong>
+                ₹8,420
+            </strong>
+            <div class="stat-foot">
+                <b class="positive">
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                    9.2%
+                </b>
+                <span>
+                    vs. previous period
+                </span>
+            </div>
+        </article>
+    </div>
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h3>
+                    Your add-on groups
+                </h3>
+                <p>
+                    Create flexible options and upgrades for menu items
+                </p>
+            </div>
+            <button class="btn btn-primary-soft" data-open-modal="addon">
+                <i class="bi bi-plus-lg">
+                </i>
+                Create group
+            </button>
+        </div>
+        <div class="addon-group-grid">
+            <article class="addon-group-card">
+                <div class="addon-group-top">
+                    <span class="addon-icon">
+                        <i class="bi bi-rulers">
+                        </i>
+                    </span>
+                    <input checked="" class="form-check-input" type="checkbox" />
+                </div>
+                <h4>
+                    Choose your size
+                </h4>
+                <p>
+                    Required &middot; Select one
+                </p>
+                <div class="addon-option">
+                    <span>
+                        Regular
+                    </span>
+                    <b>
+                        ₹0
+                    </b>
+                </div>
+                <div class="addon-option">
+                    <span>
+                        Large
+                    </span>
+                    <b>
+                        + ₹80
+                    </b>
+                </div>
+                <div class="addon-option">
+                    <span>
+                        Personal
+                    </span>
+                    <b>
+                        &minus; ₹40
+                    </b>
+                </div>
+                <div class="addon-card-foot">
+                    <small>
+                        Linked to 16 items
+                    </small>
+                    <button class="text-button" data-row-action="Edit add-on">
+                        Edit group
+                        <i class="bi bi-arrow-right">
+                        </i>
+                    </button>
+                </div>
+            </article>
+            <article class="addon-group-card">
+                <div class="addon-group-top">
+                    <span class="addon-icon lavender">
+                        <i class="bi bi-plus-circle">
+                        </i>
+                    </span>
+                    <input checked="" class="form-check-input" type="checkbox" />
+                </div>
+                <h4>
+                    Extra toppings
+                </h4>
+                <p>
+                    Optional &middot; Multiple selections
+                </p>
+                <div class="addon-option">
+                    <span>
+                        Extra cheese
+                    </span>
+                    <b>
+                        + ₹45
+                    </b>
+                </div>
+                <div class="addon-option">
+                    <span>
+                        Olives
+                    </span>
+                    <b>
+                        + ₹30
+                    </b>
+                </div>
+                <div class="addon-option">
+                    <span>
+                        Jalape&ntilde;os
+                    </span>
+                    <b>
+                        + ₹25
+                    </b>
+                </div>
+                <div class="addon-card-foot">
+                    <small>
+                        Linked to 12 items
+                    </small>
+                    <button class="text-button" data-row-action="Edit add-on">
+                        Edit group
+                        <i class="bi bi-arrow-right">
+                        </i>
+                    </button>
+                </div>
+            </article>
+            <article class="addon-group-card">
+                <div class="addon-group-top">
+                    <span class="addon-icon peach">
+                        <i class="bi bi-cup-straw">
+                        </i>
+                    </span>
+                    <input checked="" class="form-check-input" type="checkbox" />
+                </div>
+                <h4>
+                    Beverage upgrades
+                </h4>
+                <p>
+                    Optional &middot; Select one
+                </p>
+                <div class="addon-option">
+                    <span>
+                        Make it a large
+                    </span>
+                    <b>
+                        + ₹40
+                    </b>
+                </div>
+                <div class="addon-option">
+                    <span>
+                        Add a mocktail
+                    </span>
+                    <b>
+                        + ₹90
+                    </b>
+                </div>
+                <div class="addon-option">
+                    <span>
+                        Fresh lime
+                    </span>
+                    <b>
+                        + ₹20
+                    </b>
+                </div>
+                <div class="addon-card-foot">
+                    <small>
+                        Linked to 8 items
+                    </small>
+                    <button class="text-button" data-row-action="Edit add-on">
+                        Edit group
+                        <i class="bi bi-arrow-right">
+                        </i>
+                    </button>
+                </div>
+            </article>
+        </div>
+    </section>
+    <footer class="app-footer">
+        <span>
+            &copy; 2026 VersaBill Technologies
+        </span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill">
+            </i>
+        </span>
+    </footer>
+</div>
+</main>
+</div>
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index:1090">
+</div>
+<div class="offcanvas offcanvas-end notification-panel" id="notificationPanel" tabindex="-1">
+    <div class="offcanvas-header">
+        <div>
+            <div class="eyebrow">
+                YOUR WORKSPACE
+            </div>
+            <h5 class="offcanvas-title">
+                Notifications
+            </h5>
+        </div>
+        <button class="btn-close" data-bs-dismiss="offcanvas">
+        </button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="notification-item unread">
+            <span class="notification-symbol mint">
+                <i class="bi bi-bag-check">
+                </i>
+            </span>
+            <div>
+                <b>
+                    New order received
+                </b>
+                <p>
+                    Order #VB-2048 &middot; Table 06
+                </p>
+                <small>
+                    4 minutes ago
+                </small>
+            </div>
+        </div>
+        <div class="notification-item">
+            <span class="notification-symbol amber">
+                <i class="bi bi-clock-history">
+                </i>
+            </span>
+            <div>
+                <b>
+                    Kitchen ticket delayed
+                </b>
+                <p>
+                    Order #VB-2041 is taking longer than usual.
+                </p>
+                <small>
+                    18 minutes ago
+                </small>
+            </div>
+        </div>
+        <div class="notification-item">
+            <span class="notification-symbol blue">
+                <i class="bi bi-credit-card">
+                </i>
+            </span>
+            <div>
+                <b>
+                    Payment settled
+                </b>
+                <p>
+                    ₹2,450 received via UPI.
+                </p>
+                <small>
+                    32 minutes ago
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="actionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-modal">
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">
+                        VERSABILL WORKSPACE
+                    </div>
+                    <h5 class="modal-title" id="actionModalTitle">
+                        Create new
+                    </h5>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal">
+                </button>
+            </div>
+            <div class="modal-body" id="actionModalBody">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light-soft" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <button class="btn btn-primary-soft" id="actionModalSave">
+                    Save changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+    
+{% endblock content %}

@@ -1,0 +1,36 @@
+{% load static %}
+<dialog id="authenticatorDialog" class="border-0 rounded-4 p-0 shadow" aria-labelledby="authenticatorTitle"
+        style="width: min(29rem, calc(100% - 2rem)); max-height: calc(100% - 2rem);"
+        data-url="{% url 'main:authenticator' %}">
+    <form class="app-modal" id="authenticatorForm">
+        {% csrf_token %}
+        <div class="modal-header">
+            <h2 class="modal-title h5" id="authenticatorTitle">Verify to continue</h2>
+        </div>
+        <div class="modal-body">
+            <p id="authenticatorHelp"></p>
+            <div id="authenticatorSetup" hidden>
+                <img id="authenticatorQr" class="img-fluid d-block mx-auto" width="200" height="200" alt="Authenticator setup QR code">
+                <details class="mb-3">
+                    <summary>Enter setup key manually</summary>
+                    <code class="text-break" id="authenticatorSecret"></code>
+                </details>
+            </div>
+            <div id="authenticatorInput">
+                <label class="form-label" for="authenticatorCode">Authenticator or recovery code</label>
+                <input class="form-control" id="authenticatorCode" autocomplete="one-time-code"
+                       autocapitalize="off" spellcheck="false" maxlength="24" required>
+            </div>
+            <div id="authenticatorRecovery" hidden>
+                <ul class="list-unstyled font-monospace" id="authenticatorRecoveryList"></ul>
+            </div>
+            <div class="text-danger mt-2" id="authenticatorError" role="alert" hidden></div>
+        </div>
+        <div class="modal-footer gap-2">
+            <button type="button" class="btn btn-light-soft" id="authenticatorCancel">Cancel</button>
+            <button type="button" class="btn btn-light-soft" id="authenticatorReplace" hidden>Replace authenticator</button>
+            <button type="submit" class="btn btn-primary-soft" id="authenticatorSubmit">Verify</button>
+        </div>
+    </form>
+</dialog>
+<script src="{% static 'assets/js/authenticator.js' %}" defer></script>

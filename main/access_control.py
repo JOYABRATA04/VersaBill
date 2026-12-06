@@ -1,0 +1,490 @@
+
+from functools import wraps
+
+from django.contrib.auth import logout
+from django.contrib.auth.decorators import login_required
+from django.db.models import F
+from django.http import HttpResponseForbidden, JsonResponse
+from django.shortcuts import redirect, render
+from django.utils import timezone
+
+from .models import (
+    AuthenticatorDevice,
+    OrganisationMembershipMaster,
+    OutletMaster,
+    SubscriptionMaster,
+)
+
+ORDER_MANAGEMENT_PERMISSIONS = {
+    "orders.edit", "orders.delete", "kitchen.update", "tables.manage", "invoices.print",
+}
+STAFF_MANAGEMENT_PERMISSIONS = {"staff.create", "staff.edit", "staff.delete"}
+
+
+# ---------------------------------------------------------
+# ACCESS CONTROL HELPERS
+# ---------------------------------------------------------
+
+def _access_error(message, status=403):
+    """Return a JSON error for API requests or an HTTP error for pages."""
+
+    return JsonResponse(
+        {
+            "ok": False,
+            "error": message,
+        },
+        status=status,
+    )
+
+
+def _is_api_request(request):
+    """Identify requests expecting a JSON response."""
+
+    return (
+        getattr(request, "workspace_api", False)
+        or request.content_type == "application/json"
+        or "application/json" in request.headers.get("Accept", "")
+        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    )
+
+
+def _deny(request, message, status=403):
+    """Return the appropriate error response."""
+
+    if _is_api_request(request):
+        return _access_error(message, status)
+
+    return HttpResponseForbidden(message)
+
+
+# ---------------------------------------------------------
+# 1. ACTIVE ORGANISATION MEMBERSHIP
+# ---------------------------------------------------------
+
+def get_active_membership(request):
+    """
+    Retrieve the current user's active membership.
+
+    Validates:
+    - Membership belongs to the logged-in user.
+    - Membership is active.
+    - Organisation is active.
+    - Role belongs to the same organisation.
+    """
+
+    if not request.user.is_authenticated:
+        return None
+
+    membership_id = request.session.get("active_membership_id")
+
+    if not membership_id:
+        return None
+
+    return (
+        OrganisationMembershipMaster.objects.filter(
+            pk=membership_id,
+            user=request.user,
+            user__is_active=True,
+            is_active=True,
+            organisation__is_active=True,
+            role__organisation_id=F("organisation_id"),
+        )
+        .select_related(
+            "user",
+            "organisation",
+            "role",
+        )
+        .first()
+    )
+
+
+# ---------------------------------------------------------
+# 2. VALID SUBSCRIPTION
+# ---------------------------------------------------------
+
+def get_valid_subscription(organisation):
+    """
+    Return a currently valid trial or active subscription.
+
+    An expired or cancelled subscription is never accepted.
+    """
+
+    now = timezone.now()
+
+    return (
+        SubscriptionMaster.objects.filter(
+            organisation=organisation,
+            status__in=[
+                SubscriptionMaster.STATUS_TRIAL,
+                SubscriptionMaster.STATUS_ACTIVE,
+            ],
+            starts_at__lte=now,
+            ends_at__gt=now,
+        )
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+
+
+# ---------------------------------------------------------
+# 3. ACCESSIBLE OUTLETS
+# ---------------------------------------------------------
+
+def get_allowed_outlets(membership):
+    """
+    Return only active outlets accessible to this membership.
+
+    Owner and Admin:
+        All active outlets in their organisation.
+
+    Other roles:
+        Only outlets explicitly assigned to them.
+    """
+
+    queryset = OutletMaster.objects.filter(
+        organisation_id=membership.organisation_id,
+        organisation__is_active=True,
+        is_active=True,
+    )
+
+    if membership.role.code in ("owner", "admin"):
+        return queryset.order_by("name")
+
+    return (
+        queryset.filter(
+            user_assignments__membership=membership,
+            user_assignments__is_active=True,
+            user_assignments__membership__is_active=True,
+            user_assignments__membership__user=membership.user,
+        )
+        .distinct()
+        .order_by("name")
+    )
+
+
+def get_active_outlet(request, membership, allowed_outlets=None):
+    """
+    Resolve the selected outlet from the session.
+
+    If there is no selected outlet, select the first accessible outlet.
+    If the session contains an invalid outlet ID, reject it rather
+    than silently switching the user to another outlet.
+    """
+
+    if allowed_outlets is None:
+        allowed_outlets = get_allowed_outlets(membership)
+
+    selected_outlet_id = request.session.get("active_outlet_id")
+
+    if selected_outlet_id:
+        outlet = allowed_outlets.filter(
+            pk=selected_outlet_id
+        ).first()
+
+        if not outlet:
+            request.session.pop("active_outlet_id", None)
+            return None
+
+        return outlet
+
+    outlet = allowed_outlets.first()
+
+    if outlet:
+        request.session["active_outlet_id"] = outlet.pk
+
+    return outlet
+
+
+# ---------------------------------------------------------
+# 4. ROLE PERMISSION
+# ---------------------------------------------------------
+
+def has_permission(membership, permission_code):
+    """
+    Check whether the membership's role has a permission.
+
+    Permission is checked through the role belonging to the
+    same organisation as the membership.
+    """
+
+    if not membership or not permission_code:
+        return False
+
+    if permission_code == "finance.view" and membership.role.code in {"owner", "admin"}:
+        return membership.role.permissions.filter(code__in=["finance.view", "orders.view"]).exists()
+
+    for legacy, specific in (
+        ("staff.manage", STAFF_MANAGEMENT_PERMISSIONS),
+        ("orders.manage", ORDER_MANAGEMENT_PERMISSIONS),
+    ):
+        if permission_code in specific:
+            codes = set(
+                membership.role.permissions.filter(code__in=specific | {legacy})
+                .values_list("code", flat=True)
+            )
+            return permission_code in codes or (legacy in codes and not codes.intersection(specific))
+
+    return membership.role.permissions.filter(
+        code=permission_code,
+        roles__organisation_id=membership.organisation_id,
+    ).exists()
+
+
+def can_switch_outlets(membership):
+    return bool(membership and (
+        membership.role.code in ("owner", "admin", "manager")
+        or has_permission(membership, "outlets.switch")
+    ))
+
+
+def organisation_scope_active(request, membership, allowed_outlets=None):
+    if (request.session.get("workspace_scope_organisation_id") != membership.organisation_id
+            or membership.role.code != "owner"):
+        return False
+    if allowed_outlets is None:
+        allowed_outlets = get_allowed_outlets(membership)
+    if allowed_outlets.count() < 2:
+        request.session.pop("workspace_scope_organisation_id", None)
+        return False
+    return True
+
+
+# ---------------------------------------------------------
+# 5. WORKSPACE ACCESS DECORATOR
+# ---------------------------------------------------------
+
+def workspace_required(
+    permission=None,
+    require_outlet=True,
+    require_subscription=True,
+    allow_organisation_scope=False,
+    api=False,
+):
+    """
+    Central access-control decorator for organisation pages and APIs.
+
+    Checks:
+    1. Authentication.
+    2. Active organisation membership.
+    3. Active organisation.
+    4. Valid subscription.
+    5. Selected outlet belongs to the organisation and is accessible.
+    6. Required role permission.
+
+    Available on the view:
+        request.workspace_membership
+        request.workspace_organisation
+        request.workspace_subscription
+        request.workspace_outlets
+        request.workspace_outlet
+    """
+
+    def decorator(view_func):
+
+        @wraps(view_func)
+        def wrapped_view(request, *args, **kwargs):
+            if api:
+                request.workspace_api = True
+                if not request.user.is_authenticated:
+                    return _access_error("Authentication required.", 401)
+
+            # ---------------------------------------------
+            # CHECK 1: ACTIVE MEMBERSHIP
+            # ---------------------------------------------
+
+            membership = get_active_membership(request)
+
+            if not membership:
+                if api:
+                    return _access_error("No active organisation membership found.")
+                logout(request)
+
+                return redirect("main:auth")
+
+            organisation = membership.organisation
+
+            # ---------------------------------------------
+            # CHECK 2: ACTIVE ORGANISATION
+            # ---------------------------------------------
+
+            if not organisation.is_active:
+                logout(request)
+
+                return redirect("main:auth")
+
+            # ---------------------------------------------
+            # CHECK 3: VALID SUBSCRIPTION
+            # ---------------------------------------------
+
+            subscription = None
+
+            if require_subscription:
+                subscription = get_valid_subscription(
+                    organisation
+                )
+
+                if not subscription:
+                    if _is_api_request(request):
+                        return _access_error(
+                            "Your organisation subscription has expired.",
+                            402,
+                        )
+
+                    return render(
+                        request,
+                        "main/subscription_expired.html",
+                        {
+                            "organisation": organisation,
+                            "subscription": (
+                                organisation.subscriptions
+                                .order_by("-created_at", "-pk")
+                                .first()
+                            ),
+                        },
+                        status=402,
+                    )
+
+            # ---------------------------------------------
+            # CHECK 4: ACCESSIBLE OUTLETS
+            # ---------------------------------------------
+
+            allowed_outlets = get_allowed_outlets(membership)
+            selected_outlet = None
+
+            if permission and not has_permission(membership, permission):
+                return _deny(request, "You do not have permission to access this module.", 403)
+
+            organisation_scope = organisation_scope_active(request, membership, allowed_outlets)
+            if require_outlet and not allow_organisation_scope and organisation_scope:
+                if request.method not in ("GET", "HEAD") or _is_api_request(request):
+                    return _deny(request, "Select an outlet before performing this action.", 403)
+                return render(request, "main/select-outlet.html", {"outlets": allowed_outlets})
+
+            if require_outlet:
+                selected_outlet = get_active_outlet(
+                    request,
+                    membership,
+                    allowed_outlets,
+                )
+
+                if not selected_outlet:
+                    return _deny(
+                        request,
+                        "No accessible outlet is selected. "
+                        "Please select an outlet assigned to your account.",
+                        403,
+                    )
+
+            # ---------------------------------------------
+            # CHECK 5: ROLE PERMISSION
+            # ---------------------------------------------
+
+            # ---------------------------------------------
+            # ATTACH VERIFIED WORKSPACE CONTEXT
+            # ---------------------------------------------
+
+            request.workspace_membership = membership
+            request.workspace_organisation = organisation
+            request.workspace_subscription = subscription
+            request.workspace_outlets = allowed_outlets
+            request.workspace_outlet = selected_outlet
+            request.workspace_organisation_scope = organisation_scope
+
+            # ---------------------------------------------
+            # ALL CHECKS PASSED
+            # ---------------------------------------------
+
+            return view_func(request, *args, **kwargs)
+
+        return wrapped_view if api else login_required(wrapped_view)
+
+    return decorator
+
+
+VERIFICATION_SECONDS = 15 * 60
+
+
+def is_recent(timestamp):
+    return isinstance(timestamp, (int, float)) and (
+        0 <= timezone.now().timestamp() - timestamp <= VERIFICATION_SECONDS
+    )
+
+
+def has_recent_verification(request, device_version):
+    if device_version is None:
+        return is_recent(request.session.get("otp_verified_at"))
+    return (
+        request.session.get("authenticator_scope")
+        == [request.workspace_membership.pk, str(device_version), request.session.get("otp_verified_at")]
+        and is_recent(request.session.get("authenticator_verified_at"))
+    )
+
+
+def recent_verification_required(view_func):
+    @wraps(view_func)
+    def wrapped(request, *args, **kwargs):
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            version = AuthenticatorDevice.objects.filter(user=request.user).values_list("version", flat=True).first()
+            if not has_recent_verification(request, version):
+                message = "Verify with your authenticator to continue."
+                if _is_api_request(request):
+                    return JsonResponse({
+                        "ok": False, "error": message, "code": "verification_required",
+                    }, status=403)
+                return HttpResponseForbidden(message)
+        return view_func(request, *args, **kwargs)
+    return wrapped
+
+
+# ---------------------------------------------------------
+# OPTIONAL: CHECK PERMISSION WITHOUT DECORATOR
+# ---------------------------------------------------------
+
+def user_has_workspace_permission(request, permission_code):
+    """
+    Useful inside templates' supporting views or conditional
+    business logic. Never use this instead of protecting the view.
+    """
+
+    membership = get_active_membership(request)
+
+    if not membership:
+        return False
+
+    return has_permission(
+        membership,
+        permission_code,
+    )
+
+
+# ---------------------------------------------------------
+# 6. ORGANISATION OWNER ONLY
+# ---------------------------------------------------------
+
+def organisation_owner_required(view_func):
+    """
+    Restrict access strictly to the active organisation owner.
+
+    This does not use Django staff/superuser status or
+    configurable role permissions.
+    """
+
+    @workspace_required(require_outlet=False)
+    @wraps(view_func)
+    def wrapped_view(request, *args, **kwargs):
+
+        membership = request.workspace_membership
+
+        if (
+            membership.role.code != "owner"
+            or membership.role.organisation_id != membership.organisation_id
+        ):
+            return _deny(
+                request,
+                "Only the organisation owner can manage these settings.",
+                403,
+            )
+
+        return view_func(request, *args, **kwargs)
+
+    return wrapped_view

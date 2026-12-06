@@ -1,0 +1,68 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18392f">
+  <meta name="description"
+    content="VersaBill brings POS billing, order management, kitchen workflows, reservations, payments and business reporting into one clear workspace. Explore a 10-day free trial.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://www.virsabill.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VersaBill">
+  <meta property="og:title" content="VersaBill | POS & Billing Software for Growing Businesses">
+  <meta property="og:description"
+    content="A clearer workspace for billing, orders, kitchen operations and business visibility. Try VersaBill free for 10 days.">
+  <meta property="og:url" content="https://www.virsabill.com/">
+  <meta property="og:image" content="https://www.virsabill.com/assets/img/virsabill-social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>VersaBill — POS & Billing Software for Growing Businesses</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/img/versabill-mark.svg' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'assets/css/public.css' %}" rel="stylesheet">
+  <script>document.documentElement.classList.add('js-enabled');</script>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"VersaBill","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"POS billing and business operations workspace for orders, kitchen workflows, reservations, payments and reporting.","offers":{"@type":"Offer","description":"10-day free trial"}}
+  </script>
+</head>
+
+<body data-page="home" class="page-enter home-page">
+  <div class="scroll-progress" aria-hidden="true"></div>
+  <div class="announcement"><span class="announcement-dot"></span> A clearer way to run your counter <span
+      class="announcement-separator">·</span> <a href="{% url 'pricing' %}">Explore the 10-day free trial <i
+        class="bi bi-arrow-up-right"></i></a></div>
+  <header class="site-header">
+    <div class="nav-shell">
+      <a class="brand" href="{% url 'home' %}" aria-label="VersaBill home">
+        <img src="{% static 'assets/img/versabill-mark.svg' %}" alt="" width="40" height="40">
+        <span class="brand-lockup"><span class="brand-word">versa<span>bill</span></span><small>BUSINESS, IN BETTER
+            ORDER</small></span>
+      </a>
+      <nav class="main-navigation" aria-label="Main navigation">
+        <button class="mobile-toggle" type="button" data-mobile-toggle aria-label="Open navigation"
+          aria-expanded="false" aria-controls="publicNavigation"><i class="bi bi-list"></i></button>
+        <ul class="nav-links" id="publicNavigation" data-nav-links>
+          <li><a{% if request.resolver_match.url_name == 'home' %} class="active" aria-current="page"{% endif %} href="{% url 'home' %}">Home</a></li>
+          <li><a href="{% url 'home' %}#product-tour">Product</a></li>
+          <li><a{% if request.resolver_match.url_name == 'about' %} class="active" aria-current="page"{% endif %} href="{% url 'about' %}">About us</a></li>
+          <li><a{% if request.resolver_match.url_name == 'pricing' %} class="active" aria-current="page"{% endif %} href="{% url 'pricing' %}">Pricing</a></li>
+          <li><a{% if request.resolver_match.url_name == 'contact' %} class="active" aria-current="page"{% endif %} href="{% url 'contact' %}">Contact</a></li>
+          <li class="mobile-menu-login"><a  href="{% url 'main:auth' %}">Sign in to your workspace <i
+                class="bi bi-arrow-up-right"></i></a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-login"  href="{% url 'main:auth' %}">Sign in</a>
+        <a class="btn-vb nav-trial" href="{% url 'main:auth' %}">Try 10 days <i
+            class="bi bi-arrow-up-right"></i></a>
+      </div>
+    </div>
+  </header>

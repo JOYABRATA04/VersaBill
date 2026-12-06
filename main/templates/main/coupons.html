@@ -1,0 +1,1285 @@
+{% extends 'main/base.html' %}
+{% block title %}Coupons | VersaBill{% endblock %}
+{% block content %}
+
+
+<style>
+    /* =====================================================================
+       Coupons (cp-*) — built on the VersaBill tokens in globals.css
+       \===================================================================== */
+
+
+    [hidden] { display: none !important; }
+
+
+    .cp-label { display: block; margin: 0 0 7px; font-size: 10px; font-weight: 700; color: #66756b; }
+    .cp-hint { display: block; margin-top: 6px; font-size: 9px; color: var(--muted); }
+    .cp-req { color: #c0564f; }
+    .cp-page .panel-head { flex-wrap: wrap; }
+
+
+    /* ---------- Summary cards ---------- */
+    .stats-grid.cp-stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 18px; }
+    .cp-stats .stat-card > strong { margin: 11px 0 6px; }
+
+
+    /* ---------- Toolbar ---------- */
+    .cp-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .cp-toolbar .input-icon { min-width: 220px; }
+    .cp-tabs { padding: 0; margin-bottom: 18px; }
+    .cp-tabs button.active span { background: var(--pine-900); color: #fff; }
+
+
+    /* ---------- Coupon cards ---------- */
+    .cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .cp-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; min-width: 0; transition: transform .2s, box-shadow .2s, border-color .2s; animation: fadeUp .4s both; }
+    .cp-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: #cbd9ce; }
+    .cp-card.is-muted .cp-value { filter: grayscale(.9); opacity: .65; }
+    .cp-card.is-muted h4 { color: #7c8980; }
+    .cp-card-top { display: flex; align-items: flex-start; gap: 13px; }
+    .cp-value { flex: 0 0 auto; width: 62px; height: 62px; display: grid; place-content: center; justify-items: center; border-radius: 14px; background: var(--pine-900); color: var(--citron); text-align: center; box-shadow: 0 6px 16px #18392f26; }
+    .cp-value b { font: 800 17px/1 Manrope, sans-serif; letter-spacing: -.5px; }
+    .cp-value small { margin-top: 4px; font-size: 7px; letter-spacing: 1.4px; font-weight: 800; color: #b4c4b8; }
+    .cp-card-copy { min-width: 0; flex: 1 1 auto; }
+    .cp-card-copy h4 { margin: 0 0 7px; font: 800 13px/1.3 Manrope, sans-serif; letter-spacing: -.3px; color: #1d3027; overflow-wrap: anywhere; }
+    .cp-code-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .cp-code { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 7px; background: var(--pine-50); color: var(--pine-900); border: 1px dashed #b6c9ba; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+    .cp-copy { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: #78857c; font-size: 11px; transition: background .2s, color .2s; }
+    .cp-copy:hover { background: var(--pine-50); color: var(--pine-900); }
+    .cp-more { font-size: 9px; font-weight: 700; color: #78857c; }
+    .cp-meta { display: grid; gap: 8px; padding-top: 12px; border-top: 1px dashed var(--line-strong); }
+    .cp-meta > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; font-size: 10px; color: #8a958e; }
+    .cp-meta b { font-size: 10px; color: #34453b; text-align: right; }
+    .cp-usage { display: grid; gap: 6px; }
+    .cp-usage-top { display: flex; justify-content: space-between; font-size: 9px; color: #8a958e; }
+    .cp-usage-top b { color: #34453b; }
+    .cp-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+    .cp-foot form { margin: 0; flex: 0 0 auto; }
+
+
+    /* ---------- List view ---------- */
+    .cp-row-code { display: grid; gap: 5px; }
+    .cp-row-code small, .cp-sub { display: block; font-size: 9px; color: #9ba59e; }
+    .cp-list form { margin: 0; display: inline-block; }
+.cp-foot { flex-wrap: wrap; }
+    .cp-list .progress { width: 90px; margin-top: 5px; }
+
+
+    .cp-wrap[data-view="cards"] .cp-list { display: none; }
+    .cp-wrap[data-view="list"] .cp-grid { display: none; }
+    @media (max-width: 767px) {
+        .cp-viewswitch { display: none; }
+        .cp-wrap .cp-list { display: none !important; }
+        .cp-wrap .cp-grid { display: grid !important; grid-template-columns: 1fr; gap: 10px; }
+        .cp-toolbar { width: 100%; }
+        .cp-toolbar .input-icon { flex: 1 1 100%; min-width: 0; }
+        .cp-toolbar .btn { flex: 1 1 100%; }
+    }
+
+
+    /* ---------- Empty states ---------- */
+    .cp-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 38px 16px; }
+    .cp-empty-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 16px; background: var(--pine-50); color: var(--pine-700); font-size: 24px; margin-bottom: 6px; }
+    .cp-empty h4 { margin: 0; font: 800 14px Manrope, sans-serif; color: #25372d; }
+    .cp-empty p { margin: 0 0 10px; max-width: 380px; font-size: 11px; line-height: 1.6; color: #8a958e; }
+
+
+    /* ---------- Modal ---------- */
+    .cp-modal .modal-dialog { margin: .5rem auto; max-height: calc(100% - 1rem); }
+    .cp-modal .app-modal { display: flex; flex-direction: column; max-height: calc(100vh - 1rem); }
+    .cp-modal .app-modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .cp-modal .modal-header { flex: 0 0 auto; }
+    .cp-modal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .cp-modal .modal-footer { flex: 0 0 auto; }
+    @media (min-width: 576px) {
+        .cp-modal .modal-dialog { margin: 1.75rem auto; max-height: calc(100% - 3.5rem); }
+        .cp-modal .app-modal { max-height: calc(100vh - 3.5rem); }
+    }
+    @media (max-width: 575px) {
+        .cp-modal .modal-footer { flex-wrap: nowrap; }
+        .cp-modal .modal-footer .btn { flex: 1 1 0; }
+    }
+    .cp-modal .input-group-text { background: #f8faf7; border-color: #e2e8e1; color: #66756b; font-size: 11px; font-weight: 700; }
+    .cp-modal .input-group > .form-control:not(:last-child) { border-radius: 9px 0 0 9px; }
+    .cp-modal .input-group > .form-control:not(:first-child) { border-radius: 0 9px 9px 0; }
+    .cp-modal .input-group > .input-group-text:first-child { border-radius: 9px 0 0 9px; }
+    .cp-modal .input-group > .input-group-text:last-child { border-radius: 0 9px 9px 0; }
+
+
+    .cp-step { padding: 18px 0; border-top: 1px solid #eff2ed; }
+    .cp-step:first-child { border-top: 0; padding-top: 0; }
+    .cp-step:last-of-type { padding-bottom: 6px; }
+    .cp-step-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .cp-step-no { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: var(--pine-900); color: var(--citron); font: 800 11px Manrope, sans-serif; }
+    .cp-step-head h6 { margin: 0; font: 800 12px Manrope, sans-serif; color: #25372d; }
+    .cp-step-head p { margin: 4px 0 0; font-size: 9px; color: #98a39a; }
+
+
+    /* Choice cards */
+    .cp-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .cp-choice { position: relative; margin: 0; cursor: pointer; }
+    .cp-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .cp-choice-body { display: grid; gap: 4px; height: 100%; padding: 12px 34px 12px 13px; background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; transition: border-color .2s, box-shadow .2s, background .2s, transform .2s; }
+    .cp-choice-body b { font-size: 10px; color: #34453b; }
+    .cp-choice-body small { font-size: 9px; line-height: 1.5; color: #98a39b; }
+    .cp-choice:hover .cp-choice-body { border-color: #b6c9ba; transform: translateY(-1px); }
+    .cp-choice input:checked + .cp-choice-body { border-color: #8ca991; background: #f5f9f3; box-shadow: 0 0 0 3px #315b4910; }
+    .cp-choice input:focus-visible + .cp-choice-body { outline: 3px solid #a9d860; outline-offset: 2px; }
+    .cp-choice .cp-tick { position: absolute; top: 11px; right: 11px; font-size: 14px; color: var(--pine-700); opacity: 0; transform: scale(.6); transition: .2s; }
+    .cp-choice input:checked ~ .cp-tick { opacity: 1; transform: scale(1); }
+
+
+    .cp-code-preview { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 13px; background: #f8faf7; border: 1px dashed #c7d2c8; border-radius: 11px; font-size: 9px; color: #8a958e; }
+    .cp-code-preview code { font-size: 11px; font-weight: 700; color: var(--pine-900); letter-spacing: .06em; }
+
+
+    .cp-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; background: #fcfcfd; border: 1px solid var(--line); border-radius: 12px; margin: 0; cursor: pointer; height: 100%; }
+    .cp-switch > div:first-child { display: grid; gap: 4px; min-width: 0; }
+    .cp-switch b { font-size: 10px; color: #34453b; }
+    .cp-switch small { font-size: 9px; color: #9ba59e; }
+    .cp-switch .form-check-input { margin: 0; float: none; flex: 0 0 auto; }
+
+
+    /* Check lists */
+    .cp-list-box { border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; overflow: hidden; }
+    .cp-list-search { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #f8faf7; }
+    .cp-list-search i { color: #9ca69f; font-size: 12px; }
+    .cp-list-search input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 11px; color: #394a3f; }
+    .cp-list-search small { font-size: 9px; font-weight: 700; color: var(--pine-700); white-space: nowrap; }
+    .cp-checks { max-height: 170px; overflow-y: auto; padding: 4px 6px; overscroll-behavior: contain; }
+    .cp-check { display: flex; align-items: center; gap: 10px; padding: 8px 8px; margin: 0; border-radius: 8px; font-size: 10px; color: #4b5c51; cursor: pointer; }
+    .cp-check:hover { background: var(--pine-50); }
+    .cp-check .form-check-input { margin: 0; width: 15px; height: 15px; flex: 0 0 auto; border-radius: 4px; }
+    .cp-check span { min-width: 0; overflow-wrap: anywhere; }
+    .cp-check small { display: block; font-size: 9px; color: #9ba59e; }
+    .cp-checks-empty { padding: 14px; text-align: center; font-size: 10px; color: #9ba59e; }
+
+
+    .cp-form-error { margin-bottom: 14px; }
+
+
+    /* Success panel */
+    .cp-success { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 18px 6px 8px; }
+    .cp-success-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: #e6f4e9; color: #3f8558; font-size: 26px; box-shadow: 0 0 0 7px #e6f4e950; }
+    .cp-success h4 { margin: 8px 0 0; font: 800 15px Manrope, sans-serif; color: #25372d; }
+    .cp-success p { margin: 0; max-width: 380px; font-size: 11px; line-height: 1.6; color: #8a958e; }
+    .cp-success-codes { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 8px; }
+
+
+    /* ---------- Toast ---------- */
+    .cp-toast { position: fixed; right: 22px; bottom: 24px; z-index: 1090; display: flex; align-items: center; gap: 10px; max-width: 340px; padding: 12px 15px; background: var(--pine-950); color: #fff; border-radius: 12px; font-size: 11px; font-weight: 600; box-shadow: 0 14px 38px #11271f40; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .25s, transform .25s; }
+    .cp-toast.show { opacity: 1; transform: translateY(0); }
+    .cp-toast i { color: var(--citron); font-size: 15px; }
+    @media (max-width: 575px) { .cp-toast { left: 14px; right: 14px; max-width: none; bottom: 14px; } }
+</style>
+
+
+<div class="page-container cp-page">
+
+
+    <!-- ===================== PAGE HEADING ===================== -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">MENU MANAGEMENT</div>
+            <h1>Coupons</h1>
+            <p>Create simple offers, control where they apply, and track every redemption.</p>
+        </div>
+        <div class="heading-actions">
+            <button type="button" class="btn btn-primary-soft" id="addCouponButton">
+                <i class="bi bi-plus-lg"></i>
+                New coupon
+            </button>
+        </div>
+    </div>
+
+
+    <!-- ===================== STATISTICS ===================== -->
+    <div class="stats-grid cp-stats">
+        <article class="stat-card">
+            <div class="stat-top"><span>Active coupons</span><i class="stat-icon mint bi bi-ticket-perforated"></i></div>
+            <strong>{{ active_coupon_count|default:0 }}</strong>
+            <div class="stat-foot"><span>Current campaigns</span></div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span>Redemptions</span><i class="stat-icon blue bi bi-tag"></i></div>
+            <strong>{{ redemption_count|default:0 }}</strong>
+            <div class="stat-foot"><span>Successful redemptions</span></div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span>Discount given</span><i class="stat-icon amber bi bi-percent"></i></div>
+            <strong>₹{{ discount_given|default:"0.00"|floatformat:2 }}</strong>
+            <div class="stat-foot"><span>Total discount given</span></div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span>Revenue attribution</span><i class="stat-icon violet bi bi-graph-up-arrow"></i></div>
+            <strong>—</strong>
+            <div class="stat-foot"><span>Requires bill integration</span></div>
+        </article>
+    </div>
+
+
+    <!-- ===================== COUPON CAMPAIGNS ===================== -->
+    <section class="panel">
+
+
+        <div class="panel-head">
+            <div>
+                <h3>Coupon campaigns</h3>
+                <p>Manage codes, eligibility, validity and usage limits.</p>
+            </div>
+
+
+            <div class="cp-toolbar">
+                <div class="input-icon">
+                    <i class="bi bi-search"></i>
+                    <input type="search" class="form-control" id="couponSearch" placeholder="Search code or name" aria-label="Search coupons">
+                </div>
+
+
+                <div class="segmented-control cp-viewswitch" id="viewSwitch">
+                    <button type="button" class="active" data-view="cards"><i class="bi bi-grid"></i> Cards</button>
+                    <button type="button" data-view="list"><i class="bi bi-list-ul"></i> List</button>
+                </div>
+            </div>
+        </div>
+
+
+        <div class="filter-tabs cp-tabs" id="couponTabs">
+            <button type="button" class="active" data-filter="all">All <span id="countAll">0</span></button>
+            <button type="button" data-filter="active">Active <span id="countActive">0</span></button>
+            <button type="button" data-filter="scheduled">Scheduled <span id="countScheduled">0</span></button>
+            <button type="button" data-filter="expired">Expired <span id="countExpired">0</span></button>
+            <button type="button" data-filter="paused">Paused <span id="countPaused">0</span></button>
+        </div>
+
+
+        {% if coupons %}
+
+
+        <div class="cp-wrap" id="couponWrap" data-view="cards">
+
+
+            <!-- ---------- Card view ---------- -->
+            <div class="cp-grid">
+                {% for coupon in coupons %}
+                <article class="cp-card" data-coupon data-name="{{ coupon.codes.all.0.code|default:''|lower }} {{ coupon.name|lower }}" data-enabled="{% if coupon.is_active %}true{% else %}false{% endif %}" data-from="{{ coupon.valid_from|date:'c' }}" data-until="{{ coupon.valid_until|date:'c' }}">
+
+
+                    <div class="cp-card-top">
+                        <div class="cp-value">
+                            {% if coupon.discount_type == "percentage" %}
+                            <b>{{ coupon.discount_value|floatformat:"-2" }}%</b>
+                            {% else %}
+                            <b>₹{{ coupon.discount_value|floatformat:"-2" }}</b>
+                            {% endif %}
+                            <small>OFF</small>
+                        </div>
+
+
+                        <div class="cp-card-copy">
+                            <h4>{{ coupon.name }}</h4>
+                            <div class="cp-code-row">
+                                <span class="cp-code">{{ coupon.codes.all.0.code|default:"—" }}</span>
+                                {% if coupon.codes.all.0.code %}
+                                <button type="button" class="cp-copy" data-copy="{{ coupon.codes.all.0.code }}" title="Copy code" aria-label="Copy code"><i class="bi bi-clipboard"></i></button>
+                                {% endif %}
+                                {% if coupon.codes.all|length > 1 %}
+                                <span class="cp-more">+{{ coupon.codes.all|length|add:"-1" }} more</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+
+                    <div class="cp-meta">
+                        <div><span>Minimum bill</span><b>{% if coupon.minimum_bill_amount %}₹{{ coupon.minimum_bill_amount|floatformat:2 }}{% else %}No minimum{% endif %}</b></div>
+                        {% if coupon.discount_type == "percentage" and coupon.max_discount %}
+                        <div><span>Maximum discount</span><b>₹{{ coupon.max_discount|floatformat:2 }}</b></div>
+                        {% endif %}
+                        <div><span>Valid from</span><b>{{ coupon.valid_from|date:"d M Y, H:i" }}</b></div>
+                        <div><span>Valid until</span><b>{{ coupon.valid_until|date:"d M Y, H:i" }}</b></div>
+                    </div>
+
+
+                    <div class="cp-usage">
+                        <div class="cp-usage-top">
+                            <span>Redemptions</span>
+                            <b>{{ coupon.used_count|default:0 }}{% if coupon.total_redemption_limit %} / {{ coupon.total_redemption_limit }}{% else %} / ∞{% endif %}</b>
+                        </div>
+                        {% if coupon.total_redemption_limit %}
+                        <div class="progress"><div class="progress-bar" style="width: {% widthratio coupon.used_count coupon.total_redemption_limit 100 %}%"></div></div>
+                        {% endif %}
+                    </div>
+
+
+                    <div class="cp-foot">
+                        <span data-status-badge>
+                            {% if coupon.is_active %}<span class="badge-soft success">Active</span>{% else %}<span class="badge-soft secondary">Inactive</span>{% endif %}
+                        </span>
+
+
+                        <button type="button" class="btn btn-sm btn-light-soft" data-edit-url="{% url 'main:edit_coupon' coupon.pk %}"><i class="bi bi-pencil"></i> Edit</button>
+                       <form method="post" action="{% url 'main:toggle_coupon' coupon.pk %}" class="coupon-toggle-form">
+                            {% csrf_token %}
+                            {% if coupon.is_active %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-pause-circle"></i> Deactivate</button>
+                            {% else %}
+                            <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-play-circle"></i> Activate</button>
+                            {% endif %}
+                        </form>
+                    </div>
+
+
+                </article>
+                {% endfor %}
+            </div>
+
+
+            <!-- ---------- List view ---------- -->
+            <div class="cp-list table-responsive">
+                <table class="table app-table">
+                    <thead>
+                        <tr>
+                            <th>COUPON</th>
+                            <th>DISCOUNT</th>
+                            <th>MIN. BILL</th>
+                            <th>VALIDITY</th>
+                            <th>REDEMPTIONS</th>
+                            <th>STATUS</th>
+                            <th class="text-end">ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for coupon in coupons %}
+                        <tr data-coupon data-name="{{ coupon.codes.all.0.code|default:''|lower }} {{ coupon.name|lower }}" data-enabled="{% if coupon.is_active %}true{% else %}false{% endif %}" data-from="{{ coupon.valid_from|date:'c' }}" data-until="{{ coupon.valid_until|date:'c' }}">
+                            <td>
+                                <div class="cp-row-code">
+                                    <span class="cp-code">{{ coupon.codes.all.0.code|default:"—" }}</span>
+                                    <small>{{ coupon.name }}</small>
+                                </div>
+                            </td>
+                            <td>
+                                {% if coupon.discount_type == "percentage" %}
+                                <span class="badge-soft info">{{ coupon.discount_value|floatformat:"-2" }}% off</span>
+                                {% if coupon.max_discount %}<span class="cp-sub">Up to ₹{{ coupon.max_discount|floatformat:2 }}</span>{% endif %}
+                                {% else %}
+                                <span class="badge-soft info">₹{{ coupon.discount_value|floatformat:"-2" }} off</span>
+                                {% endif %}
+                            </td>
+                            <td>{% if coupon.minimum_bill_amount %}₹{{ coupon.minimum_bill_amount|floatformat:2 }}{% else %}—{% endif %}</td>
+                            <td>
+                                <span class="cp-sub" style="color:#58665d;">{{ coupon.valid_from|date:"d M Y, H:i" }}</span>
+                                <span class="cp-sub">to {{ coupon.valid_until|date:"d M Y, H:i" }}</span>
+                            </td>
+                            <td>
+                                {{ coupon.used_count|default:0 }}{% if coupon.total_redemption_limit %} / {{ coupon.total_redemption_limit }}{% else %} / ∞{% endif %}
+                                {% if coupon.total_redemption_limit %}
+                                <div class="progress"><div class="progress-bar" style="width: {% widthratio coupon.used_count coupon.total_redemption_limit 100 %}%"></div></div>
+                                {% endif %}
+                            </td>
+                            <td data-status-badge>
+                                {% if coupon.is_active %}<span class="badge-soft success">Active</span>{% else %}<span class="badge-soft secondary">Inactive</span>{% endif %}
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-light-soft" data-edit-url="{% url 'main:edit_coupon' coupon.pk %}"><i class="bi bi-pencil"></i> Edit</button>
+                       <form method="post" action="{% url 'main:toggle_coupon' coupon.pk %}" class="coupon-toggle-form">
+                                    {% csrf_token %}
+                                    {% if coupon.is_active %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-pause-circle"></i> Deactivate</button>
+                                    {% else %}
+                                    <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-play-circle"></i> Activate</button>
+                                    {% endif %}
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+
+            <div class="cp-empty" id="couponNoResults" hidden>
+                <span class="cp-empty-icon"><i class="bi bi-search"></i></span>
+                <h4>No matching coupons</h4>
+                <p>Try a different search term or switch to another tab.</p>
+            </div>
+
+
+        </div>
+
+
+        {% else %}
+
+
+        <div class="cp-empty">
+            <span class="cp-empty-icon"><i class="bi bi-ticket-perforated"></i></span>
+            <h4>No coupons yet</h4>
+            <p>Create your first coupon to start rewarding customers.</p>
+            <button type="button" class="btn btn-primary-soft" id="addCouponButtonEmpty">
+                <i class="bi bi-plus-lg"></i>
+                New coupon
+            </button>
+        </div>
+
+
+        {% endif %}
+
+
+    </section>
+
+
+    <footer class="app-footer">
+        <span>© 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+
+</div><!-- /.page-container -->
+
+
+
+
+<!-- ===================== CREATE COUPON MODAL ===================== -->
+<div class="modal fade cp-modal" id="couponModal" tabindex="-1" aria-labelledby="couponModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+
+
+            <form id="couponForm" novalidate>
+                {% csrf_token %}
+
+
+                <div class="modal-header">
+                    <div>
+                        <div class="eyebrow">PROMOTIONS</div>
+                        <h5 class="modal-title" id="couponModalTitle">Create coupon</h5>
+                        <p class="mb-0 text-muted small">Set the offer once. VersaBill checks eligibility at checkout.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+
+                <div class="modal-body" id="couponBody">
+
+
+                    <div class="vb-alert-inline cp-form-error" id="couponFormError" hidden>
+                        <div class="tax-note" style="margin-top:0; background:#fcebea; border-color:#f4d3d0; color:#8b3b36;">
+                            <i class="bi bi-exclamation-triangle" style="color:#b85c55;"></i>
+                            <span id="couponFormErrorText"></span>
+                        </div>
+                    </div>
+
+
+                    <!-- ---------- 1. Coupon details ---------- -->
+                    <section class="cp-step">
+                        <div class="cp-step-head">
+                            <span class="cp-step-no">1</span>
+                            <div><h6>Coupon details</h6><p>Give the offer a name and decide how customers use it.</p></div>
+                        </div>
+
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="cp-label" for="couponName">Coupon name <span class="cp-req">*</span></label>
+                                <input class="form-control" id="couponName" name="name" maxlength="80" placeholder="e.g. Welcome offer" autocomplete="off" required>
+                            </div>
+
+
+                            <div class="col-12"><label class="cp-switch"><div><b>Suggest in POS</b><small>Public single-code offers only. Leave off for private codes.</small></div><input type="checkbox" class="form-check-input" name="recommend_in_pos"></label></div>
+                            <div class="col-12" id="codeMethodField">
+                                <span class="cp-label">Coupon code method</span>
+                                <div class="cp-choices">
+                                    <label class="cp-choice"><input type="radio" name="code_mode" value="manual" checked><span class="cp-choice-body"><b>Enter my own code</b><small>One code that customers type at checkout.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                    <label class="cp-choice"><input type="radio" name="code_mode" value="auto"><span class="cp-choice-body"><b>Generate unique codes</b><small>Generate different reusable codes for the same campaign.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                </div>
+                            </div>
+
+
+                            <div class="col-12" id="manualCodeField">
+                                <label class="cp-label" for="couponCode">Coupon code <span class="cp-req">*</span></label>
+                                <input class="form-control text-uppercase" id="couponCode" name="code" maxlength="24" pattern="[A-Za-z0-9_\-]+" placeholder="e.g. WELCOME10" autocomplete="off" required>
+                                <span class="cp-hint">Use letters and numbers. Customers enter this code at checkout.</span>
+                            </div>
+
+
+                            <div class="col-12" id="autoCodeField" hidden>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="cp-label" for="codePrefix">Code prefix (optional)</label>
+                                        <input class="form-control text-uppercase" id="codePrefix" name="code_prefix" maxlength="10" placeholder="e.g. FEST" autocomplete="off">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="cp-label" for="codeQuantity">Number of unique codes</label>
+                                        <input class="form-control" type="number" id="codeQuantity" name="code_quantity" min="1" max="10000" value="1" inputmode="numeric">
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="cp-code-preview"><span>Example generated code</span><code id="generatedCodePreview">FEST-8K4P2Q7X</code></div>
+                                        <span class="cp-hint">Number of codes is not a usage limit. All codes share the campaign redemption limits.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+
+                    <!-- ---------- 2. Discount ---------- -->
+                    <section class="cp-step">
+                        <div class="cp-step-head">
+                            <span class="cp-step-no">2</span>
+                            <div><h6>Discount</h6><p>Choose the benefit customers receive and any limits.</p></div>
+                        </div>
+
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <span class="cp-label">Discount type</span>
+                                <div class="cp-choices">
+                                    <label class="cp-choice"><input type="radio" name="discount_type" value="percentage" checked><span class="cp-choice-body"><b>Percentage discount</b><small>For example 10% off the bill.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                    <label class="cp-choice"><input type="radio" name="discount_type" value="fixed"><span class="cp-choice-body"><b>Fixed amount discount</b><small>For example ₹50 off the bill.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                </div>
+                            </div>
+
+
+                            <div class="col-md-6">
+                                <label class="cp-label" for="discountValue">Discount value <span class="cp-req">*</span></label>
+                                <div class="input-group">
+                                    <input class="form-control" type="number" id="discountValue" name="discount_value" min="0.01" step="0.01" placeholder="10" inputmode="decimal" required>
+                                    <span class="input-group-text" id="discountSuffix">%</span>
+                                </div>
+                            </div>
+
+
+                            <div class="col-md-6" id="maxDiscountField">
+                                <label class="cp-label" for="maxDiscount">Maximum discount</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">₹</span>
+                                    <input class="form-control" type="number" id="maxDiscount" name="max_discount" min="0" step="0.01" placeholder="e.g. 100" inputmode="decimal">
+                                </div>
+                                <span class="cp-hint">Recommended for percentage offers.</span>
+                            </div>
+
+
+                            <div class="col-md-6">
+                                <label class="cp-label" for="minPurchase">Minimum bill amount</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">₹</span>
+                                    <input class="form-control" type="number" id="minPurchase" name="min_purchase" min="0" step="0.01" placeholder="No minimum" inputmode="decimal">
+                                </div>
+                            </div>
+
+
+                            <div class="col-md-6">
+                                <label class="cp-label" for="usageLimit">Total redemption limit</label>
+                                <input class="form-control" type="number" id="usageLimit" name="usage_limit" min="1" placeholder="Unlimited" inputmode="numeric">
+                                <span class="cp-hint">Leave blank for unlimited total redemptions.</span>
+                            </div>
+
+
+                            <div class="col-md-6">
+                                <label class="cp-label" for="perCustomerLimit">Limit per customer (blank = unlimited)</label>
+                                <input class="form-control" type="number" id="perCustomerLimit" name="per_customer_limit" min="1" placeholder="Unlimited" inputmode="numeric">
+                            </div>
+
+
+                            <div class="col-md-6">
+                                <label class="cp-label"> </label>
+                                <label class="cp-switch" for="firstOrderOnly">
+                                    <div><b>First order only</b><small>Valid on a customer's first order.</small></div>
+                                    <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="firstOrderOnly" name="first_order_only"></div>
+                                </label>
+                            </div>
+                        </div>
+                    </section>
+
+
+                    <!-- ---------- 3. Validity ---------- -->
+                    <section class="cp-step">
+                        <div class="cp-step-head">
+                            <span class="cp-step-no">3</span>
+                            <div><h6>Validity</h6><p>Choose when this coupon can be used.</p></div>
+                        </div>
+
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="cp-label" for="validFrom">Valid from <span class="cp-req">*</span></label>
+                                <input class="form-control" type="datetime-local" id="validFrom" name="valid_from" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="cp-label" for="validUntil">Valid until <span class="cp-req">*</span></label>
+                                <input class="form-control" type="datetime-local" id="validUntil" name="valid_until" required>
+                            </div>
+                        </div>
+                    </section>
+
+
+                    <!-- ---------- 4. Applicability ---------- -->
+                    <section class="cp-step">
+                        <div class="cp-step-head">
+                            <span class="cp-step-no">4</span>
+                            <div><h6>Where can it be used?</h6><p>Keep the default broad, or narrow the offer when needed.</p></div>
+                        </div>
+
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <span class="cp-label">Applicable outlets</span>
+                                <div class="cp-choices">
+                                    <label class="cp-choice"><input type="radio" name="outlet_scope" value="all" checked><span class="cp-choice-body"><b>All outlets</b><small>Available across this organisation.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                    <label class="cp-choice"><input type="radio" name="outlet_scope" value="selected"><span class="cp-choice-body"><b>Selected outlets</b><small>Choose specific outlets.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                </div>
+                            </div>
+
+
+                            <div class="col-12" id="selectedOutletsField" hidden>
+                                <div class="cp-list-box" data-checklist>
+                                    <div class="cp-list-search"><i class="bi bi-search"></i><input type="search" placeholder="Search outlets" aria-label="Search outlets" data-checklist-search><small data-checklist-count>0 selected</small></div>
+                                    <div class="cp-checks">
+                                        {% for outlet in outlets %}
+                                        <label class="cp-check" data-label="{{ outlet.name|lower }}"><input class="form-check-input" type="checkbox" name="outlets" value="{{ outlet.pk }}"><span>{{ outlet.name }}{% if not outlet.is_active %} (inactive){% endif %}</span></label>
+                                        {% empty %}
+                                        <div class="cp-checks-empty">No active outlets found.</div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="col-12">
+                                <span class="cp-label">Applicable items</span>
+                                <div class="cp-choices">
+                                    <label class="cp-choice"><input type="radio" name="item_scope" value="all" checked><span class="cp-choice-body"><b>All items</b><small>No item restriction.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                    <label class="cp-choice"><input type="radio" name="item_scope" value="categories"><span class="cp-choice-body"><b>Categories</b><small>Selected categories only.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                    <label class="cp-choice"><input type="radio" name="item_scope" value="products"><span class="cp-choice-body"><b>Products</b><small>Selected products only.</small></span><i class="bi bi-check-circle-fill cp-tick"></i></label>
+                                </div>
+                            </div>
+
+
+                            <div class="col-12" id="selectedCategoriesField" hidden>
+                                <div class="cp-list-box" data-checklist>
+                                    <div class="cp-list-search"><i class="bi bi-search"></i><input type="search" placeholder="Search categories" aria-label="Search categories" data-checklist-search><small data-checklist-count>0 selected</small></div>
+                                    <div class="cp-checks">
+                                        {% for category in categories %}
+                                        <label class="cp-check" data-label="{{ category.name|lower }}"><input class="form-check-input" type="checkbox" name="categories" value="{{ category.pk }}"><span>{{ category.name }}{% if not category.is_active %} (inactive){% endif %}</span></label>
+                                        {% empty %}
+                                        <div class="cp-checks-empty">No active categories found.</div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="col-12" id="selectedProductsField" hidden>
+                                <div class="cp-list-box" data-checklist>
+                                    <div class="cp-list-search"><i class="bi bi-search"></i><input type="search" placeholder="Search products" aria-label="Search products" data-checklist-search><small data-checklist-count>0 selected</small></div>
+                                    <div class="cp-checks">
+                                        {% for item in items %}
+                                        <label class="cp-check" data-label="{{ item.name|lower }} {{ item.category.name|lower }}"><input class="form-check-input" type="checkbox" name="products" value="{{ item.pk }}"><span>{{ item.name }}{% if not item.is_active %} (inactive){% endif %}<small>{{ item.category.name }}</small></span></label>
+                                        {% empty %}
+                                        <div class="cp-checks-empty">No active items found.</div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="col-12">
+                                <span class="cp-label">Customer eligibility</span>
+                                <div class="cp-choice-body" style="background:#f5f9f3; border-color:#8ca991;">
+                                    <b>All customers</b>
+                                    <small>Anyone with a valid code. Per-customer limits use the customer's phone or reference at checkout. Selected-customer targeting will be available once the customer database is added.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+
+                    <div class="tax-note" style="margin-top:6px;">
+                        <i class="bi bi-shield-check"></i>
+                        <span>VersaBill validates the coupon at checkout against the bill, outlet, customer, validity and usage rules before applying any discount.</span>
+                    </div>
+
+
+                </div>
+
+
+                <!-- Shown after generating several unique codes -->
+                <div class="modal-body" id="couponSuccess" hidden>
+                    <div class="cp-success">
+                        <span class="cp-success-icon"><i class="bi bi-check-lg"></i></span>
+                        <h4 id="couponSuccessTitle">Coupon created</h4>
+                        <p id="couponSuccessText"></p>
+                        <div class="cp-success-codes" id="couponSuccessCodes"></div>
+                    </div>
+                </div>
+
+
+                <div class="modal-footer" id="couponFooter">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-soft" id="couponSaveButton">
+                        <i class="bi bi-check2"></i>
+                        <span id="couponSaveLabel">Save coupon</span>
+                    </button>
+                </div>
+
+
+                <div class="modal-footer" id="couponDoneFooter" hidden>
+                    <button type="button" class="btn btn-primary-soft" id="couponDoneButton">
+                        <i class="bi bi-check2"></i>
+                        Done
+                    </button>
+                </div>
+            </form>
+
+
+        </div>
+    </div>
+</div>
+
+
+<div class="cp-toast" id="cpToast" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill"></i>
+    <span id="cpToastText"></span>
+</div>
+
+
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+
+        const page = document.querySelector(".cp-page");
+        if (!page) return;
+
+
+        // ---------- toast ----------
+        let toastTimer = null;
+        function toast(message) {
+            const el = document.getElementById("cpToast");
+            document.getElementById("cpToastText").textContent = message;
+            el.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3800);
+        }
+
+
+        // =====================================================
+        // Directory: status, counts, search, tabs, view switch
+        // =====================================================
+        const wrap = document.getElementById("couponWrap");
+
+
+        if (wrap) {
+            const items = Array.from(wrap.querySelectorAll("[data-coupon]"));
+            const cards = Array.from(wrap.querySelectorAll(".cp-card"));
+            const search = document.getElementById("couponSearch");
+            const tabs = Array.from(document.querySelectorAll("#couponTabs button"));
+            const views = Array.from(document.querySelectorAll("#viewSwitch button"));
+            const noResults = document.getElementById("couponNoResults");
+
+
+            const STATUS = {
+                active: '<span class="badge-soft success"><i class="bi bi-check-circle"></i> Active</span>',
+                scheduled: '<span class="badge-soft info"><i class="bi bi-clock"></i> Scheduled</span>',
+                expired: '<span class="badge-soft warning"><i class="bi bi-hourglass-bottom"></i> Expired</span>',
+                paused: '<span class="badge-soft secondary"><i class="bi bi-pause-circle"></i> Paused</span>'
+            };
+
+
+            function statusOf(el) {
+                if (el.dataset.enabled !== "true") return "paused";
+
+
+                const now = Date.now();
+                const from = Date.parse(el.dataset.from);
+                const until = Date.parse(el.dataset.until);
+
+
+                if (!isNaN(from) && now < from) return "scheduled";
+                if (!isNaN(until) && now > until) return "expired";
+                return "active";
+            }
+
+
+            const counts = { active: 0, scheduled: 0, expired: 0, paused: 0 };
+
+
+            items.forEach(function (el) {
+                const status = statusOf(el);
+                el.dataset.status = status;
+
+
+                const badge = el.querySelector("[data-status-badge]");
+                if (badge) badge.innerHTML = STATUS[status];
+
+
+                if (el.classList.contains("cp-card")) {
+                    el.classList.toggle("is-muted", status === "paused" || status === "expired");
+                    counts[status] += 1;
+                }
+            });
+
+
+            document.getElementById("countAll").textContent = cards.length;
+            document.getElementById("countActive").textContent = counts.active;
+            document.getElementById("countScheduled").textContent = counts.scheduled;
+            document.getElementById("countExpired").textContent = counts.expired;
+            document.getElementById("countPaused").textContent = counts.paused;
+
+
+            let currentFilter = "all";
+
+
+            function applyFilters() {
+                const query = (search.value || "").trim().toLowerCase();
+
+
+                items.forEach(function (el) {
+                    const matchesTab = currentFilter === "all" || el.dataset.status === currentFilter;
+                    const matchesText = query === "" || el.dataset.name.indexOf(query) !== -1;
+
+
+                    el.hidden = !(matchesTab && matchesText);
+                });
+
+
+                const visible = cards.filter(function (card) { return !card.hidden; }).length;
+                noResults.hidden = visible !== 0;
+            }
+
+
+            tabs.forEach(function (tab) {
+                tab.addEventListener("click", function () {
+                    tabs.forEach(function (t) { t.classList.toggle("active", t === tab); });
+                    currentFilter = tab.dataset.filter;
+                    applyFilters();
+                });
+            });
+
+
+            views.forEach(function (button) {
+                button.addEventListener("click", function () {
+                    views.forEach(function (b) { b.classList.toggle("active", b === button); });
+                    wrap.dataset.view = button.dataset.view;
+                });
+            });
+
+
+            search.addEventListener("input", applyFilters);
+        }
+
+
+        // ---------- copy code ----------
+        page.addEventListener("click", function (event) {
+            const button = event.target.closest("[data-copy]");
+            if (!button) return;
+
+
+            const code = button.dataset.copy;
+
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(
+                    function () { toast("Code " + code + " copied."); },
+                    function () { toast("Could not copy the code."); }
+                );
+            } else {
+                toast("Copy is not supported in this browser.");
+            }
+        });
+
+
+        // ---------- activate / deactivate ----------
+        document.querySelectorAll(".coupon-toggle-form").forEach(function (toggleForm) {
+            toggleForm.addEventListener("submit", function (event) {
+                event.preventDefault();
+
+
+                const button = toggleForm.querySelector("button");
+                if (button.disabled) return;
+                button.disabled = true;
+
+
+                fetch(toggleForm.action, {
+                    method: "POST",
+                    body: new FormData(toggleForm),
+                    headers: { "X-Requested-With": "XMLHttpRequest" }
+                })
+                    .then(function (response) {
+                        if (!response.ok) throw new Error("Could not update coupon status.");
+                        return response.json();
+                    })
+                    .then(function () { window.location.reload(); })
+                    .catch(function (error) {
+                        button.disabled = false;
+                        toast(error.message);
+                    });
+            });
+        });
+
+
+        // =====================================================
+        // Create coupon modal
+        // =====================================================
+        const form = document.getElementById("couponForm");
+        let editUrl = null;
+        const modalElement = document.getElementById("couponModal");
+        const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+
+
+        const errorBox = document.getElementById("couponFormError");
+        const errorText = document.getElementById("couponFormErrorText");
+        const body = document.getElementById("couponBody");
+        const successBody = document.getElementById("couponSuccess");
+        const footer = document.getElementById("couponFooter");
+        const doneFooter = document.getElementById("couponDoneFooter");
+        const saveButton = document.getElementById("couponSaveButton");
+        const saveLabel = document.getElementById("couponSaveLabel");
+
+
+        const codeInput = document.getElementById("couponCode");
+        const discountValue = document.getElementById("discountValue");
+        const validFrom = document.getElementById("validFrom");
+        const validUntil = document.getElementById("validUntil");
+
+
+        function selectedRadio(name) {
+            const selected = form.querySelector('input[name="' + name + '"]:checked');
+            return selected ? selected.value : "";
+        }
+
+
+        function setHidden(id, hidden) {
+            const element = document.getElementById(id);
+            if (element) element.hidden = hidden;
+        }
+
+
+        function updateCodeMode() {
+            const manual = selectedRadio("code_mode") === "manual";
+            setHidden("codeMethodField", !!editUrl);
+            if (editUrl) { setHidden("manualCodeField", true); setHidden("autoCodeField", true); codeInput.required = false; return; }
+            setHidden("manualCodeField", !manual);
+            setHidden("autoCodeField", manual);
+            codeInput.required = manual;
+        }
+
+
+        function updateDiscountType() {
+            const percentage = selectedRadio("discount_type") === "percentage";
+            document.getElementById("discountSuffix").textContent = percentage ? "%" : "₹";
+            setHidden("maxDiscountField", !percentage);
+
+
+            if (percentage) {
+                discountValue.max = "100";
+            } else {
+                discountValue.removeAttribute("max");
+            }
+        }
+
+
+        function updateApplicability() {
+            setHidden("selectedOutletsField", selectedRadio("outlet_scope") !== "selected");
+
+
+            const itemScope = selectedRadio("item_scope");
+            setHidden("selectedCategoriesField", itemScope !== "categories");
+            setHidden("selectedProductsField", itemScope !== "products");
+        }
+
+
+        function updateCodePreview() {
+            const raw = document.getElementById("codePrefix").value || "SAVE";
+            const prefix = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "SAVE";
+            document.getElementById("generatedCodePreview").textContent = prefix + "-8K4P2Q7X";
+        }
+
+
+        form.querySelectorAll('input[name="code_mode"]').forEach(function (input) {
+            input.addEventListener("change", updateCodeMode);
+        });
+        form.querySelectorAll('input[name="discount_type"]').forEach(function (input) {
+            input.addEventListener("change", updateDiscountType);
+        });
+        form.querySelectorAll('input[name="outlet_scope"], input[name="item_scope"]').forEach(function (input) {
+            input.addEventListener("change", updateApplicability);
+        });
+        document.getElementById("codePrefix").addEventListener("input", updateCodePreview);
+
+
+        // ---------- check lists (search + selected count) ----------
+        document.querySelectorAll("[data-checklist]").forEach(function (box) {
+            const searchInput = box.querySelector("[data-checklist-search]");
+            const count = box.querySelector("[data-checklist-count]");
+            const rows = Array.from(box.querySelectorAll(".cp-check"));
+
+
+            function refreshCount() {
+                const selected = box.querySelectorAll('input[type="checkbox"]:checked').length;
+                count.textContent = selected + " selected";
+            }
+
+
+            searchInput.addEventListener("input", function () {
+                const query = searchInput.value.trim().toLowerCase();
+                rows.forEach(function (row) {
+                    row.hidden = query !== "" && row.dataset.label.indexOf(query) === -1;
+                });
+            });
+
+
+            box.addEventListener("change", refreshCount);
+            box._refresh = refreshCount;
+        });
+
+
+        // ---------- date helpers ----------
+        function toLocalInput(date) {
+            const pad = function (n) { return String(n).padStart(2, "0"); };
+            return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+                "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+        }
+
+
+        function setDefaultDates() {
+            const start = new Date();
+            start.setSeconds(0, 0);
+
+
+            const end = new Date(start.getTime());
+            end.setDate(end.getDate() + 30);
+
+
+            validFrom.value = toLocalInput(start);
+            validUntil.value = toLocalInput(end);
+        }
+
+
+        // ---------- error box ----------
+        function showError(message) {
+            errorText.textContent = message;
+            errorBox.hidden = false;
+            body.scrollTop = 0;
+        }
+
+
+        function clearError() {
+            errorBox.hidden = true;
+            errorText.textContent = "";
+        }
+
+
+        // ---------- open / reset ----------
+        function resetModal() {
+            editUrl = null;
+            document.getElementById("couponModalTitle").textContent = "Create coupon";
+            form.reset();
+            clearError();
+
+
+            body.hidden = false;
+            successBody.hidden = true;
+            footer.hidden = false;
+            doneFooter.hidden = true;
+
+
+            setDefaultDates();
+            updateCodeMode();
+            updateDiscountType();
+            updateApplicability();
+            updateCodePreview();
+
+
+            document.querySelectorAll("[data-checklist]").forEach(function (box) {
+                box.querySelectorAll(".cp-check").forEach(function (row) { row.hidden = false; });
+                if (box._refresh) box._refresh();
+            });
+
+
+            saveButton.disabled = false;
+            saveLabel.textContent = editUrl ? "Update coupon" : "Save coupon";
+        }
+
+
+        document.querySelectorAll("[data-edit-url]").forEach(function(button) {
+            button.addEventListener("click", async function() {
+                button.disabled = true;
+                try {
+                    const response = await fetch(button.dataset.editUrl, {headers: {"X-Requested-With": "XMLHttpRequest"}});
+                    if (!response.ok) throw new Error("Could not load coupon.");
+                    const result = await response.json();
+                    if (!result.ok) throw new Error("Could not load coupon.");
+                    resetModal();
+                    editUrl = button.dataset.editUrl;
+                    const c = result.coupon;
+                    for (const [name, value] of Object.entries(c)) {
+                        const fields = Array.from(form.querySelectorAll('[name="' + name + '"]'));
+                        fields.forEach(function(field) {
+                            if (field.type === "radio") field.checked = field.value === value;
+                            else if (field.type === "checkbox") field.checked = Array.isArray(value) ? value.map(String).includes(field.value) : value === true;
+                            else field.value = value ?? "";
+                        });
+                    }
+                    updateCodeMode(); updateDiscountType(); updateApplicability();
+                    document.querySelectorAll("[data-checklist]").forEach(box => { if (box._refresh) box._refresh(); });
+                    document.getElementById("couponModalTitle").textContent = "Edit coupon · " + c.code_count + " existing code(s)";
+                    saveLabel.textContent = "Update coupon";
+                    modal.show();
+                } catch (error) { toast(error.message); }
+                finally { button.disabled = false; }
+            });
+        });
+
+        function openModal() {
+            resetModal();
+            modal.show();
+        }
+
+
+        ["addCouponButton", "addCouponButtonEmpty"].forEach(function (id) {
+            const button = document.getElementById(id);
+            if (button) button.addEventListener("click", openModal);
+        });
+
+
+        modalElement.addEventListener("shown.bs.modal", function () {
+            document.getElementById("couponName").focus();
+        });
+
+
+        modalElement.addEventListener("hidden.bs.modal", function () {
+            // If a coupon was created, refresh so it appears in the list.
+            if (modalElement.dataset.created === "true") {
+                window.location.reload();
+            }
+        });
+
+
+        document.getElementById("couponDoneButton").addEventListener("click", function () {
+            modal.hide();
+        });
+
+
+        // ---------- submit ----------
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            clearError();
+
+
+            if (!form.reportValidity()) return;
+
+
+            const start = new Date(validFrom.value);
+            const end = new Date(validUntil.value);
+
+
+            if (end <= start) {
+                showError("The end date must be after the start date.");
+                validUntil.focus();
+                return;
+            }
+
+
+            if (selectedRadio("discount_type") === "percentage" && Number(discountValue.value) > 100) {
+                showError("A percentage discount cannot exceed 100.");
+                discountValue.focus();
+                return;
+            }
+
+
+            if (selectedRadio("outlet_scope") === "selected" &&
+                form.querySelectorAll('input[name="outlets"]:checked').length === 0) {
+                showError("Select at least one outlet, or choose All outlets.");
+                return;
+            }
+
+
+            const itemScope = selectedRadio("item_scope");
+
+
+            if (itemScope === "categories" &&
+                form.querySelectorAll('input[name="categories"]:checked').length === 0) {
+                showError("Select at least one category, or choose All items.");
+                return;
+            }
+
+
+            if (itemScope === "products" &&
+                form.querySelectorAll('input[name="products"]:checked').length === 0) {
+                showError("Select at least one product, or choose All items.");
+                return;
+            }
+
+
+            const data = new FormData(form);
+            data.set("code_quantity", document.getElementById("codeQuantity").value || "1");
+            data.set("code_prefix", document.getElementById("codePrefix").value || "");
+
+
+            saveButton.disabled = true;
+            saveLabel.textContent = "Saving…";
+
+
+            fetch(editUrl || "{% url 'main:create_coupon' %}", {
+                method: "POST",
+                body: data,
+                headers: { "X-Requested-With": "XMLHttpRequest" }
+            }).then(async function (response) {
+                const result = await response.json();
+
+
+                if (!response.ok || !result.ok) {
+                    const messages = Object.values(result.errors || {}).flat();
+                    throw new Error(messages.join(" ") || "Could not save the coupon.");
+                }
+
+
+                modalElement.dataset.created = "true";
+
+
+                if (result.code_count > 1) {
+                    // Show the generated codes before the page refreshes.
+                    document.getElementById("couponSuccessTitle").textContent = result.code_count + " codes generated";
+                    document.getElementById("couponSuccessText").textContent =
+                        (result.message || "Coupon created.") + " Showing the first codes below.";
+
+
+                    const list = document.getElementById("couponSuccessCodes");
+                    list.innerHTML = "";
+
+
+                    (result.codes || []).forEach(function (code) {
+                        const chip = document.createElement("span");
+                        chip.className = "cp-code";
+                        chip.textContent = code;
+                        list.appendChild(chip);
+                    });
+
+
+                    body.hidden = true;
+                    successBody.hidden = false;
+                    footer.hidden = true;
+                    doneFooter.hidden = false;
+                } else {
+                    toast(result.message || "Coupon created.");
+                    modal.hide();
+                }
+            }).catch(function (error) {
+                showError(error.message || "Something went wrong while saving the coupon.");
+                saveButton.disabled = false;
+                saveLabel.textContent = editUrl ? "Update coupon" : "Save coupon";
+            });
+        });
+
+
+        resetModal();
+    });
+</script>
+
+
+{% endblock content %}

@@ -1,0 +1,824 @@
+{% extends 'main/base.html' %}
+{% load l10n %}
+{% block title %}Inventory | VersaBill{% endblock %}
+{% block content %}
+
+<style>
+/* =====================================================================
+   Inventory (iv-*) — built on the VersaBill tokens in globals.css
+   Mobile-first: base = phones, then 576 / 768 / 992 / 1200
+   ===================================================================== */
+[hidden]{display:none!important}
+.iv-page,.iv-page *{min-width:0}
+.iv-page :focus-visible,.iv-modal :focus-visible{outline:2px solid var(--pine-700);outline-offset:2px;border-radius:8px}
+.iv-page .panel{margin:0 0 16px}
+.iv-page .panel:last-of-type{margin-bottom:0}
+.iv-page .panel-head{flex-wrap:wrap;gap:12px}
+.iv-page .panel-head p{max-width:640px}
+.iv-label{display:block;margin:0 0 7px;font-size:11px;font-weight:700;color:#66756b}
+.iv-hint{display:block;margin-top:6px;font-size:10px;color:var(--muted)}
+.iv-hint.is-warn{color:#a56a16;font-weight:700}
+.iv-hint.is-ok{color:var(--pine-700);font-weight:700}
+
+/* ---------- Heading ---------- */
+.iv-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.iv-head h1{margin-bottom:4px}
+.iv-head p{margin:0}
+.iv-scope{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11px;font-weight:700;color:#4d5f53;max-width:100%}
+.iv-scope i{color:var(--pine-700);flex:0 0 auto}
+.iv-scope span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iv-head .btn{min-height:42px}
+@media(max-width:575px){.iv-head .heading-actions{width:100%}.iv-head .heading-actions .btn{width:100%}}
+
+/* ---------- Summary cards ---------- */
+.stats-grid.iv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.iv-stats .stat-card{height:100%}
+.iv-stats .stat-card>strong{margin:10px 0 6px;font-size:clamp(20px,5vw,26px)}
+.iv-stats .stat-foot{font-size:10px;line-height:1.5}
+@media(min-width:992px){.stats-grid.iv-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
+
+/* ---------- Messages ---------- */
+.vb-alert{display:flex;align-items:center;gap:14px;padding:14px 48px 14px 16px;border:1px solid transparent;border-left-width:4px;border-radius:14px;box-shadow:0 6px 18px #101e1a0f;margin-bottom:16px}
+.vb-alert-icon{flex:0 0 auto;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;font-size:1.1rem;color:#fff}
+.vb-alert-body{display:flex;flex-direction:column;gap:2px;line-height:1.35}
+.vb-alert-body strong{font-size:12px}
+.vb-alert-body span{font-size:11px;opacity:.85;overflow-wrap:anywhere}
+.vb-alert .btn-close{top:50%;transform:translateY(-50%);padding:0;right:16px}
+.vb-alert-success{background:linear-gradient(90deg,#ecfdf3,#f6fffa);border-color:#abefc6;border-left-color:#12b76a;color:#054f31}
+.vb-alert-success .vb-alert-icon{background:#12b76a;box-shadow:0 0 0 5px #12b76a26}
+.vb-alert-danger{background:linear-gradient(90deg,#fef3f2,#fffafa);border-color:#fecdca;border-left-color:#f04438;color:#7a271a}
+.vb-alert-danger .vb-alert-icon{background:#f04438;box-shadow:0 0 0 5px #f0443826}
+.vb-alert-warning{background:linear-gradient(90deg,#fffaeb,#fffdf6);border-color:#fedf89;border-left-color:#f79009;color:#7a2e0e}
+.vb-alert-warning .vb-alert-icon{background:#f79009;box-shadow:0 0 0 5px #f7900926}
+
+/* ---------- Toolbar + tabs ---------- */
+.iv-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.iv-toolbar .input-icon{min-width:240px}
+.iv-toolbar .form-control{min-height:40px;font-size:12px}
+@media(max-width:575px){.iv-toolbar{width:100%}.iv-toolbar .input-icon{flex:1 1 100%;min-width:0}}
+.iv-tabs{display:inline-flex;gap:2px;padding:3px;margin:0 0 16px;background:#f4f6f2;border:0;border-radius:12px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.iv-tabs::-webkit-scrollbar{display:none}
+.iv-tabs button{flex:0 0 auto;padding:9px 14px;border:0;border-radius:9px;background:transparent;color:#7c8980;font-size:11px;font-weight:700;white-space:nowrap}
+.iv-tabs button.active{background:#fff;color:var(--pine-900);box-shadow:0 2px 6px #18392f12;border:0}
+.iv-tabs button span{margin-left:5px;padding:2px 7px;border-radius:10px;background:#e7eee8;color:#53615a;font-size:10px}
+.iv-tabs button.active span{background:var(--pine-900);color:#fff}
+@media(max-width:575px){.iv-tabs{display:flex;width:100%}.iv-tabs button{flex:1 1 0;padding:9px 8px}}
+
+/* ---------- Tables ---------- */
+.iv-table td,.iv-table th{vertical-align:middle}
+.iv-item b{display:block;font-size:12px;color:#2b3d32}
+.iv-item small{display:block;margin-top:3px;font-size:10px;color:#9ba59e}
+.iv-qty{font:800 13px Manrope,sans-serif;color:#1d3027;font-variant-numeric:tabular-nums}
+.iv-low-row .iv-qty{color:#a56a16}
+.iv-out-row .iv-qty{color:#b85c55}
+.iv-delta{font:800 12px Manrope,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.iv-delta.up{color:#3f8558}
+.iv-delta.down{color:#b85c55}
+.iv-delta.flat{color:#78837b}
+.iv-balance{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.iv-balance i{font-size:10px;color:#a6afa8}
+.iv-notes{max-width:240px;white-space:normal!important;color:#78837b;overflow-wrap:anywhere}
+.iv-table tbody tr.iv-low-row td:first-child{box-shadow:inset 3px 0 0 #e5b563}
+.iv-table tbody tr.iv-out-row td:first-child{box-shadow:inset 3px 0 0 #d9877f}
+@media(min-width:768px) and (max-width:1199px){.iv-table{min-width:760px}}
+
+@media(max-width:767px){
+  .iv-table thead{display:none}
+  .iv-table,.iv-table tbody,.iv-table tr,.iv-table td{display:block;width:100%}
+  .iv-table tbody tr{padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(20,40,28,.04)}
+  .iv-table tbody tr.iv-low-row{border-left:4px solid #e5b563}
+  .iv-table tbody tr.iv-out-row{border-left:4px solid #d9877f}
+  .iv-table tbody tr td:first-child{box-shadow:none!important}
+  .iv-table tbody td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border:0;border-bottom:1px dashed #e6ebe5;text-align:right;white-space:normal}
+  .iv-table tbody tr td:last-child{border-bottom:0}
+  .iv-table tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.8px;color:#9aa49c;text-align:left}
+  .iv-table tbody td.iv-cell-primary{padding:2px 0 12px;border-bottom:1px solid var(--line)}
+  .iv-table tbody td.iv-cell-primary::before{display:none}
+  .iv-table tbody td.iv-cell-primary .iv-item{text-align:left}
+  .iv-table tbody td.iv-cell-action{padding:12px 0 2px}
+  .iv-table tbody td.iv-cell-action::before{display:none}
+  .iv-table tbody td.iv-cell-action .btn{width:100%;min-height:40px}
+  .iv-notes{max-width:none}
+}
+
+/* ---------- Empty states ---------- */
+.iv-empty{display:grid;justify-items:center;gap:6px;text-align:center;padding:42px 16px}
+.iv-empty-icon{width:56px;height:56px;display:grid;place-items:center;border-radius:18px;background:var(--pine-50);color:var(--pine-700);font-size:24px;margin-bottom:6px}
+.iv-empty h4{margin:0;font:800 15px Manrope,sans-serif;color:#25372d}
+.iv-empty p{margin:0 0 10px;max-width:400px;font-size:12px;line-height:1.6;color:#8a958e}
+
+/* ---------- Modal ---------- */
+.iv-modal .modal-dialog{margin:.5rem auto;max-height:calc(100% - 1rem)}
+.iv-modal .app-modal{display:flex;flex-direction:column;max-height:calc(100vh - 1rem)}
+.iv-modal .app-modal>form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.iv-modal .modal-header{flex:0 0 auto;align-items:flex-start;gap:12px}
+.iv-modal .modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.iv-modal .modal-footer{flex:0 0 auto;gap:8px}
+.iv-modal .modal-footer .btn{min-height:42px}
+.iv-modal .form-control,.iv-modal .form-select{min-height:42px;font-size:13px}
+@media(min-width:576px){.iv-modal .modal-dialog{margin:1.75rem auto;max-height:calc(100% - 3.5rem)}.iv-modal .app-modal{max-height:calc(100vh - 3.5rem)}}
+@media(max-width:575px){
+  .iv-modal .modal-dialog{margin:0;max-height:none;height:100%}
+  .iv-modal .app-modal{height:100dvh;max-height:100dvh;border-radius:0}
+  .iv-modal .modal-footer{flex-wrap:nowrap;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  .iv-modal .modal-footer .btn{flex:1 1 0}
+}
+.iv-modal .input-group-text{background:#f8faf7;border-color:#e2e8e1;color:#66756b;font-size:11px;font-weight:700}
+.iv-modal .input-group>.form-control:not(:last-child){border-radius:9px 0 0 9px}
+.iv-modal .input-group>.form-control:not(:first-child){border-radius:0 9px 9px 0}
+.iv-modal .input-group>.input-group-text:last-child{border-radius:0 9px 9px 0}
+
+/* Operation picker */
+.iv-ops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:576px){.iv-ops{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:768px){.iv-ops{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.iv-op{position:relative;margin:0;cursor:pointer}
+.iv-op input{position:absolute;opacity:0;width:1px;height:1px}
+.iv-op-body{display:grid;justify-items:start;align-content:start;gap:9px;height:100%;min-height:78px;padding:12px;background:#fff;border:1px solid var(--line-strong);border-radius:13px;transition:border-color .2s,box-shadow .2s,background .2s,transform .2s}
+.iv-op-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#f0f2ef;color:#78837b;font-size:15px;transition:background .2s,color .2s}
+.iv-op-body b{font-size:11px;line-height:1.35;color:#34453b}
+.iv-op:hover .iv-op-body{border-color:#b6c9ba;transform:translateY(-1px)}
+.iv-op[data-tone="in"] .iv-op-icon{background:#e8f2e9;color:#467858}
+.iv-op[data-tone="out"] .iv-op-icon{background:#fcebea;color:#b45c57}
+.iv-op[data-tone="adjust"] .iv-op-icon{background:#fff3df;color:#a56a16}
+.iv-op[data-tone="move"] .iv-op-icon{background:#e9f1fb;color:#426b9b}
+.iv-op[data-tone="config"] .iv-op-icon{background:#f0ebfb;color:#7663a7}
+.iv-op input:checked+.iv-op-body{border-color:#8ca991;background:#f5f9f3;box-shadow:0 0 0 3px #315b4914}
+.iv-op input:checked+.iv-op-body .iv-op-icon{background:var(--citron);color:var(--pine-950)}
+.iv-op input:focus-visible+.iv-op-body{outline:3px solid #a9d860;outline-offset:2px}
+
+.iv-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 15px;background:#f8faf7;border:1px dashed #c7d2c8;border-radius:12px;font-size:11px;color:#66756b}
+.iv-summary b{font:800 13px Manrope,sans-serif;color:var(--pine-900);overflow-wrap:anywhere}
+.iv-form-error{margin-bottom:14px}
+
+/* ---------- Toast ---------- */
+.iv-toast{position:fixed;right:22px;bottom:24px;z-index:1090;display:flex;align-items:center;gap:10px;max-width:340px;padding:12px 15px;background:var(--pine-950);color:#fff;border-radius:12px;font-size:11px;font-weight:600;box-shadow:0 14px 38px #11271f40;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .25s,transform .25s}
+.iv-toast.show{opacity:1;transform:translateY(0)}
+.iv-toast i{color:var(--citron);font-size:15px}
+@media(max-width:575px){.iv-toast{left:14px;right:14px;max-width:none;bottom:max(14px,env(safe-area-inset-bottom))}}
+
+@media(prefers-reduced-motion:reduce){.iv-page *,.iv-modal *,.iv-toast{transition:none!important;animation:none!important}}
+@media print{.iv-head .heading-actions,.iv-toolbar,.iv-tabs,.iv-cell-action{display:none!important}}
+</style>
+
+<div class="page-container iv-page">
+
+    <!-- ===================== PAGE HEADING ===================== -->
+    <div class="page-heading iv-head">
+        <div>
+            <div class="eyebrow">STOCK MANAGEMENT</div>
+            <h1>Inventory</h1>
+            <p>Track stock levels and movements for {{ outlet.name }}.</p>
+            <span class="iv-scope"><i class="bi bi-shop"></i><span>{{ outlet.name }} · Outlet stock</span></span>
+        </div>
+        <div class="heading-actions">
+            <button type="button" class="btn btn-primary-soft" id="recordMovementButton">
+                <i class="bi bi-plus-slash-minus"></i>
+                Record movement
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================== MESSAGES ===================== -->
+    {% if messages %}
+    {% for message in messages %}
+    <div class="vb-alert {% if message.tags == 'error' %}vb-alert-danger{% elif message.tags == 'warning' %}vb-alert-warning{% else %}vb-alert-success{% endif %} alert alert-dismissible fade show" role="alert">
+        <span class="vb-alert-icon">
+            <i class="bi {% if message.tags == 'error' %}bi-exclamation-lg{% elif message.tags == 'warning' %}bi-exclamation-triangle{% else %}bi-check-lg{% endif %}"></i>
+        </span>
+        <div class="vb-alert-body">
+            <strong>{% if message.tags == 'error' %}Something went wrong{% elif message.tags == 'warning' %}Please note{% else %}Done{% endif %}</strong>
+            <span>{{ message }}</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <!-- ===================== STATISTICS ===================== -->
+    <div class="stats-grid iv-stats">
+        <article class="stat-card">
+            <div class="stat-top"><span>Tracked items</span><i class="stat-icon mint bi bi-boxes"></i></div>
+            <strong id="statTotal">{{ items|length }}</strong>
+            <div class="stat-foot"><span>With inventory tracking</span></div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span>Low stock</span><i class="stat-icon amber bi bi-exclamation-triangle"></i></div>
+            <strong id="statLow">&ndash;</strong>
+            <div class="stat-foot"><span>Low, zero or not configured</span></div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span>Available</span><i class="stat-icon blue bi bi-check-circle"></i></div>
+            <strong id="statAvailable">&ndash;</strong>
+            <div class="stat-foot"><span>Healthy stock levels</span></div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span>Recent movements</span><i class="stat-icon violet bi bi-arrow-left-right"></i></div>
+            <strong>{{ movements|length }}</strong>
+            <div class="stat-foot"><span>Latest recorded activity</span></div>
+        </article>
+    </div>
+
+    <!-- ===================== CURRENT STOCK ===================== -->
+    <section class="panel">
+
+        <div class="panel-head">
+            <div>
+                <h3>Current stock</h3>
+                <p>Quantity on hand and reorder levels for {{ outlet.name }}.</p>
+            </div>
+
+            <div class="iv-toolbar">
+                <div class="input-icon">
+                    <i class="bi bi-search"></i>
+                    <input type="search" class="form-control" id="stockSearch" placeholder="Search items" aria-label="Search items">
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-tabs iv-tabs" id="stockTabs">
+            <button type="button" class="active" data-filter="all">All <span id="countAll">0</span></button>
+            <button type="button" data-filter="low">Low stock <span id="countLow">0</span></button>
+            <button type="button" data-filter="ok">Available <span id="countOk">0</span></button>
+        </div>
+
+        {% if items %}
+
+        <div class="table-responsive">
+            <table class="table app-table iv-table" id="stockTable">
+                <thead>
+                    <tr>
+                        <th>ITEM</th>
+                        <th>CURRENT STOCK</th>
+                        <th>UNIT</th>
+                        <th>REORDER LEVEL</th>
+                        <th>STATUS</th>
+                        <th class="text-end">ACTION</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr class="{% if item.is_out_of_stock %}iv-out-row{% elif item.is_low_stock %}iv-low-row{% endif %}" data-stock-row data-name="{{ item.name|lower }}" data-low="{% if item.is_low_stock or item.is_out_of_stock or item.stock_missing %}true{% else %}false{% endif %}">
+                        <td data-label="ITEM" class="iv-cell-primary">
+                            <div class="iv-item"><b>{{ item.name }}</b></div>
+                        </td>
+                        <td data-label="CURRENT STOCK">
+                            <span class="iv-qty">{% if item.stock_balance %}{{ item.stock_balance.quantity_on_hand }}{% else %}0.000{% endif %}</span>
+                        </td>
+                        <td data-label="UNIT">{{ item.stock_unit }}</td>
+                        <td data-label="REORDER LEVEL">{% if item.has_reorder_level %}{{ item.stock_balance.reorder_level }}{% else %}&mdash;{% endif %}</td>
+                        <td data-label="STATUS">
+                            {% if item.stock_missing %}<span class="badge-soft secondary">Not configured</span>
+                            {% elif item.is_out_of_stock %}<span class="badge-soft danger">Out of stock</span>
+                            {% elif item.is_low_stock %}
+                            <span class="badge-soft warning"><i class="bi bi-exclamation-triangle"></i> Low stock</span>
+                            {% else %}
+                            <span class="badge-soft success"><i class="bi bi-check-circle"></i> Available</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end iv-cell-action">
+                            <button type="button" class="btn btn-sm btn-light-soft" data-record-item="{{ item.pk }}">
+                                <i class="bi bi-plus-slash-minus"></i>
+                                Record
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="iv-empty" id="stockNoResults" hidden>
+            <span class="iv-empty-icon"><i class="bi bi-search"></i></span>
+            <h4>No matching items</h4>
+            <p>Try a different search term or switch to another tab.</p>
+        </div>
+
+        {% else %}
+
+        <div class="iv-empty">
+            <span class="iv-empty-icon"><i class="bi bi-boxes"></i></span>
+            <h4>No tracked items</h4>
+            <p>No active items have inventory tracking enabled. Enable it when creating an item.</p>
+        </div>
+
+        {% endif %}
+
+    </section>
+
+    <!-- ===================== RECENT MOVEMENTS ===================== -->
+    <section class="panel">
+
+        <div class="panel-head">
+            <div>
+                <h3>Recent stock movements</h3>
+                <p>The latest changes recorded for {{ outlet.name }}.</p>
+            </div>
+        </div>
+
+        {% if movements %}
+
+        <div class="table-responsive">
+            <table class="table app-table iv-table">
+                <thead>
+                    <tr>
+                        <th>DATE</th>
+                        <th>ITEM</th>
+                        <th>MOVEMENT</th>
+                        <th>QUANTITY</th>
+                        <th>BALANCE</th>
+                        <th>RECORDED BY</th>
+                        <th>NOTES</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for movement in movements %}
+                    <tr data-movement data-before="{{ movement.balance_before|unlocalize }}" data-after="{{ movement.balance_after|unlocalize }}">
+                        <td data-label="DATE">{{ movement.created_at|date:"d M Y, h:i A" }}</td>
+                        <td data-label="ITEM" class="iv-cell-primary"><div class="iv-item"><b>{{ movement.item.name }}</b></div></td>
+                        <td data-label="MOVEMENT"><span class="badge-soft secondary" data-move-badge data-type="{{ movement.movement_type }}">{{ movement.get_movement_type_display }}</span></td>
+                        <td data-label="QUANTITY"><span class="iv-delta flat" data-delta>{{ movement.quantity }}</span></td>
+                        <td data-label="BALANCE"><span class="iv-balance">{{ movement.balance_before }} <i class="bi bi-arrow-right"></i> <b>{{ movement.balance_after }}</b></span></td>
+                        <td data-label="RECORDED BY">{{ movement.created_by }}</td>
+                        <td data-label="NOTES" class="iv-notes">{{ movement.notes|default:"—" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+        <div class="iv-empty">
+            <span class="iv-empty-icon"><i class="bi bi-arrow-left-right"></i></span>
+            <h4>No stock movements yet</h4>
+            <p>Record opening stock or a stock in to start building the history.</p>
+        </div>
+
+        {% endif %}
+
+    </section>
+
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div><!-- /.page-container -->
+
+
+<!-- ===================== RECORD MOVEMENT MODAL ===================== -->
+<div class="modal fade iv-modal" id="movementModal" tabindex="-1" aria-labelledby="movementModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+        <div class="modal-content app-modal">
+
+            <form method="POST" action="{% url 'main:inventory_action' %}" id="inventoryForm" novalidate>
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <div>
+                        <div class="eyebrow">STOCK MANAGEMENT</div>
+                        <h5 class="modal-title" id="movementModalTitle">Record stock movement</h5>
+                        <p class="mb-0 text-muted small">Changes apply to {{ outlet.name }}.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="iv-form-error" id="inventoryError" hidden>
+                        <div class="tax-note" style="margin-top:0; background:#fcebea; border-color:#f4d3d0; color:#8b3b36;">
+                            <i class="bi bi-exclamation-triangle" style="color:#b85c55;"></i>
+                            <span id="inventoryErrorText"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+
+                        <div class="col-12">
+                            <label class="iv-label" for="inventoryItem">Item <span class="text-danger">*</span></label>
+                            <select class="form-select" name="item" id="inventoryItem" required>
+                                <option value="">Select item</option>
+                                {% for item in items %}
+                                <option value="{{ item.pk }}" data-unit="{{ item.stock_unit }}" data-qty="{% if item.stock_balance %}{{ item.stock_balance.quantity_on_hand|unlocalize }}{% else %}0{% endif %}">{{ item.name }} ({{ item.stock_unit }})</option>
+                                {% endfor %}
+                            </select>
+                            <span class="iv-hint" id="currentStockHint">Select an item to see its current stock.</span>
+                        </div>
+
+                        <div class="col-12">
+                            <span class="iv-label">Operation <span class="text-danger">*</span></span>
+                            <div class="iv-ops" id="operationList">
+                                <label class="iv-op" data-tone="in"><input type="radio" name="action" value="opening"><span class="iv-op-body"><span class="iv-op-icon"><i class="bi bi-flag"></i></span><b>Opening stock</b></span></label>
+                                <label class="iv-op" data-tone="in"><input type="radio" name="action" value="stock_in"><span class="iv-op-body"><span class="iv-op-icon"><i class="bi bi-box-arrow-in-down"></i></span><b>Stock in</b></span></label>
+                                <label class="iv-op" data-tone="out"><input type="radio" name="action" value="stock_out"><span class="iv-op-body"><span class="iv-op-icon"><i class="bi bi-box-arrow-up"></i></span><b>Stock out</b></span></label>
+                                <label class="iv-op" data-tone="adjust"><input type="radio" name="action" value="adjustment"><span class="iv-op-body"><span class="iv-op-icon"><i class="bi bi-clipboard-check"></i></span><b>Physical stock adjustment</b></span></label>
+                                <label class="iv-op" data-tone="move"><input type="radio" name="action" value="transfer"><span class="iv-op-body"><span class="iv-op-icon"><i class="bi bi-arrow-left-right"></i></span><b>Transfer to another outlet</b></span></label>
+                                <label class="iv-op" data-tone="in"><input type="radio" name="action" value="return_in"><span class="iv-op-body"><span class="iv-op-icon"><i class="bi bi-arrow-counterclockwise"></i></span><b>Customer return</b></span></label>
+                                <label class="iv-op" data-tone="out"><input type="radio" name="action" value="wastage"><span class="iv-op-body"><span class="iv-op-icon"><i class="bi bi-trash3"></i></span><b>Wastage</b></span></label>
+                                <label class="iv-op" data-tone="config"><input type="radio" name="action" value="reorder_level"><span class="iv-op-body"><span class="iv-op-icon"><i class="bi bi-bell"></i></span><b>Set reorder level</b></span></label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6" id="quantityGroup" hidden>
+                            <label class="iv-label" for="quantityInput">Quantity <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" name="quantity" id="quantityInput" min="0.001" max="99999999999.999" step="0.001" placeholder="0.000" inputmode="decimal">
+                                <span class="input-group-text unit-addon">unit</span>
+                            </div>
+                            <span class="iv-hint" id="quantityHint"></span>
+                        </div>
+
+                        <div class="col-md-6" id="physicalCountGroup" hidden>
+                            <label class="iv-label" for="physicalCountInput">Actual physical quantity <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" name="physical_count" id="physicalCountInput" min="0" max="99999999999.999" step="0.001" placeholder="0.000" inputmode="decimal">
+                                <span class="input-group-text unit-addon">unit</span>
+                            </div>
+                            <span class="iv-hint" id="physicalHint"></span>
+                        </div>
+
+                        <div class="col-md-6" id="reorderGroup" hidden>
+                            <label class="iv-label" for="reorderInput">Reorder level</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" name="reorder_level" id="reorderInput" min="0" max="99999999999.999" step="0.001" placeholder="Leave blank to clear" inputmode="decimal">
+                                <span class="input-group-text unit-addon">unit</span>
+                            </div>
+                            <span class="iv-hint">You are alerted when stock falls to this level.</span>
+                        </div>
+
+                        <div class="col-md-6" id="destinationGroup" hidden>
+                            <label class="iv-label" for="destinationSelect">Destination outlet <span class="text-danger">*</span></label>
+                            <select class="form-select" name="destination_outlet" id="destinationSelect">
+                                <option value="">Select outlet</option>
+                                {% for destination in outlets %}
+                                {% if destination.pk != outlet.pk %}
+                                <option value="{{ destination.pk }}">{{ destination.name }}</option>
+                                {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="iv-label" for="notesInput">Notes</label>
+                            <input type="text" class="form-control" name="notes" id="notesInput" maxlength="1000" placeholder="Optional reason or reference" autocomplete="off">
+                        </div>
+
+                        <div class="col-12" id="resultSummary" hidden>
+                            <div class="iv-summary">
+                                <span id="summaryLabel">New balance</span>
+                                <b id="summaryValue"></b>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-soft" id="inventorySubmit">
+                        <i class="bi bi-check2"></i>
+                        <span id="inventorySubmitLabel">Save</span>
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<div class="iv-toast" id="ivToast" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill"></i>
+    <span id="ivToastText"></span>
+</div>
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const page = document.querySelector(".iv-page");
+        if (!page) return;
+
+        // ---------- toast ----------
+        let toastTimer = null;
+        function toast(message) {
+            const el = document.getElementById("ivToast");
+            document.getElementById("ivToastText").textContent = message;
+            el.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3800);
+        }
+
+        function fmt(value) {
+            return Number(value).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+        }
+
+        // =====================================================
+        // Movements table: colour badges and signed quantity
+        // =====================================================
+        const TONES = {
+            opening: "info",
+            stock_in: "success",
+            return_in: "success",
+            transfer_in: "success",
+            stock_out: "danger",
+            sale: "danger",
+            wastage: "danger",
+            transfer_out: "danger",
+            transfer: "danger",
+            adjustment: "warning",
+            reorder_level: "secondary"
+        };
+
+        page.querySelectorAll("[data-move-badge]").forEach(function (badge) {
+            const tone = TONES[badge.dataset.type];
+            if (tone) badge.className = "badge-soft " + tone;
+        });
+
+        page.querySelectorAll("[data-movement]").forEach(function (row) {
+            const before = parseFloat(row.dataset.before);
+            const after = parseFloat(row.dataset.after);
+            const target = row.querySelector("[data-delta]");
+
+            if (!target || !Number.isFinite(before) || !Number.isFinite(after)) return;
+
+            const delta = after - before;
+
+            if (Math.abs(delta) < 0.0005) {
+                target.className = "iv-delta flat";
+                target.textContent = "0.000";
+            } else {
+                target.className = "iv-delta " + (delta > 0 ? "up" : "down");
+                target.textContent = (delta > 0 ? "+" : "−") + fmt(Math.abs(delta));
+            }
+        });
+
+        // =====================================================
+        // Current stock: counts, search, tabs
+        // =====================================================
+        const rows = Array.from(page.querySelectorAll("[data-stock-row]"));
+
+        if (rows.length) {
+            const search = document.getElementById("stockSearch");
+            const tabs = Array.from(document.querySelectorAll("#stockTabs button"));
+            const noResults = document.getElementById("stockNoResults");
+
+            const low = rows.filter(function (r) { return r.dataset.low === "true"; }).length;
+
+            document.getElementById("countAll").textContent = rows.length;
+            document.getElementById("countLow").textContent = low;
+            document.getElementById("countOk").textContent = rows.length - low;
+            document.getElementById("statLow").textContent = low;
+            document.getElementById("statAvailable").textContent = rows.length - low;
+
+            let currentFilter = "all";
+
+            function applyFilters() {
+                const query = (search.value || "").trim().toLowerCase();
+                let visible = 0;
+
+                rows.forEach(function (row) {
+                    const isLow = row.dataset.low === "true";
+                    const matchesTab =
+                        currentFilter === "all" ||
+                        (currentFilter === "low" && isLow) ||
+                        (currentFilter === "ok" && !isLow);
+                    const matchesText = query === "" || row.dataset.name.indexOf(query) !== -1;
+
+                    row.hidden = !(matchesTab && matchesText);
+                    if (!row.hidden) visible += 1;
+                });
+
+                noResults.hidden = visible !== 0;
+            }
+
+            tabs.forEach(function (tab) {
+                tab.addEventListener("click", function () {
+                    tabs.forEach(function (t) { t.classList.toggle("active", t === tab); });
+                    currentFilter = tab.dataset.filter;
+                    applyFilters();
+                });
+            });
+
+            search.addEventListener("input", applyFilters);
+        } else {
+            document.getElementById("statLow").textContent = "0";
+            document.getElementById("statAvailable").textContent = "0";
+        }
+
+        // =====================================================
+        // Record movement modal
+        // =====================================================
+        const modalElement = document.getElementById("movementModal");
+        const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+
+        const form = document.getElementById("inventoryForm");
+        const itemSelect = document.getElementById("inventoryItem");
+        const operations = Array.from(form.querySelectorAll('input[name="action"]'));
+        const submitButton = document.getElementById("inventorySubmit");
+        const submitLabel = document.getElementById("inventorySubmitLabel");
+
+        const quantityGroup = document.getElementById("quantityGroup");
+        const physicalCountGroup = document.getElementById("physicalCountGroup");
+        const reorderGroup = document.getElementById("reorderGroup");
+        const destinationGroup = document.getElementById("destinationGroup");
+
+        const quantityInput = document.getElementById("quantityInput");
+        const physicalCountInput = document.getElementById("physicalCountInput");
+        const destinationInput = document.getElementById("destinationSelect");
+
+        const currentStockHint = document.getElementById("currentStockHint");
+        const quantityHint = document.getElementById("quantityHint");
+        const physicalHint = document.getElementById("physicalHint");
+        const resultSummary = document.getElementById("resultSummary");
+        const summaryLabel = document.getElementById("summaryLabel");
+        const summaryValue = document.getElementById("summaryValue");
+
+        const errorBox = document.getElementById("inventoryError");
+        const errorText = document.getElementById("inventoryErrorText");
+
+        function currentAction() {
+            const checked = operations.find(function (r) { return r.checked; });
+            return checked ? checked.value : "";
+        }
+
+        function selectedItem() {
+            const option = itemSelect.options[itemSelect.selectedIndex];
+            if (!option || !option.value) return null;
+
+            const qty = parseFloat(option.dataset.qty);
+
+            return {
+                unit: option.dataset.unit || "",
+                qty: Number.isFinite(qty) ? qty : 0
+            };
+        }
+
+        function showError(message) {
+            errorText.textContent = message;
+            errorBox.hidden = false;
+            modalElement.querySelector(".modal-body").scrollTop = 0;
+        }
+
+        function clearError() {
+            errorBox.hidden = true;
+            errorText.textContent = "";
+        }
+
+        function updateUnits() {
+            const item = selectedItem();
+            const unit = item && item.unit ? item.unit : "unit";
+
+            modalElement.querySelectorAll(".unit-addon").forEach(function (el) { el.textContent = unit; });
+
+            if (item) {
+                currentStockHint.textContent = "Current stock: " + fmt(item.qty) + " " + item.unit;
+                currentStockHint.className = "iv-hint is-ok";
+            } else {
+                currentStockHint.textContent = "Select an item to see its current stock.";
+                currentStockHint.className = "iv-hint";
+            }
+        }
+
+        function updatePreview() {
+            const item = selectedItem();
+            const action = currentAction();
+
+            quantityHint.textContent = "";
+            quantityHint.className = "iv-hint";
+            physicalHint.textContent = "";
+            physicalHint.className = "iv-hint";
+            resultSummary.hidden = true;
+
+            if (!item) return;
+
+            const qty = parseFloat(quantityInput.value);
+            const actual = parseFloat(physicalCountInput.value);
+
+            if (action === "adjustment" && Number.isFinite(actual)) {
+                const diff = actual - item.qty;
+
+                physicalHint.textContent = "System stock: " + fmt(item.qty) + " " + item.unit;
+
+                summaryLabel.textContent = diff === 0 ? "No change needed" : (diff > 0 ? "Stock will increase by" : "Stock will decrease by");
+                summaryValue.textContent = fmt(Math.abs(diff)) + " " + item.unit + " (new balance " + fmt(actual) + ")";
+                resultSummary.hidden = false;
+                return;
+            }
+
+            if (!Number.isFinite(qty) || qty <= 0) return;
+
+            const adds = ["opening", "stock_in", "return_in"].indexOf(action) !== -1;
+            const removes = ["stock_out", "wastage", "transfer"].indexOf(action) !== -1;
+
+            if (removes && qty > item.qty) {
+                quantityHint.textContent = "This is more than the current stock (" + fmt(item.qty) + " " + item.unit + ").";
+                quantityHint.className = "iv-hint is-warn";
+            }
+
+            if (action === "opening") {
+                summaryLabel.textContent = "Opening balance will be";
+                summaryValue.textContent = fmt(qty) + " " + item.unit;
+                resultSummary.hidden = false;
+            } else if (adds || removes) {
+                const next = adds ? item.qty + qty : item.qty - qty;
+
+                summaryLabel.textContent = "New balance";
+                summaryValue.textContent = fmt(next) + " " + item.unit;
+                resultSummary.hidden = false;
+            }
+        }
+
+        function updateInventoryFields() {
+            const value = currentAction();
+
+            const isAdjustment = value === "adjustment";
+            const isTransfer = value === "transfer";
+            const isReorder = value === "reorder_level";
+            const hasAction = value !== "";
+
+            quantityGroup.hidden = !hasAction || isAdjustment || isReorder;
+            physicalCountGroup.hidden = !isAdjustment;
+            reorderGroup.hidden = !isReorder;
+            destinationGroup.hidden = !isTransfer;
+
+            quantityInput.required = hasAction && !isAdjustment && !isReorder;
+            physicalCountInput.required = isAdjustment;
+            destinationInput.required = isTransfer;
+
+            updatePreview();
+        }
+
+        operations.forEach(function (radio) { radio.addEventListener("change", updateInventoryFields); });
+        itemSelect.addEventListener("change", function () { updateUnits(); updatePreview(); });
+        quantityInput.addEventListener("input", updatePreview);
+        physicalCountInput.addEventListener("input", updatePreview);
+
+        function resetModal(itemId) {
+            form.reset();
+            clearError();
+
+            if (itemId) itemSelect.value = String(itemId);
+
+            submitButton.disabled = false;
+            submitLabel.textContent = "Save";
+
+            updateUnits();
+            updateInventoryFields();
+        }
+
+        function openModal(itemId) {
+            resetModal(itemId);
+            modal.show();
+        }
+
+        document.getElementById("recordMovementButton").addEventListener("click", function () { openModal(null); });
+
+        page.addEventListener("click", function (event) {
+            const button = event.target.closest("[data-record-item]");
+            if (button) openModal(button.dataset.recordItem);
+        });
+
+        modalElement.addEventListener("shown.bs.modal", function () {
+            if (itemSelect.value) {
+                const firstOperation = operations[0];
+                if (firstOperation) firstOperation.focus();
+            } else {
+                itemSelect.focus();
+            }
+        });
+
+        form.addEventListener("submit", function (event) {
+            clearError();
+
+            if (!itemSelect.value) {
+                event.preventDefault();
+                showError("Select an item.");
+                itemSelect.focus();
+                return;
+            }
+
+            if (!currentAction()) {
+                event.preventDefault();
+                showError("Choose an operation.");
+                return;
+            }
+
+            if (!form.reportValidity()) {
+                event.preventDefault();
+                return;
+            }
+
+            // Prevent duplicate submissions (double clicks on slow connections).
+            submitButton.disabled = true;
+            submitLabel.textContent = "Saving…";
+        });
+
+        resetModal(null);
+    });
+</script>
+
+{% endblock content %}

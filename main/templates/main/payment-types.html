@@ -1,0 +1,609 @@
+{% extends 'main/base.html' %}
+{% block title %}Payment methods | VersaBill{% endblock %}
+{% block content %}
+
+<style>
+    /* =====================================================================
+       Payment methods (pm-*) — built on the VersaBill tokens in globals.css
+       ===================================================================== */
+
+    [hidden] { display: none !important; }
+
+    .pm-label { display: block; margin: 0 0 7px; font-size: 10px; font-weight: 700; color: #66756b; }
+    .pm-hint { display: block; margin-top: 6px; font-size: 9px; color: var(--muted); }
+
+    /* ---------- Summary cards ---------- */
+    .stats-grid.pm-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 0; }
+    .pm-stats .stat-card > strong { margin: 11px 0 0; }
+
+    /* ---------- Messages ---------- */
+    .vb-alert { display: flex; align-items: center; gap: 14px; padding: 14px 48px 14px 16px; border: 1px solid transparent; border-left-width: 4px; border-radius: 14px; box-shadow: 0 6px 18px #101e1a0f; }
+    .vb-alert-icon { flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; font-size: 1.1rem; color: #fff; }
+    .vb-alert-body { display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+    .vb-alert-body strong { font-size: 12px; }
+    .vb-alert-body span { font-size: 11px; opacity: .85; }
+    .vb-alert .btn-close { top: 50%; transform: translateY(-50%); padding: 0; right: 16px; }
+    .vb-alert-success { background: linear-gradient(90deg, #ecfdf3, #f6fffa); border-color: #abefc6; border-left-color: #12b76a; color: #054f31; }
+    .vb-alert-success .vb-alert-icon { background: #12b76a; box-shadow: 0 0 0 5px #12b76a26; }
+    .vb-alert-danger { background: linear-gradient(90deg, #fef3f2, #fffafa); border-color: #fecdca; border-left-color: #f04438; color: #7a271a; }
+    .vb-alert-danger .vb-alert-icon { background: #f04438; box-shadow: 0 0 0 5px #f0443826; }
+    .vb-alert-warning { background: linear-gradient(90deg, #fffaeb, #fffdf6); border-color: #fedf89; border-left-color: #f79009; color: #7a2e0e; }
+    .vb-alert-warning .vb-alert-icon { background: #f79009; box-shadow: 0 0 0 5px #f7900926; }
+
+    /* ---------- Panel toolbar ---------- */
+    .pm-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pm-toolbar .input-icon { min-width: 220px; }
+    .pm-tabs { padding: 0; margin-bottom: 18px; }
+    .pm-tabs button span { transition: background .2s, color .2s; }
+    .pm-tabs button.active span { background: var(--pine-900); color: #fff; }
+
+    /* ---------- Method cards ---------- */
+    .pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .pm-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; min-width: 0; transition: transform .2s, box-shadow .2s, border-color .2s; animation: fadeUp .4s both; }
+    .pm-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: #cbd9ce; }
+    .pm-card.is-inactive { background: #fafbf9; }
+    .pm-card.is-inactive .pm-icon { filter: grayscale(.85); opacity: .7; }
+    .pm-card.is-inactive h4 { color: #7c8980; }
+    .pm-card[hidden] { display: none; }
+    .pm-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .pm-card-copy { display: grid; gap: 5px; min-width: 0; }
+    .pm-card-copy h4 { margin: 0; font: 800 13px/1.3 Manrope, sans-serif; letter-spacing: -.3px; color: #1d3027; overflow-wrap: anywhere; }
+    .pm-card-copy small { font-size: 10px; color: #8a958e; }
+    .pm-card-foot { margin-top: auto; padding-top: 12px; border-top: 1px dashed var(--line-strong); }
+    .pm-card-foot .btn { width: 100%; }
+
+    /* Category icon tiles (shared by cards and the modal picker) */
+    .pm-icon, .pm-cat-icon { flex: 0 0 auto; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; font-size: 19px; background: #f0f2ef; color: #78837b; transition: background .2s, color .2s; }
+    [data-category="cash"] .pm-icon,    [data-category="cash"] .pm-cat-icon    { background: #e8f2e9; color: #467858; }
+    [data-category="upi"] .pm-icon,     [data-category="upi"] .pm-cat-icon     { background: #e9f1fb; color: #426b9b; }
+    [data-category="card"] .pm-icon,    [data-category="card"] .pm-cat-icon    { background: #f0ebfb; color: #7663a7; }
+    [data-category="bank"] .pm-icon,    [data-category="bank"] .pm-cat-icon    { background: #fff3df; color: #a56a16; }
+    [data-category="cheque"] .pm-icon,  [data-category="cheque"] .pm-cat-icon  { background: #eaf0ee; color: #4f6f65; }
+    [data-category="wallet"] .pm-icon,  [data-category="wallet"] .pm-cat-icon  { background: #fcebea; color: #b45c57; }
+    [data-category="voucher"] .pm-icon, [data-category="voucher"] .pm-cat-icon { background: #fff0e5; color: #b67752; }
+
+    /* ---------- Empty / no results ---------- */
+    .pm-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 38px 16px; }
+    .pm-empty-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 16px; background: var(--pine-50); color: var(--pine-700); font-size: 24px; margin-bottom: 6px; }
+    .pm-empty h4 { margin: 0; font: 800 14px Manrope, sans-serif; color: #25372d; }
+    .pm-empty p { margin: 0 0 10px; max-width: 380px; font-size: 11px; line-height: 1.6; color: #8a958e; }
+
+    /* ---------- Modal ---------- */
+    .pm-modal .modal-dialog { margin: .5rem auto; max-height: calc(100% - 1rem); }
+    .pm-modal .app-modal { display: flex; flex-direction: column; max-height: calc(100vh - 1rem); }
+    .pm-modal .app-modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .pm-modal .modal-header { flex: 0 0 auto; }
+    .pm-modal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .pm-modal .modal-footer { flex: 0 0 auto; }
+    @media (min-width: 576px) {
+        .pm-modal .modal-dialog { margin: 1.75rem auto; max-height: calc(100% - 3.5rem); }
+        .pm-modal .app-modal { max-height: calc(100vh - 3.5rem); }
+    }
+
+    .pm-name-row { position: relative; }
+    .pm-counter { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font-size: 9px; color: #a0aaa2; pointer-events: none; }
+    .pm-name-row .form-control { padding-right: 52px; }
+
+    .pm-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 9px; }
+    .pm-cat { position: relative; margin: 0; cursor: pointer; }
+    .pm-cat input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .pm-cat-body { display: grid; justify-items: center; gap: 7px; padding: 12px 6px 10px; text-align: center; background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; transition: border-color .2s, box-shadow .2s, background .2s, transform .2s; }
+    .pm-cat-body b { font-size: 10px; color: #34453b; }
+    .pm-cat:hover .pm-cat-body { border-color: #b6c9ba; transform: translateY(-1px); }
+    .pm-cat input:checked + .pm-cat-body { border-color: #8ca991; background: #f5f9f3; box-shadow: 0 0 0 3px #315b4910; }
+    .pm-cat input:focus-visible + .pm-cat-body { outline: 3px solid #a9d860; outline-offset: 2px; }
+    .pm-cat .pm-tick { position: absolute; top: 7px; right: 7px; font-size: 12px; color: var(--pine-700); opacity: 0; transform: scale(.6); transition: .2s; }
+    .pm-cat input:checked ~ .pm-tick { opacity: 1; transform: scale(1); }
+
+    .pm-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 14px; background: #fcfcfd; border: 1px solid var(--line); border-radius: 12px; margin: 0; cursor: pointer; }
+    .pm-switch-row > div { display: grid; gap: 4px; min-width: 0; }
+    .pm-switch-row b { font-size: 10px; color: #34453b; }
+    .pm-switch-row small { font-size: 9px; color: #9ba59e; }
+    .pm-switch-row .form-check-input { margin: 0; float: none; flex: 0 0 auto; }
+
+    /* ---------- Toast ---------- */
+    .pm-toast { position: fixed; right: 22px; bottom: 24px; z-index: 1090; display: flex; align-items: center; gap: 10px; max-width: 340px; padding: 12px 15px; background: var(--pine-950); color: #fff; border-radius: 12px; font-size: 11px; font-weight: 600; box-shadow: 0 14px 38px #11271f40; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .25s, transform .25s; }
+    .pm-toast.show { opacity: 1; transform: translateY(0); }
+    .pm-toast i { color: var(--citron); font-size: 15px; }
+
+    /* ---------- Small screens ---------- */
+    .pm-page .panel-head { flex-wrap: wrap; }
+    @media (max-width: 767px) {
+        .pm-toolbar { width: 100%; }
+        .pm-toolbar .input-icon { flex: 1 1 100%; min-width: 0; }
+        .pm-toolbar .btn { flex: 1 1 100%; }
+        .pm-grid { grid-template-columns: 1fr; gap: 10px; }
+        .pm-card { flex-direction: row; flex-wrap: wrap; align-items: center; }
+        .pm-card-top { flex: 1 1 auto; align-items: center; }
+        .pm-card-foot { flex: 1 1 100%; margin-top: 0; }
+    }
+    @media (max-width: 575px) {
+        .pm-toast { left: 14px; right: 14px; max-width: none; bottom: 14px; }
+        .pm-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+</style>
+
+<div class="page-container pm-page">
+
+    <!-- ===================== PAGE HEADING ===================== -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">CONFIGURATION</div>
+            <h1>Payment methods</h1>
+            <p>Manage the payment options available when collecting payments from your customers.</p>
+        </div>
+        <div class="heading-actions">
+            <button type="button" class="btn btn-primary-soft" id="addPaymentTypeBtn">
+                <i class="bi bi-plus-lg"></i>
+                Add method
+            </button>
+        </div>
+    </div>
+
+    <div class="settings-layout">
+
+        <!-- ===================== SETTINGS NAVIGATION ===================== -->
+        <aside class="settings-nav">
+            <span>SETTINGS</span>
+            {% with current=request.resolver_match.url_name %}
+            {% if membership.role.code == "owner" %}
+            <a class="side-link{% if current == 'organisation-settings' %} active{% endif %}" href="{% url 'main:organisation-settings' %}"{% if current == 'organisation-settings' %} aria-current="page"{% endif %}><i class="bi bi-buildings"></i> Organisation settings</a>
+            {% endif %}
+            <a class="side-link{% if current == 'store-settings' %} active{% endif %}" href="{% url 'main:store-settings' %}"{% if current == 'store-settings' %} aria-current="page"{% endif %}><i class="bi bi-shop"></i> Outlet profile</a>
+            <a class="side-link{% if current == 'tax' %} active{% endif %}" href="{% url 'main:tax' %}"{% if current == 'tax' %} aria-current="page"{% endif %}><i class="bi bi-percent"></i> Tax configuration</a>
+            <a class="side-link{% if current == 'print-settings' %} active{% endif %}" href="{% url 'main:print-settings' %}"{% if current == 'print-settings' %} aria-current="page"{% endif %}><i class="bi bi-printer"></i> Print preferences</a>
+            <a class="side-link{% if current == 'payment-types' %} active{% endif %}" href="{% url 'main:payment-types' %}"{% if current == 'payment-types' %} aria-current="page"{% endif %}><i class="bi bi-wallet2"></i> Payment methods</a>
+            <a class="side-link{% if current == 'delivery' %} active{% endif %}" href="{% url 'main:delivery' %}"{% if current == 'delivery' %} aria-current="page"{% endif %}><i class="bi bi-bicycle"></i> Delivery setup</a>
+            <a class="side-link{% if current == 'notifications' %} active{% endif %}" href="{% url 'main:notifications' %}"{% if current == 'notifications' %} aria-current="page"{% endif %}><i class="bi bi-bell"></i> Notifications</a>
+            {% endwith %}
+        </aside>
+
+        <!-- ===================== SETTINGS CONTENT ===================== -->
+        <div class="settings-content">
+
+            <!-- ---------- Messages ---------- -->
+            {% if messages %}
+            {% for message in messages %}
+            <div class="vb-alert {% if message.tags == 'error' %}vb-alert-danger{% elif message.tags == 'warning' %}vb-alert-warning{% else %}vb-alert-success{% endif %} alert alert-dismissible fade show" role="alert">
+                <span class="vb-alert-icon">
+                    <i class="bi {% if message.tags == 'error' %}bi-exclamation-lg{% elif message.tags == 'warning' %}bi-exclamation-triangle{% else %}bi-check-lg{% endif %}"></i>
+                </span>
+                <div class="vb-alert-body">
+                    <strong>{% if message.tags == 'error' %}Something went wrong{% elif message.tags == 'warning' %}Please note{% else %}Done{% endif %}</strong>
+                    <span>{{ message }}</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+            {% endif %}
+
+            <!-- ---------- Summary ---------- -->
+            <div class="stats-grid pm-stats">
+                <article class="stat-card">
+                    <div class="stat-top"><span>Total methods</span><i class="stat-icon mint bi bi-wallet2"></i></div>
+                    <strong id="statTotal">{{ payment_types|length }}</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Active</span><i class="stat-icon blue bi bi-check-circle"></i></div>
+                    <strong id="statActive">&ndash;</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Inactive</span><i class="stat-icon amber bi bi-pause-circle"></i></div>
+                    <strong id="statInactive">&ndash;</strong>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>Categories</span><i class="stat-icon violet bi bi-grid"></i></div>
+                    <strong id="statCategories">&ndash;</strong>
+                </article>
+            </div>
+
+            <!-- ---------- Shared note ---------- -->
+            <div class="security-note" style="margin-top:0;">
+                <span class="security-note-icon"><i class="bi bi-diagram-3"></i></span>
+                <div>
+                    <b>Shared across all outlets</b>
+                    <p>Payment methods configured here are available at every outlet of your organisation.</p>
+                </div>
+            </div>
+
+            <!-- ==========================================
+                 PAYMENT METHODS
+            =========================================== -->
+            <section class="panel">
+
+                <div class="panel-head table-panel-head">
+                    <div>
+                        <h3>Accepted payment methods</h3>
+                        <p>Enable the payment options your business accepts.</p>
+                    </div>
+
+                    <div class="pm-toolbar">
+                        <div class="input-icon">
+                            <i class="bi bi-search"></i>
+                            <input type="search" class="form-control" id="paymentSearch" placeholder="Search methods" aria-label="Search payment methods">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="filter-tabs pm-tabs" id="paymentTabs">
+                    <button type="button" class="active" data-filter="all">All <span id="countAll">0</span></button>
+                    <button type="button" data-filter="active">Active <span id="countActive">0</span></button>
+                    <button type="button" data-filter="inactive">Inactive <span id="countInactive">0</span></button>
+                </div>
+
+                {% if payment_types %}
+
+                <div class="pm-grid" id="paymentGrid">
+                    {% for payment_type in payment_types %}
+                    <article class="pm-card{% if not payment_type.is_active %} is-inactive{% endif %}" data-payment-id="{{ payment_type.pk }}" data-payment-name="{{ payment_type.name }}" data-payment-category="{{ payment_type.category }}" data-upi-id="{{ payment_type.upi_id }}" data-category="{{ payment_type.category }}" data-active="{% if payment_type.is_active %}true{% else %}false{% endif %}" data-category-label="{{ payment_type.get_category_display }}">
+
+                        <div class="pm-card-top">
+                            <span class="pm-icon">
+                                {% if payment_type.category == 'upi' %}
+                                <i class="bi bi-qr-code"></i>
+                                {% elif payment_type.category == 'cash' %}
+                                <i class="bi bi-cash-stack"></i>
+                                {% elif payment_type.category == 'card' %}
+                                <i class="bi bi-credit-card"></i>
+                                {% elif payment_type.category == 'bank' %}
+                                <i class="bi bi-bank"></i>
+                                {% elif payment_type.category == 'cheque' %}
+                                <i class="bi bi-file-earmark-text"></i>
+                                {% elif payment_type.category == 'wallet' %}
+                                <i class="bi bi-wallet2"></i>
+                                {% elif payment_type.category == 'voucher' %}
+                                <i class="bi bi-gift"></i>
+                                {% else %}
+                                <i class="bi bi-currency-rupee"></i>
+                                {% endif %}
+                            </span>
+
+                            {% if payment_type.is_active %}
+                            <span class="badge-soft success"><i class="bi bi-check-circle"></i> Active</span>
+                            {% else %}
+                            <span class="badge-soft secondary"><i class="bi bi-dash-circle"></i> Inactive</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="pm-card-copy">
+                            <h4>{{ payment_type.name }}</h4>
+                            <small>{{ payment_type.get_category_display }}</small>
+                            {% if payment_type.category == 'upi' %}
+                                <small class="text-break">{{ payment_type.upi_id|default:"UPI ID required for POS QR" }}</small>
+                                {% if payment_type.is_active and payment_type.upi_id and not payment_type.pos_provider_connected %}
+                                <small>Cashier confirms receipt at POS.</small>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+
+                        <div class="pm-card-foot">
+                            <button type="button" class="btn btn-light-soft pm-edit">
+                                <i class="bi bi-pencil-square"></i>
+                                Edit
+                            </button>
+                        </div>
+
+                    </article>
+                    {% endfor %}
+                </div>
+
+                <div class="pm-empty" id="paymentNoResults" hidden>
+                    <span class="pm-empty-icon"><i class="bi bi-search"></i></span>
+                    <h4>No matching methods</h4>
+                    <p>Try a different search term or switch to another tab.</p>
+                </div>
+
+                {% else %}
+
+                <div class="pm-empty">
+                    <span class="pm-empty-icon"><i class="bi bi-credit-card"></i></span>
+                    <h4>No payment methods found</h4>
+                    <p>Add the payment methods your outlets accept, such as cash, UPI and cards.</p>
+                    <button type="button" class="btn btn-primary-soft" id="addPaymentTypeEmptyBtn">
+                        <i class="bi bi-plus-lg"></i>
+                        Add method
+                    </button>
+                </div>
+
+                {% endif %}
+
+            </section>
+
+            <!-- ---------- Guidance ---------- -->
+            <div class="tax-note" style="margin-top:0;">
+                <i class="bi bi-lightbulb"></i>
+                <span>
+                    Only activate the payment methods your business currently accepts.
+                    Inactive methods are not available for new POS payments, but past bills that used them stay unchanged.
+                </span>
+            </div>
+
+        </div>
+    </div>
+
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div><!-- /.page-container -->
+
+
+<!-- ===================== ADD / EDIT MODAL ===================== -->
+<div class="modal fade pm-modal" id="paymentTypeModal" tabindex="-1" aria-labelledby="paymentModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">PAYMENT METHODS</div>
+                    <h5 class="modal-title" id="paymentModalTitle">Add payment method</h5>
+                    <p class="mb-0 text-muted small">Configure a payment option for your organisation.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form id="paymentTypeForm" method="POST" action="{% url 'main:payment-types' %}" data-authenticator-form novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="action" id="paymentAction" value="create_payment_type">
+                <input type="hidden" name="payment_id" id="paymentId" value="">
+
+                <div class="modal-body">
+                    <div class="row g-3">
+
+                        <div class="col-12">
+                            <label class="pm-label" for="paymentTypeName">Method name</label>
+                            <div class="pm-name-row">
+                                <input type="text" class="form-control" id="paymentTypeName" name="name" maxlength="80" placeholder="e.g. UPI, Cash, Credit card" autocomplete="off">
+                                <span class="pm-counter" id="paymentNameCounter">0/80</span>
+                            </div>
+                            <span class="pm-hint">Use a name your staff can recognise at a glance.</span>
+                        </div>
+
+                        <div class="col-12">
+                            <span class="pm-label">Category</span>
+                            <div class="pm-cats" id="paymentCategories">
+                                <label class="pm-cat" data-category="cash"><input type="radio" name="category" value="cash"><span class="pm-cat-body"><span class="pm-cat-icon"><i class="bi bi-cash-stack"></i></span><b>Cash</b></span><i class="bi bi-check-circle-fill pm-tick"></i></label>
+                                <label class="pm-cat" data-category="upi"><input type="radio" name="category" value="upi"><span class="pm-cat-body"><span class="pm-cat-icon"><i class="bi bi-qr-code"></i></span><b>UPI</b></span><i class="bi bi-check-circle-fill pm-tick"></i></label>
+                                <label class="pm-cat" data-category="card"><input type="radio" name="category" value="card"><span class="pm-cat-body"><span class="pm-cat-icon"><i class="bi bi-credit-card"></i></span><b>Card</b></span><i class="bi bi-check-circle-fill pm-tick"></i></label>
+                                <label class="pm-cat" data-category="bank"><input type="radio" name="category" value="bank"><span class="pm-cat-body"><span class="pm-cat-icon"><i class="bi bi-bank"></i></span><b>Bank transfer</b></span><i class="bi bi-check-circle-fill pm-tick"></i></label>
+                                <label class="pm-cat" data-category="cheque"><input type="radio" name="category" value="cheque"><span class="pm-cat-body"><span class="pm-cat-icon"><i class="bi bi-file-earmark-text"></i></span><b>Cheque</b></span><i class="bi bi-check-circle-fill pm-tick"></i></label>
+                                <label class="pm-cat" data-category="wallet"><input type="radio" name="category" value="wallet"><span class="pm-cat-body"><span class="pm-cat-icon"><i class="bi bi-wallet2"></i></span><b>Wallet</b></span><i class="bi bi-check-circle-fill pm-tick"></i></label>
+                                <label class="pm-cat" data-category="voucher"><input type="radio" name="category" value="voucher"><span class="pm-cat-body"><span class="pm-cat-icon"><i class="bi bi-gift"></i></span><b>Gift voucher</b></span><i class="bi bi-check-circle-fill pm-tick"></i></label>
+                                <label class="pm-cat" data-category="other"><input type="radio" name="category" value="other"><span class="pm-cat-body"><span class="pm-cat-icon"><i class="bi bi-currency-rupee"></i></span><b>Other</b></span><i class="bi bi-check-circle-fill pm-tick"></i></label>
+                            </div>
+                        </div>
+
+                        <div class="col-12" id="paymentUpiField" hidden>
+                            <label class="pm-label" for="paymentUpiId">UPI ID</label>
+                            <input type="text" class="form-control" id="paymentUpiId" name="upi_id"
+                                   maxlength="100" placeholder="e.g. yourshop@okaxis" autocomplete="off"
+                                   autocapitalize="none" spellcheck="false" aria-describedby="paymentUpiHint" disabled>
+                            <span class="pm-hint" id="paymentUpiHint">POS uses this ID to generate an amount-specific QR.</span>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="pm-switch-row" for="paymentTypeActive">
+                                <div>
+                                    <b>Status</b>
+                                    <small>Inactive methods do not appear during new POS payments.</small>
+                                </div>
+                                <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="paymentTypeActive" name="is_active" checked></div>
+                            </label>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="tax-note" style="margin-top:0;">
+                                <i class="bi bi-info-circle"></i>
+                                <span>Changes to payment methods apply across all outlets.</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-soft" id="savePaymentTypeBtn" disabled>
+                        <i class="bi bi-check2"></i>
+                        Save method
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<div class="pm-toast" id="pmToast" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill"></i>
+    <span id="pmToastText"></span>
+</div>
+
+<script>
+    // Set to true once the add/edit POST view exists. Until then the form
+    // only validates and shows a message, and nothing is submitted.
+    const PAYMENT_BACKEND_READY = true;
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const page = document.querySelector(".pm-page");
+        if (!page) return;
+
+        const $ = (selector) => page.querySelector(selector);
+        const $$ = (selector) => Array.from(page.querySelectorAll(selector));
+
+        const modalEl = document.getElementById("paymentTypeModal");
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+        const form = document.getElementById("paymentTypeForm");
+        const modalTitle = document.getElementById("paymentModalTitle");
+        const actionInput = document.getElementById("paymentAction");
+        const idInput = document.getElementById("paymentId");
+        const nameInput = document.getElementById("paymentTypeName");
+        const upiField = document.getElementById("paymentUpiField");
+        const upiInput = document.getElementById("paymentUpiId");
+        const counter = document.getElementById("paymentNameCounter");
+        const activeInput = document.getElementById("paymentTypeActive");
+        const saveButton = document.getElementById("savePaymentTypeBtn");
+        const radios = Array.from(modalEl.querySelectorAll('input[name="category"]'));
+
+        // ---------- toast ----------
+        let toastTimer = null;
+        function toast(message) {
+            const el = document.getElementById("pmToast");
+            document.getElementById("pmToastText").textContent = message;
+            el.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3500);
+        }
+        {% if messages %}
+            {% for message in messages %}
+                toast("{{ message|escapejs }}");
+            {% endfor %}
+        {% endif %}
+
+        // ---------- modal form ----------
+        function selectedCategory() {
+            const checked = radios.find(function (r) { return r.checked; });
+            return checked ? checked.value : "";
+        }
+
+        function validate() {
+            counter.textContent = nameInput.value.length + "/80";
+            const category = selectedCategory();
+            const isUpi = category === "upi";
+            upiField.hidden = !isUpi;
+            upiInput.disabled = !isUpi;
+            upiInput.required = isUpi;
+            saveButton.disabled = !nameInput.value.trim() || !category
+                || (isUpi && !upiInput.value.trim());
+        }
+
+        function openModal(mode, data) {
+            if (mode === "edit" && data) {
+                modalTitle.textContent = "Edit payment method";
+                actionInput.value = "update_payment_type";
+                idInput.value = data.id;
+                nameInput.value = data.name;
+                upiInput.value = data.upiId;
+                radios.forEach(function (r) { r.checked = r.value === data.category; });
+                activeInput.checked = data.active;
+            } else {
+                modalTitle.textContent = "Add payment method";
+                actionInput.value = "create_payment_type";
+                idInput.value = "";
+                nameInput.value = "";
+                upiInput.value = "";
+                radios.forEach(function (r) { r.checked = false; });
+                activeInput.checked = true;
+            }
+            validate();
+            modal.show();
+        }
+
+        modalEl.addEventListener("shown.bs.modal", function () { nameInput.focus(); });
+
+        nameInput.addEventListener("input", validate);
+        upiInput.addEventListener("input", validate);
+        radios.forEach(function (r) { r.addEventListener("change", validate); });
+
+        form.addEventListener("submit", function (event) {
+            if (nameInput.value.trim() === "" || selectedCategory() === "") {
+                event.preventDefault();
+                toast("Enter a name and choose a category.");
+                return;
+            }
+            if (selectedCategory() === "upi" && !/^[A-Za-z0-9][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*$/.test(upiInput.value.trim())) {
+                event.preventDefault();
+                toast("Enter a valid UPI ID, such as yourshop@okaxis.");
+                upiInput.focus();
+                return;
+            }
+            if (!PAYMENT_BACKEND_READY) {
+                event.preventDefault();
+                toast("Saving will be enabled once the backend is connected.");
+            }
+        });
+
+        // ---------- open buttons ----------
+        const addButton = document.getElementById("addPaymentTypeBtn");
+        if (addButton) addButton.addEventListener("click", function () { openModal("add"); });
+
+        const addEmptyButton = document.getElementById("addPaymentTypeEmptyBtn");
+        if (addEmptyButton) addEmptyButton.addEventListener("click", function () { openModal("add"); });
+
+        $$(".pm-edit").forEach(function (button) {
+            button.addEventListener("click", function () {
+                const card = button.closest(".pm-card");
+                openModal("edit", {
+                    id: card.dataset.paymentId,
+                    name: card.dataset.paymentName,
+                    category: card.dataset.paymentCategory,
+                    upiId: card.dataset.upiId,
+                    active: card.dataset.active === "true"
+                });
+            });
+        });
+
+        // ---------- counts, search and tabs ----------
+        const cards = $$(".pm-card");
+        const tabs = $$("#paymentTabs button");
+        const search = document.getElementById("paymentSearch");
+        const noResults = document.getElementById("paymentNoResults");
+        let currentFilter = "all";
+
+        function updateCounts() {
+            const active = cards.filter(function (c) { return c.dataset.active === "true"; }).length;
+            const categories = new Set(cards.map(function (c) { return c.dataset.category; }));
+
+            document.getElementById("countAll").textContent = cards.length;
+            document.getElementById("countActive").textContent = active;
+            document.getElementById("countInactive").textContent = cards.length - active;
+
+            document.getElementById("statTotal").textContent = cards.length;
+            document.getElementById("statActive").textContent = active;
+            document.getElementById("statInactive").textContent = cards.length - active;
+            document.getElementById("statCategories").textContent = categories.size;
+        }
+
+        function applyFilters() {
+            const query = (search ? search.value : "").trim().toLowerCase();
+            let visible = 0;
+
+            cards.forEach(function (card) {
+                const isActive = card.dataset.active === "true";
+                const matchesTab =
+                    currentFilter === "all" ||
+                    (currentFilter === "active" && isActive) ||
+                    (currentFilter === "inactive" && !isActive);
+                const text = (card.dataset.paymentName + " " + card.dataset.categoryLabel).toLowerCase();
+                const show = matchesTab && (query === "" || text.indexOf(query) !== -1);
+
+                card.hidden = !show;
+                if (show) visible += 1;
+            });
+
+            if (noResults) noResults.hidden = visible !== 0 || cards.length === 0;
+        }
+
+        tabs.forEach(function (tab) {
+            tab.addEventListener("click", function () {
+                tabs.forEach(function (t) { t.classList.toggle("active", t === tab); });
+                currentFilter = tab.dataset.filter;
+                applyFilters();
+            });
+        });
+
+        if (search) search.addEventListener("input", applyFilters);
+
+        updateCounts();
+        applyFilters();
+    });
+</script>
+
+{% include 'main/authenticator_dialog.html' %}
+{% endblock content %}

@@ -1,0 +1,114 @@
+{% extends 'public/base.html' %}
+{% load static %}
+{% block content %}
+    <main>
+        <section class="page-hero about-page-hero">
+            <div class="page-hero-inner">
+                <div class="breadcrumb-vb"><a href="{% url 'home' %}">Home</a><i class="bi bi-chevron-right"></i><span>Privacy
+                        policy</span></div><span class="eyebrow">Your information matters</span>
+                <h1>Privacy, with <em>care and clarity.</em></h1>
+                <p>This page explains the intended privacy practices for the VersaBill website and service. Review and
+                    customise it for your actual business, infrastructure and legal obligations before publishing.</p>
+            </div>
+        </section>
+        <section class="section-sm">
+            <div class="container-vb">
+                <article class="legal-content reveal"><span class="legal-updated">Template draft · Last updated: 30
+                        October 2026</span>
+                    <div class="legal-callout"><strong>Important:</strong> This is a general website template, not legal
+                        advice. Replace the bracketed details, confirm the actual data flows and have the final policy
+                        reviewed for the laws and markets in which VersaBill operates.</div>
+                    <p>This Privacy Policy describes how <strong>[Legal entity name]</strong> (“VersaBill”, “we”, “us”
+                        or “our”) may collect, use, disclose and protect information when you visit
+                        <strong>www.virsabill.com</strong>, contact us, create an account or use the VersaBill platform
+                        (the “Services”).</p>
+                    <h2>1. Who is responsible for your information?</h2>
+                    <p>The organisation responsible for the personal information described in this policy is [Legal
+                        entity name], having its registered office at [Registered business address]. For privacy
+                        questions, contact <a href="mailto:privacy@virsabill.com">privacy@virsabill.com</a> or use the
+                        contact details shown on our Contact page. Replace these details with the correct legal entity
+                        and monitored contact channel.</p>
+                    <h2>2. Information we may collect</h2>
+                    <p>The information collected depends on how you interact with VersaBill and which features your
+                        organisation uses. This may include:</p>
+                    <ul>
+                        <li><strong>Account and contact details:</strong> name, mobile number, email address,
+                            organisation name, outlet details and account identifiers.</li>
+                        <li><strong>Business and transaction information:</strong> product catalogue, order details,
+                            invoices, payment references, customer records, tax settings and operational information
+                            entered by an authorised user.</li>
+                        <li><strong>Device and usage information:</strong> browser type, device information, log data,
+                            pages or features used, diagnostic events and approximate network information.</li>
+                        <li><strong>Support and communication details:</strong> messages, attachments and information
+                            you provide when contacting the team.</li>
+                        <li><strong>Payment-related information:</strong> payment status, transaction references and
+                            billing records. Payment card or bank data may be processed by a third-party payment
+                            provider where applicable; state the exact arrangement used in production.</li>
+                    </ul>
+                    <h2>3. How we use information</h2>
+                    <p>We may use information to provide and maintain the Services, create and manage accounts, process
+                        orders and billing workflows, configure organisations and outlets, provide support, communicate
+                        product or service updates, improve usability and reliability, prevent misuse, meet legal
+                        obligations and enforce our agreements.</p>
+                    <h2>4. Legal grounds and permissions</h2>
+                    <p>Where applicable law requires a legal basis, we will process personal information on an
+                        appropriate basis, which may include performing a contract, complying with a legal obligation,
+                        pursuing legitimate interests or obtaining consent. The applicable basis depends on the purpose
+                        and jurisdiction.</p>
+                    <h2>5. Organisation and customer data</h2>
+                    <p>When an organisation uses VersaBill, its authorised users may enter information about employees,
+                        customers, suppliers and transactions. The organisation is responsible for determining what
+                        information it enters, ensuring it has an appropriate basis to do so, providing required notices
+                        and configuring user access. Our contractual role in relation to that information should be
+                        described in the applicable service agreement or data processing addendum.</p>
+                    <h2>6. Sharing and service providers</h2>
+                    <p>We may share information with service providers that help us host, secure, support, analyse or
+                        operate the Services; payment providers where a payment is initiated; professional advisers; and
+                        authorities where disclosure is required by law. We do not authorise service providers to use
+                        personal information for unrelated purposes. Add the names or categories of actual providers,
+                        their functions and relevant locations before launch.</p>
+                    <h2>7. Cookies and similar technologies</h2>
+                    <p>The website or Services may use essential cookies and similar technologies for functions such as
+                        session management, security, preferences and analytics. Add a cookie notice and consent
+                        controls where required. The final policy should identify the technologies used, their purposes
+                        and how users can manage them.</p>
+                    <h2>8. Data retention</h2>
+                    <p>We retain information for as long as reasonably necessary to provide the Services, maintain
+                        business records, resolve disputes, enforce agreements and comply with legal obligations.
+                        Retention periods vary by data category and legal requirements. Document the actual retention
+                        schedule and deletion process before publication.</p>
+                    <h2>9. Security</h2>
+                    <p>We use appropriate technical and organisational measures intended to protect information against
+                        unauthorised access, alteration, disclosure or destruction. No online service can guarantee
+                        absolute security. Add accurate details about your access controls, encryption, backups,
+                        monitoring, incident response and other safeguards without overstating the controls in place.
+                    </p>
+                    <h2>10. International transfers</h2>
+                    <p>Information may be processed in locations where VersaBill or its service providers operate. Where
+                        required, we will use appropriate safeguards for cross-border transfers and explain the relevant
+                        arrangements in our agreements or notices.</p>
+                    <h2>11. Your privacy rights</h2>
+                    <p>Depending on applicable law, you may have rights to request access, correction, deletion,
+                        restriction, objection, portability or withdrawal of consent. You may contact us using the
+                        details above. We may need to verify your identity and may be unable to fulfil a request where a
+                        legal exception applies. Organisation users should also contact their account administrator
+                        where the request relates to business data managed by their organisation.</p>
+                    <h2>12. Children</h2>
+                    <p>The Services are intended for business use and are not designed for children. Do not knowingly
+                        submit personal information about a child unless you have the necessary authority and legal
+                        basis.</p>
+                    <h2>13. Changes to this policy</h2>
+                    <p>We may update this policy when our practices, Services or legal obligations change. We will
+                        update the “Last updated” date and provide additional notice where required.</p>
+                    <h2>14. Contact</h2>
+                    <p>For privacy questions or requests, contact [Privacy contact / Data Protection Officer] at <a
+                            href="mailto:privacy@virsabill.com">privacy@virsabill.com</a> or write to [Registered
+                        business address]. Ensure this contact is monitored before the policy goes live.</p>
+                </article>
+            </div>
+        </section>
+    </main>
+{% endblock content %}
+    
+
+

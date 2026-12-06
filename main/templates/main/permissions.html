@@ -1,0 +1,383 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="page-container">
+
+    <!-- ===================== PAGE HEADING ===================== -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">TEAM & ACCESS</div>
+            <h1>Role & Permissions</h1>
+            <p>Set clear boundaries for every role in your organisation.</p>
+        </div>
+
+        <div class="heading-actions">
+            <button type="button" class="btn btn-light-soft" data-authenticator-manage>Authenticator</button>
+            {% if selected_role %}
+            <button type="button" class="btn btn-light-soft" id="resetRolePermissions">
+                Reset changes
+            </button>
+            {% endif %}
+
+            <button type="button" class="btn btn-primary-soft" data-bs-toggle="modal" data-bs-target="#createRoleModal">
+                <i class="bi bi-plus-lg"></i>
+                Create role
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================== ROLE TABS ===================== -->
+    <div class="role-tabs" id="roleTabs">
+        {% for role in roles %}
+        <button type="button" class="{% if selected_role.pk == role.pk %}active{% endif %}"
+            data-role-href="?role_id={{ role.pk }}">
+            {{ role.name }}
+            <small>
+                {% if role.code == "owner" %}
+                Full access
+                {% elif role.is_system %}
+                System role
+                {% else %}
+                Custom role
+                {% endif %}
+            </small>
+        </button>
+        {% empty %}
+        <p class="text-muted mb-0">No roles have been created.</p>
+        {% endfor %}
+    </div>
+
+    <!-- ===================== PERMISSIONS PANEL ===================== -->
+    <section class="panel">
+
+        <div class="panel-head">
+            <div>
+                <h3>
+                    {% if selected_role %}
+                    {{ selected_role.name }} permissions
+                    {% else %}
+                    Role permissions
+                    {% endif %}
+                </h3>
+                <p>Choose what this role can view, create, edit or delete.</p>
+            </div>
+
+            <span class="badge-soft info">Role-based access</span>
+        </div>
+
+        {% if selected_role %}
+
+        <div class="table-responsive">
+            <table class="table app-table permission-table">
+                <thead>
+                    <tr>
+                        <th>MODULE</th>
+                        <th>VIEW</th>
+                        <th>CREATE</th>
+                        <th>EDIT</th>
+                        <th>DELETE</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for group in permission_groups %}
+                    <tr>
+                        <td>
+                            <div>
+                                <b>{{ group.name }}</b>
+                                <small>{{ group.description }}</small>
+                            </div>
+                        </td>
+
+                        {% for action in group.actions %}
+                        <td>
+                            {% if action.code %}
+                            <input class="form-check-input permission-checkbox" type="checkbox"
+                                data-permission-code="{{ action.code }}"
+                                {% if action.checked %}checked{% endif %}
+                                {% if action.disabled %}disabled{% endif %}
+                                aria-label="{{ group.name }} {{ action.label }}">
+                            {% else %}
+                            <input class="form-check-input" type="checkbox" disabled aria-label="Not applicable">
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">
+                            No permissions available.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="panel-bottom">
+            <span>
+                <i class="bi bi-shield-check"></i>
+                Changes apply to all users assigned to this role.
+            </span>
+
+            <div class="d-flex gap-2 flex-wrap">
+                {% if can_edit_role %}
+
+                <button type="button" class="btn btn-outline-danger" id="deleteRoleButton"
+                    data-url="{% url 'main:delete_role' selected_role.pk %}">
+                    <i class="bi bi-trash"></i>
+                    Delete role
+                </button>
+
+                <button type="button" class="btn btn-primary-soft" id="saveRolePermissions"
+                    data-url="{% url 'main:save_role_permissions' selected_role.pk %}">
+                    <i class="bi bi-check-lg"></i>
+                    Save permissions
+                </button>
+
+                {% else %}
+
+                <span class="badge-soft warning">System role — Read only</span>
+
+                {% endif %}
+            </div>
+        </div>
+
+        {% else %}
+
+        <div class="p-4 text-center">
+            <p class="text-muted mb-0">Create a role to configure its permissions.</p>
+        </div>
+
+        {% endif %}
+    </section>
+
+    <!-- ===================== SECURITY NOTE ===================== -->
+    <div class="security-note">
+        <span class="security-note-icon">
+            <i class="bi bi-lock"></i>
+        </span>
+        <div>
+            <b>Keep sensitive actions protected</b>
+            <p>
+                Restrict subscription, payment and permission settings to authorised owners. Configure
+                approval rules for refunds and voided orders in a production release.
+            </p>
+        </div>
+    </div>
+
+    <!-- ===================== FOOTER ===================== -->
+    <footer class="app-footer">
+        <span>© 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div><!-- /.page-container -->
+
+<!-- ===================== CREATE ROLE MODAL ===================== -->
+<div class="modal fade" id="createRoleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-modal">
+
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">TEAM & ACCESS</div>
+                    <h5 class="modal-title">Create new role</h5>
+                    <p class="text-muted small mb-0">
+                        Create a custom role for your organisation.
+                    </p>
+                </div>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form id="createRoleForm">
+                {% csrf_token %}
+
+                <div class="modal-body">
+                    <label for="newRoleName" class="form-label">Role name</label>
+
+                    <input type="text" class="form-control" id="newRoleName" name="name" maxlength="100"
+                        placeholder="e.g. Cashier, Supervisor, Accountant" required>
+
+                    <small class="text-muted d-block mt-2">
+                        You can configure this role's permissions after creation.
+                    </small>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+
+                    <button type="submit" class="btn btn-primary-soft" id="createRoleSubmit">
+                        <i class="bi bi-plus-lg"></i>
+                        Create role
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<!-- ===================== SCRIPT ===================== -->
+<script>
+    (function () {
+        "use strict";
+
+        const createForm = document.getElementById("createRoleForm");
+        const createButton = document.getElementById("createRoleSubmit");
+        const saveButton = document.getElementById("saveRolePermissions");
+        const deleteButton = document.getElementById("deleteRoleButton");
+        const resetButton = document.getElementById("resetRolePermissions");
+
+        const csrfToken = () => {
+            const cookie = document.cookie
+                .split("; ")
+                .find(row => row.startsWith("csrftoken="));
+
+            return cookie ? decodeURIComponent(cookie.slice("csrftoken=".length)) :
+                createForm?.elements.csrfmiddlewaretoken.value || "";
+        };
+
+        const notify = (message) => {
+            if (window.VersaBill && typeof window.VersaBill.toast === "function") {
+                window.VersaBill.toast(message);
+            } else {
+                window.alert(message);
+            }
+        };
+
+        const postJSON = async (url, payload = {}) => {
+            const response = await window.versabillVerification.retry(() => fetch(url, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfToken(),
+                    "Accept": "application/json",
+                },
+                body: JSON.stringify(payload),
+            }));
+
+            let result;
+
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error(
+                    "The server returned an unexpected response. Please sign in again."
+                );
+            }
+
+            if (!response.ok || !result.ok) {
+                throw new Error(result.error || "The requested operation failed.");
+            }
+
+            return result;
+        };
+
+        // -------------------------------------------------
+        // ROLE TAB NAVIGATION
+        // -------------------------------------------------
+        document.querySelectorAll("[data-role-href]").forEach(button => {
+            button.addEventListener("click", () => {
+                window.location.href = button.dataset.roleHref;
+            });
+        });
+
+        // -------------------------------------------------
+        // CREATE ROLE
+        // -------------------------------------------------
+        createForm?.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const nameInput = document.getElementById("newRoleName");
+            const name = nameInput?.value.trim() || "";
+
+            if (!name) {
+                notify("Please enter a role name.");
+                return;
+            }
+
+            createButton.disabled = true;
+            createButton.textContent = "Creating...";
+
+            try {
+                const result = await postJSON("{% url 'main:create_role' %}", { name });
+                window.location.href = result.redirect_url;
+            } catch (error) {
+                notify(error.message);
+                createButton.disabled = false;
+                createButton.innerHTML = '<i class="bi bi-plus-lg"></i> Create role';
+            }
+        });
+
+        // -------------------------------------------------
+        // SAVE PERMISSIONS
+        // -------------------------------------------------
+        saveButton?.addEventListener("click", async () => {
+            const permissionCodes = Array.from(
+                document.querySelectorAll(
+                    ".permission-checkbox[data-permission-code]:checked"
+                )
+            ).map(input => input.dataset.permissionCode);
+
+            const originalHTML = saveButton.innerHTML;
+
+            saveButton.disabled = true;
+            saveButton.textContent = "Saving...";
+
+            try {
+                const result = await postJSON(saveButton.dataset.url, {
+                    permissions: permissionCodes,
+                });
+                notify(result.message || "Permissions saved successfully.");
+            } catch (error) {
+                notify(error.message);
+            } finally {
+                saveButton.disabled = false;
+                saveButton.innerHTML = originalHTML;
+            }
+        });
+
+        // -------------------------------------------------
+        // DELETE CUSTOM ROLE
+        // -------------------------------------------------
+        deleteButton?.addEventListener("click", async () => {
+            const confirmed = window.confirm(
+                "Are you sure you want to delete this role? This action cannot be undone."
+            );
+
+            if (!confirmed) return;
+
+            const originalHTML = deleteButton.innerHTML;
+
+            deleteButton.disabled = true;
+            deleteButton.textContent = "Deleting...";
+
+            try {
+                const result = await postJSON(deleteButton.dataset.url, {});
+                window.location.href = result.redirect_url;
+            } catch (error) {
+                notify(error.message);
+                deleteButton.disabled = false;
+                deleteButton.innerHTML = originalHTML;
+            }
+        });
+
+        // -------------------------------------------------
+        // RESET UNSAVED CHANGES
+        // -------------------------------------------------
+        resetButton?.addEventListener("click", () => {
+            window.location.reload();
+        });
+
+    })();
+</script>
+
+{% include 'main/authenticator_dialog.html' %}
+{% endblock content %}

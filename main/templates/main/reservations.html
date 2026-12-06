@@ -1,0 +1,556 @@
+{% extends 'main/base.html' %}
+{% load static %}
+
+{% block content %}
+
+<div class="page-container">
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">
+                GUEST EXPERIENCE
+            </div>
+            <h1>
+                Reservations
+            </h1>
+            <p>
+                Plan the floor, welcome guests and manage upcoming bookings.
+            </p>
+        </div>
+        <div class="heading-actions">
+            <button class="btn btn-primary-soft" data-open-modal="reservation">
+                <i class="bi bi-plus-lg">
+                </i>
+                New reservation
+            </button>
+        </div>
+    </div>
+    <div class="stats-grid compact-stats">
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>
+                    Today&rsquo;s bookings
+                </span>
+                <i class="stat-icon mint bi bi-calendar-check">
+                </i>
+            </div>
+            <strong>
+                24
+            </strong>
+            <div class="stat-foot">
+                <b class="positive">
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                    5 new
+                </b>
+                <span>
+                    vs. previous period
+                </span>
+            </div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>
+                    Guests expected
+                </span>
+                <i class="stat-icon blue bi bi-people">
+                </i>
+            </div>
+            <strong>
+                86
+            </strong>
+            <div class="stat-foot">
+                <b class="positive">
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                    12.5%
+                </b>
+                <span>
+                    vs. previous period
+                </span>
+            </div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>
+                    Awaiting confirmation
+                </span>
+                <i class="stat-icon amber bi bi-hourglass">
+                </i>
+            </div>
+            <strong>
+                03
+            </strong>
+            <div class="stat-foot">
+                <b class="positive">
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                    Needs attention
+                </b>
+                <span>
+                    vs. previous period
+                </span>
+            </div>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>
+                    No-show rate
+                </span>
+                <i class="stat-icon rose bi bi-graph-down">
+                </i>
+            </div>
+            <strong>
+                2.4%
+            </strong>
+            <div class="stat-foot">
+                <b class="positive">
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                    0.6%
+                </b>
+                <span>
+                    vs. previous period
+                </span>
+            </div>
+        </article>
+    </div>
+    <div class="reservation-layout">
+        <div>
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h3>
+                            Today&rsquo;s reservations
+                        </h3>
+                        <p>
+                            Friday, 30 October 2026
+                        </p>
+                    </div>
+                </div>
+                <div class="reservation-timeline">
+                    <div class="timeline-time">
+                        12:00 PM
+                    </div>
+                    <div class="timeline-entry">
+                        <span class="timeline-dot">
+                        </span>
+                        <div>
+                            <b>
+                                Ananya Roy
+                            </b>
+                            <small>
+                                4 guests &middot; Table 06 &middot; Window seating
+                            </small>
+                        </div>
+                        <span class="badge-soft success">
+                            Confirmed
+                        </span>
+                    </div>
+                    <div class="timeline-time">
+                        12:30 PM
+                    </div>
+                    <div class="timeline-entry">
+                        <span class="timeline-dot seated">
+                        </span>
+                        <div>
+                            <b>
+                                Siddharth Bose
+                            </b>
+                            <small>
+                                2 guests &middot; Table 03 &middot; Birthday note
+                            </small>
+                        </div>
+                        <span class="badge-soft info">
+                            Seated
+                        </span>
+                    </div>
+                    <div class="timeline-time">
+                        01:00 PM
+                    </div>
+                    <div class="timeline-entry">
+                        <span class="timeline-dot pending">
+                        </span>
+                        <div>
+                            <b>
+                                Meera Shah
+                            </b>
+                            <small>
+                                6 guests &middot; Table not assigned
+                            </small>
+                        </div>
+                        <span class="badge-soft warning">
+                            Awaiting
+                        </span>
+                    </div>
+                    <div class="timeline-time">
+                        01:30 PM
+                    </div>
+                    <div class="timeline-entry">
+                        <span class="timeline-dot">
+                        </span>
+                        <div>
+                            <b>
+                                Arjun Malhotra
+                            </b>
+                            <small>
+                                3 guests &middot; Table 09
+                            </small>
+                        </div>
+                        <span class="badge-soft success">
+                            Confirmed
+                        </span>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <div>
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h3>
+                            Seating availability
+                        </h3>
+                        <p>
+                            Current floor status
+                        </p>
+                    </div>
+                </div>
+                <div class="seat-summary">
+                    <div>
+                        <b>
+                            29
+                        </b>
+                        <small>
+                            Total tables
+                        </small>
+                    </div>
+                    <div>
+                        <b>
+                            18
+                        </b>
+                        <small>
+                            Available now
+                        </small>
+                    </div>
+                    <div>
+                        <b>
+                            07
+                        </b>
+                        <small>
+                            Occupied
+                        </small>
+                    </div>
+                </div>
+                <div class="seat-progress">
+                    <div>
+                        <span>
+                            Available
+                        </span>
+                        <b>
+                            62%
+                        </b>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar" style="width:62%">
+                        </div>
+                    </div>
+                </div>
+                <div class="seat-progress">
+                    <div>
+                        <span>
+                            Occupied
+                        </span>
+                        <b>
+                            24%
+                        </b>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar bar-citron" style="width:24%">
+                        </div>
+                    </div>
+                </div>
+                <div class="seat-progress">
+                    <div>
+                        <span>
+                            Reserved
+                        </span>
+                        <b>
+                            14%
+                        </b>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar bar-amber" style="width:14%">
+                        </div>
+                    </div>
+                </div>
+                <a class="panel-link" href="tables.html">
+                    Open floor plan
+                    <i class="bi bi-arrow-right">
+                    </i>
+                </a>
+            </section>
+        </div>
+    </div>
+    <div class="mt-4">
+        <section class="panel">
+            <div class="panel-head">
+                <div>
+                    <h3>
+                        Reservation list
+                    </h3>
+                    <p>
+                        Upcoming guest bookings
+                    </p>
+                </div>
+                <button class="btn btn-primary-soft" data-open-modal="reservation">
+                    <i class="bi bi-plus-lg">
+                    </i>
+                    Add reservation
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table app-table">
+                    <thead>
+                        <tr>
+                            <th>
+                                REF
+                            </th>
+                            <th>
+                                TIME
+                            </th>
+                            <th>
+                                GUEST
+                            </th>
+                            <th>
+                                PARTY
+                            </th>
+                            <th>
+                                PHONE
+                            </th>
+                            <th>
+                                TABLE
+                            </th>
+                            <th>
+                                STATUS
+                            </th>
+                            <th>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <b>
+                                    #RS-086
+                                </b>
+                            </td>
+                            <td>
+                                12:45 PM
+                            </td>
+                            <td>
+                                Ananya Roy
+                            </td>
+                            <td>
+                                4 guests
+                            </td>
+                            <td>
+                                +91 98&bull;&bull;&bull; 4210
+                            </td>
+                            <td>
+                                Table 06
+                            </td>
+                            <td>
+                                <span class="badge-soft success">
+                                    Confirmed
+                                </span>
+                            </td>
+                            <td>
+                                <button class="table-action" data-row-action="Manage reservation">
+                                    <i class="bi bi-three-dots">
+                                    </i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <b>
+                                    #RS-085
+                                </b>
+                            </td>
+                            <td>
+                                01:00 PM
+                            </td>
+                            <td>
+                                Siddharth Bose
+                            </td>
+                            <td>
+                                2 guests
+                            </td>
+                            <td>
+                                +91 99&bull;&bull;&bull; 7721
+                            </td>
+                            <td>
+                                Table 03
+                            </td>
+                            <td>
+                                <span class="badge-soft info">
+                                    Seated
+                                </span>
+                            </td>
+                            <td>
+                                <button class="table-action" data-row-action="Manage reservation">
+                                    <i class="bi bi-three-dots">
+                                    </i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <b>
+                                    #RS-084
+                                </b>
+                            </td>
+                            <td>
+                                01:15 PM
+                            </td>
+                            <td>
+                                Meera Shah
+                            </td>
+                            <td>
+                                6 guests
+                            </td>
+                            <td>
+                                +91 97&bull;&bull;&bull; 8314
+                            </td>
+                            <td>
+                                Unassigned
+                            </td>
+                            <td>
+                                <span class="badge-soft warning">
+                                    Awaiting
+                                </span>
+                            </td>
+                            <td>
+                                <button class="table-action" data-row-action="Manage reservation">
+                                    <i class="bi bi-three-dots">
+                                    </i>
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <footer class="app-footer">
+        <span>
+            &copy; 2026 VersaBill Technologies
+        </span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill">
+            </i>
+        </span>
+    </footer>
+</div>
+</main>
+</div>
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index:1090">
+</div>
+<div class="offcanvas offcanvas-end notification-panel" id="notificationPanel" tabindex="-1">
+    <div class="offcanvas-header">
+        <div>
+            <div class="eyebrow">
+                YOUR WORKSPACE
+            </div>
+            <h5 class="offcanvas-title">
+                Notifications
+            </h5>
+        </div>
+        <button class="btn-close" data-bs-dismiss="offcanvas">
+        </button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="notification-item unread">
+            <span class="notification-symbol mint">
+                <i class="bi bi-bag-check">
+                </i>
+            </span>
+            <div>
+                <b>
+                    New order received
+                </b>
+                <p>
+                    Order #VB-2048 &middot; Table 06
+                </p>
+                <small>
+                    4 minutes ago
+                </small>
+            </div>
+        </div>
+        <div class="notification-item">
+            <span class="notification-symbol amber">
+                <i class="bi bi-clock-history">
+                </i>
+            </span>
+            <div>
+                <b>
+                    Kitchen ticket delayed
+                </b>
+                <p>
+                    Order #VB-2041 is taking longer than usual.
+                </p>
+                <small>
+                    18 minutes ago
+                </small>
+            </div>
+        </div>
+        <div class="notification-item">
+            <span class="notification-symbol blue">
+                <i class="bi bi-credit-card">
+                </i>
+            </span>
+            <div>
+                <b>
+                    Payment settled
+                </b>
+                <p>
+                    ₹2,450 received via UPI.
+                </p>
+                <small>
+                    32 minutes ago
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="actionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-modal">
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">
+                        VERSABILL WORKSPACE
+                    </div>
+                    <h5 class="modal-title" id="actionModalTitle">
+                        Create new
+                    </h5>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal">
+                </button>
+            </div>
+            <div class="modal-body" id="actionModalBody">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light-soft" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <button class="btn btn-primary-soft" id="actionModalSave">
+                    Save changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+    
+{% endblock content %}

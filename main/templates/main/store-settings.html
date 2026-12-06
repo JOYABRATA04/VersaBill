@@ -1,0 +1,304 @@
+{% extends 'main/base.html' %}
+{% block content %}
+
+<style>
+    .vb-alert {
+        display: flex;
+        position: relative;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 48px 14px 16px;
+        border: 1px solid transparent;
+        border-left-width: 4px;
+        border-radius: 14px;
+        box-shadow: 0 6px 18px rgba(16, 24, 40, 0.06);
+    }
+
+    .vb-alert-icon {
+        flex: 0 0 auto;
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        font-size: 1.1rem;
+        color: #fff;
+    }
+
+    .vb-alert-body {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        line-height: 1.35;
+    }
+
+    .vb-alert-body strong {
+        font-size: 0.95rem;
+    }
+
+    .vb-alert-body span {
+        font-size: 0.85rem;
+        opacity: 0.85;
+    }
+
+    .vb-alert .btn-close {
+        top: 50%;
+        transform: translateY(-50%);
+        padding: 0;
+        right: 16px;
+    }
+
+    /* Success */
+    .vb-alert-success {
+        background: linear-gradient(90deg, #ecfdf3 0%, #f6fffa 100%);
+        border-color: #abefc6;
+        border-left-color: #12b76a;
+        color: #054f31;
+    }
+
+    .vb-alert-success .vb-alert-icon {
+        background: #12b76a;
+        box-shadow: 0 0 0 5px rgba(18, 183, 106, 0.15);
+    }
+
+    /* Danger */
+    .vb-alert-danger {
+        background: linear-gradient(90deg, #fef3f2 0%, #fffafa 100%);
+        border-color: #fecdca;
+        border-left-color: #f04438;
+        color: #7a271a;
+    }
+
+    .vb-alert-danger .vb-alert-icon {
+        background: #f04438;
+        box-shadow: 0 0 0 5px rgba(240, 68, 56, 0.15);
+    }
+</style>
+
+<div class="page-container">
+
+    <!-- ===================== PAGE HEADING ===================== -->
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">CONFIGURATION</div>
+            <h1>Store settings</h1>
+            <p>Set up business details and regional preferences for this outlet.</p>
+        </div>
+        <div class="heading-actions">
+            {% if saved %}
+            <span class="settings-status">
+                <i class="bi bi-cloud-check"></i>
+                All changes saved
+            </span>
+            {% endif %}
+        </div>
+    </div>
+    {% if saved %}
+    <div class="vb-alert vb-alert-success alert alert-dismissible fade show mx-4 mt-3 mb-0" role="alert" id="saveAlert">
+        <span class="vb-alert-icon">
+            <i class="bi bi-check-lg"></i>
+        </span>
+        <div class="vb-alert-body">
+            <strong>Changes saved</strong>
+            <span>Your store settings were updated successfully.</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endif %}
+
+    {% if form.errors %}
+    <div class="vb-alert vb-alert-danger alert alert-dismissible fade show mx-4 mt-3 mb-0" role="alert">
+        <span class="vb-alert-icon">
+            <i class="bi bi-exclamation-lg"></i>
+        </span>
+        <div class="vb-alert-body">
+            <strong>We couldn't save your changes</strong>
+            {% if form.non_field_errors %}
+            {% for error in form.non_field_errors %}
+            <span>{{ error }}</span>
+            {% endfor %}
+            {% else %}
+            <span>Please review the {{ form.errors|length }} highlighted field{{
+                form.errors|length|pluralize }} below and try again.</span>
+            {% endif %}
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endif %}
+
+
+    <div class="settings-layout">
+
+        <!-- ===================== SETTINGS NAV ===================== -->
+        <aside class="settings-nav">
+            <span>SETTINGS</span>
+            {% with current=request.resolver_match.url_name %}
+            <a class="side-link{% if current == 'store-settings' %} active{% endif %}" href="{% url 'main:store-settings' %}"{% if current == 'store-settings' %} aria-current="page"{% endif %}>Store profile</a>
+            <a class="side-link{% if current == 'tax' %} active{% endif %}" href="{% url 'main:tax' %}"{% if current == 'tax' %} aria-current="page"{% endif %}>Tax configuration</a>
+            <a class="side-link{% if current == 'print-settings' %} active{% endif %}" href="{% url 'main:print-settings' %}"{% if current == 'print-settings' %} aria-current="page"{% endif %}>Print preferences</a>
+            <a class="side-link{% if current == 'payment-types' %} active{% endif %}" href="{% url 'main:payment-types' %}"{% if current == 'payment-types' %} aria-current="page"{% endif %}>Payment methods</a>
+            <a class="side-link{% if current == 'delivery' %} active{% endif %}" href="{% url 'main:delivery' %}"{% if current == 'delivery' %} aria-current="page"{% endif %}>Delivery setup</a>
+            <a class="side-link{% if current == 'notifications' %} active{% endif %}" href="{% url 'main:notifications' %}"{% if current == 'notifications' %} aria-current="page"{% endif %}>Notifications</a>
+            {% endwith %}
+        </aside>
+
+        <!-- ===================== SETTINGS CONTENT ===================== -->
+        <div class="settings-content">
+            <section class="panel settings-panel">
+
+                <div class="panel-head">
+                    <div>
+                        <h3>Store profile</h3>
+                        <p>Business details used on receipts and reports.</p>
+                    </div>
+                    {% if saved %}
+                    <span class="badge-soft success">
+                        <i class="bi bi-check-circle"></i>
+                        Saved
+                    </span>
+                    {% endif %}
+                </div>
+
+                <form method="post" class="settings-form" novalidate>
+                    {% csrf_token %}
+
+
+                    <!-- ---------- Business information ---------- -->
+                    <div class="settings-section">
+                        <h4>Business information</h4>
+                        <p>Keep your organisation's information accurate.</p>
+
+                        <div class="form-grid">
+
+                            <div class="field">
+                                <label for="{{ form.business_name.id_for_label }}">Business name</label>
+                                {{ form.business_name }}
+                                {% for error in form.business_name.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="field">
+                                <label for="{{ form.display_name.id_for_label }}">Display name</label>
+                                {{ form.display_name }}
+                                {% for error in form.display_name.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="field">
+                                <label for="{{ form.business_category.id_for_label }}">Business category</label>
+                                {{ form.business_category }}
+                                {% for error in form.business_category.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="field">
+                                <label for="{{ form.business_phone.id_for_label }}">Business phone</label>
+                                {{ form.business_phone }}
+                                {% for error in form.business_phone.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="field full">
+                                <label row="1" for="{{ form.business_address.id_for_label }}">Business address</label>
+                                {{ form.business_address }}
+                                {% for error in form.business_address.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+
+                            </div>
+
+                            <div class="field">
+                                <label for="{{ form.email.id_for_label }}">Email address</label>
+                                {{ form.email }}
+                                {% for error in form.email.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="field">
+                                <label for="{{ form.website.id_for_label }}">Website</label>
+                                {{ form.website }}
+                                {% for error in form.website.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- ---------- Regional preferences ---------- -->
+                    <div class="settings-section">
+                        <h4>Regional preferences</h4>
+                        <p>Set default formats for this outlet.</p>
+
+                        <div class="form-grid">
+
+                            <div class="field">
+                                <label for="{{ form.currency.id_for_label }}">Currency</label>
+                                {{ form.currency }}
+                                {% for error in form.currency.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="field">
+                                <label for="{{ form.timezone.id_for_label }}">Time zone</label>
+                                {{ form.timezone }}
+                                {% for error in form.timezone.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="field">
+                                <label for="{{ form.date_format.id_for_label }}">Date format</label>
+                                {{ form.date_format }}
+                                {% for error in form.date_format.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- ---------- Actions ---------- -->
+                    <div class="settings-actions">
+                        <button class="btn btn-light-soft" type="reset">
+                            Discard changes
+                        </button>
+                        <button class="btn btn-primary-soft" type="submit">
+                            Save changes
+                            <i class="bi bi-check2"></i>
+                        </button>
+                    </div>
+
+                </form>
+            </section>
+        </div>
+    </div>
+
+    <!-- ===================== FOOTER ===================== -->
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+
+</div><!-- /.page-container -->
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const alertEl = document.getElementById("saveAlert");
+        if (!alertEl || !window.bootstrap) return;
+
+        setTimeout(function () {
+            bootstrap.Alert.getOrCreateInstance(alertEl).close();
+        }, 5000);
+    });
+</script>
+{% endblock content %}

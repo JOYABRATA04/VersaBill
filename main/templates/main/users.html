@@ -1,0 +1,346 @@
+{% extends 'main/base.html' %}
+{% load static %}
+{% block content %}
+
+<div class="page-container">
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">TEAM &amp; ACCESS</div>
+            <h1>Users</h1>
+            <p>Manage your organisation's staff, roles and outlet access.</p>
+        </div>
+        <div class="heading-actions">
+            <button type="button" class="btn btn-light-soft" data-authenticator-manage>Authenticator</button>
+            <button class="btn btn-primary-soft" type="button" data-bs-toggle="modal" data-bs-target="#userModal">
+                <i class="bi bi-person-plus"></i>
+                Add team member
+            </button>
+        </div>
+    </div>
+
+    <div class="stats-grid compact-stats">
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>Team members</span>
+                <i class="stat-icon mint bi bi-people"></i>
+            </div>
+            <strong>{{ total_members }}</strong>
+            <div class="stat-foot">
+                <span>Registered in this organisation</span>
+            </div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>Active users</span>
+                <i class="stat-icon blue bi bi-person-check"></i>
+            </div>
+            <strong>{{ active_members }}</strong>
+            <div class="stat-foot">
+                <span>Currently active memberships</span>
+            </div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>Inactive users</span>
+                <i class="stat-icon amber bi bi-person-x"></i>
+            </div>
+            <strong>{{ inactive_members }}</strong>
+            <div class="stat-foot">
+                <span>Disabled or inactive memberships</span>
+            </div>
+        </article>
+
+        <article class="stat-card">
+            <div class="stat-top">
+                <span>Roles configured</span>
+                <i class="stat-icon violet bi bi-shield-check"></i>
+            </div>
+            <strong>{{ roles_count }}</strong>
+            <div class="stat-foot">
+                <span>Roles in this organisation</span>
+            </div>
+        </article>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h3>Team directory</h3>
+                <p>Manage access across your organisation's outlets and roles.</p>
+            </div>
+
+            <button class="btn btn-primary-soft" type="button" data-bs-toggle="modal" data-bs-target="#userModal">
+                <i class="bi bi-plus-lg"></i>
+                Add user
+            </button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table app-table" id="teamTable" style="text-align:center !important;">
+                <thead>
+                    <tr>
+                        <th>TEAM MEMBER</th>
+                        <th>ROLE</th>
+                        <th>OUTLET ACCESS</th>
+                        <th>STATUS</th>
+                        <th>JOINED</th>
+                        <th>ACTIONS</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for member in team_members %}
+                    <tr>
+                        <td>
+                            <div class="item-product justify-content-center">
+                                <div>
+                                    <b>{{ member.staff_name }}</b>
+                                    {% if member.contact_email %}<small>{{ member.contact_email }}</small>{% endif %}
+                                    {% if not member.user.login_email %}<small>Sign-in email required</small>{% endif %}
+                                </div>
+                            </div>
+                        </td>
+
+                        <td>{{ member.role.name }}</td>
+
+                        <td>
+                            {% for assignment in member.outlet_assignments.all %}
+                            {{ assignment.outlet.name }}{% if not forloop.last %}, {% endif %}
+                            {% empty %}
+                            <span class="text-muted">No outlet assigned</span>
+                            {% endfor %}
+                        </td>
+
+                        <!-- Outlet-specific status: uses member.outlet_access_active -->
+                        <td>
+                            {% if member.is_active and member.user.is_active and member.outlet_access_active %}
+                            Active
+                            {% elif member.invitation_expires_at %}
+                            Invited
+                            {% else %}
+                            Inactive
+                            {% endif %}
+                        </td>
+
+                        <td>{{ member.joined_at|date:"d M Y" }}</td>
+
+                        <td>
+                            {% if member.pk in manageable_member_ids %}
+                            <div class="d-flex gap-2 flex-wrap justify-content-center">
+
+                                <!-- data-member-outlets lists ALL assigned outlet IDs, not only the selected outlet -->
+                                {% if can_assign_manager %}
+                                <button type="button" class="btn btn-sm btn-light-soft" data-edit-member
+                                    data-member-id="{{ member.pk }}"
+                                    data-member-name="{{ member.staff_name }}"
+                                    data-member-role="{{ member.role_id }}"
+                                    data-update-url="{% url 'main:update_staff' member.pk %}"
+                                    data-member-outlets="{% for assignment in member.outlet_assignments.all %}{{ assignment.outlet_id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+                                    <i class="bi bi-pencil-square"></i>
+                                    Edit
+                                </button>
+                                {% endif %}
+
+                                <!-- data-active is the ACTION to perform (false = deactivate, true = reactivate) -->
+                                {% if member.outlet_access_active %}
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-toggle-access
+                                    data-access-url="{% url 'main:toggle_staff_access' member.pk %}"
+                                    data-member-id="{{ member.pk }}"
+                                    data-active="false">
+                                    <i class="bi bi-person-x"></i>
+                                    Deactivate
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn btn-sm btn-outline-success" data-toggle-access
+                                    data-access-url="{% url 'main:toggle_staff_access' member.pk %}"
+                                    data-member-id="{{ member.pk }}"
+                                    data-active="true">
+                                    <i class="bi bi-person-check"></i>
+                                    Reactivate
+                                </button>
+                                {% endif %}
+
+                            </div>
+                            {% else %}
+                            <span class="text-muted small">Protected</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4">
+                            No team members found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <footer class="app-footer">
+        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill"></i>
+        </span>
+    </footer>
+</div>
+
+<!-- Create team member modal -->
+<div class="modal fade" id="userModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">TEAM &amp; ACCESS</div>
+                    <h5 class="modal-title">Add team member</h5>
+                    <p class="mb-0 text-muted small">
+                        Create a staff account and assign outlet access.
+                    </p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form id="createUserForm" method="post" action="{% url 'main:create_staff' %}" data-authenticator-form>
+                {% csrf_token %}
+
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="staffFullName">Full name</label>
+                            <input class="form-control" type="text" id="staffFullName" name="full_name" maxlength="150"
+                                placeholder="Enter full name" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label" for="staffEmail">Sign-in email</label>
+                            <input class="form-control" type="email" id="staffEmail" name="email" maxlength="254"
+                                placeholder="name@example.com" autocomplete="off" required>
+                            <small class="text-muted">The staff member will use this email and your Organisation ID to sign in.</small>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label" for="staffRole">Assign role</label>
+                            <select class="form-select" id="staffRole" name="role_id" required>
+                                <option value="">Select a role</option>
+                                {% for role in assignable_roles %}
+                                <option value="{{ role.pk }}">{{ role.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label d-block">Outlet access</label>
+
+                            <div class="row g-2">
+                                {% for outlet in outlets %}
+                                <div class="col-md-6">
+                                    <label class="d-flex align-items-center gap-2 border rounded-3 p-3 h-100">
+                                        <input class="form-check-input mt-0" type="checkbox" name="outlet_ids"
+                                            value="{{ outlet.pk }}">
+                                        <span>{{ outlet.name }}</span>
+                                    </label>
+                                </div>
+                                {% empty %}
+                                <div class="col-12">
+                                    <p class="text-danger mb-0">
+                                        No available outlets. Create an outlet before adding staff.
+                                    </p>
+                                </div>
+                                {% endfor %}
+                            </div>
+
+                            <small class="text-muted d-block mt-2">
+                                Select at least one outlet. Managers can assign only the outlets they can access.
+                            </small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-soft" id="createUserSubmit">
+                        <i class="bi bi-person-plus"></i>
+                        Create user
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit team member modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content app-modal">
+
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">TEAM &amp; ACCESS</div>
+                    <h5 class="modal-title">Edit team member</h5>
+                    <p class="mb-0 text-muted small" id="editMemberName">
+                        Update role and outlet access.
+                    </p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form id="editUserForm">
+                {% csrf_token %}
+
+                <input type="hidden" id="editMemberId">
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="editMemberRole">Assign role</label>
+                        <select class="form-select" id="editMemberRole" required>
+                            <option value="">Select a role</option>
+                            {% for role in assignable_roles %}
+                            <option value="{{ role.pk }}">{{ role.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="form-label d-block">Outlet access</label>
+
+                        <div class="row g-2">
+                            {% for outlet in outlets %}
+                            <div class="col-md-6">
+                                <label class="d-flex align-items-center gap-2 border rounded-3 p-3 h-100">
+                                    <input class="form-check-input mt-0" type="checkbox" name="edit_outlet_ids"
+                                        value="{{ outlet.pk }}">
+                                    <span>{{ outlet.name }}</span>
+                                </label>
+                            </div>
+                            {% empty %}
+                            <div class="col-12">
+                                <p class="text-danger mb-0">No available outlets.</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <small class="text-muted d-block mt-2">Select at least one outlet.</small>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-soft" id="editUserSubmit">
+                        <i class="bi bi-check-lg"></i>
+                        Save changes
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index:1090"></div>
+
+{% include 'main/authenticator_dialog.html' %}
+{% endblock content %}

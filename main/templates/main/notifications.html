@@ -1,0 +1,308 @@
+{% extends 'main/base.html' %}
+
+{% block content %}  
+<div class="page-container">
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">
+                CONFIGURATION
+            </div>
+            <h1>
+                Notifications
+            </h1>
+            <p>
+                Decide what matters, who needs to know and when.
+            </p>
+        </div>
+        <div class="heading-actions">
+            <button class="btn btn-primary-soft" data-demo-action="save-settings">
+                <i class="bi bi-check2">
+                </i>
+                Save preferences
+            </button>
+        </div>
+    </div>
+    <div class="settings-layout">
+        <aside class="settings-nav">
+            <span>
+                SETTINGS
+            </span>
+            <a class="side-link{% if request.resolver_match.url_name == 'store-settings' %} active{% endif %}" href="{% url 'main:store-settings' %}"{% if request.resolver_match.url_name == 'store-settings' %} aria-current="page"{% endif %}>
+                Store profile
+            </a>
+            <a class="side-link{% if request.resolver_match.url_name == 'tax' %} active{% endif %}" href="{% url 'main:tax' %}"{% if request.resolver_match.url_name == 'tax' %} aria-current="page"{% endif %}>
+                Tax configuration
+            </a>
+            <a class="side-link{% if request.resolver_match.url_name == 'print-settings' %} active{% endif %}" href="{% url 'main:print-settings' %}"{% if request.resolver_match.url_name == 'print-settings' %} aria-current="page"{% endif %}>
+                Print preferences
+            </a>
+            <a class="side-link{% if request.resolver_match.url_name == 'payment-types' %} active{% endif %}" href="{% url 'main:payment-types' %}"{% if request.resolver_match.url_name == 'payment-types' %} aria-current="page"{% endif %}>
+                Payment methods
+            </a>
+            <a class="side-link{% if request.resolver_match.url_name == 'delivery' %} active{% endif %}" href="{% url 'main:delivery' %}"{% if request.resolver_match.url_name == 'delivery' %} aria-current="page"{% endif %}>
+                Delivery setup
+            </a>
+            <a class="side-link{% if request.resolver_match.url_name == 'notifications' %} active{% endif %}" href="{% url 'main:notifications' %}"{% if request.resolver_match.url_name == 'notifications' %} aria-current="page"{% endif %}>
+                Notifications
+            </a>
+        </aside>
+        <div class="settings-content">
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h3>
+                            Notification preferences
+                        </h3>
+                        <p>
+                            Choose which events should notify your team and where.
+                        </p>
+                    </div>
+                    <span class="badge-soft success">
+                        Preferences active
+                    </span>
+                </div>
+                <div class="notification-settings-table">
+                    <div class="notify-head">
+                        <span>
+                            EVENT
+                        </span>
+                        <span>
+                            IN-APP
+                        </span>
+                        <span>
+                            EMAIL
+                        </span>
+                    </div>
+                    <div class="notify-setting">
+                        <div>
+                            <b>
+                                New order received
+                            </b>
+                            <small>
+                                Notify when a new order is created.
+                            </small>
+                        </div>
+                        <input checked="" class="form-check-input" type="checkbox" />
+                        <input checked="" class="form-check-input" type="checkbox" />
+                    </div>
+                    <div class="notify-setting">
+                        <div>
+                            <b>
+                                Order delayed
+                            </b>
+                            <small>
+                                Alert when an order exceeds its prep target.
+                            </small>
+                        </div>
+                        <input checked="" class="form-check-input" type="checkbox" />
+                        <input class="form-check-input" type="checkbox" />
+                    </div>
+                    <div class="notify-setting">
+                        <div>
+                            <b>
+                                Reservation created
+                            </b>
+                            <small>
+                                Notify the host team about new bookings.
+                            </small>
+                        </div>
+                        <input checked="" class="form-check-input" type="checkbox" />
+                        <input checked="" class="form-check-input" type="checkbox" />
+                    </div>
+                    <div class="notify-setting">
+                        <div>
+                            <b>
+                                Low stock alert
+                            </b>
+                            <small>
+                                Notify when an item reaches its reorder level.
+                            </small>
+                        </div>
+                        <input checked="" class="form-check-input" type="checkbox" />
+                        <input checked="" class="form-check-input" type="checkbox" />
+                    </div>
+                    <div class="notify-setting">
+                        <div>
+                            <b>
+                                Payment failed
+                            </b>
+                            <small>
+                                Alert about failed or incomplete payments.
+                            </small>
+                        </div>
+                        <input checked="" class="form-check-input" type="checkbox" />
+                        <input checked="" class="form-check-input" type="checkbox" />
+                    </div>
+                    <div class="notify-setting">
+                        <div>
+                            <b>
+                                Daily sales summary
+                            </b>
+                            <small>
+                                Send an end-of-day performance summary.
+                            </small>
+                        </div>
+                        <input checked="" class="form-check-input" type="checkbox" />
+                        <input checked="" class="form-check-input" type="checkbox" />
+                    </div>
+                    <div class="notify-setting">
+                        <div>
+                            <b>
+                                Team member invited
+                            </b>
+                            <small>
+                                Notify admins about team access changes.
+                            </small>
+                        </div>
+                        <input checked="" class="form-check-input" type="checkbox" />
+                        <input class="form-check-input" type="checkbox" />
+                    </div>
+                </div>
+            </section>
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h3>
+                            Quiet hours
+                        </h3>
+                        <p>
+                            Pause non-critical alerts during selected hours.
+                        </p>
+                    </div>
+                    <span class="badge-soft secondary">
+                        Optional
+                    </span>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label>
+                            Start time
+                        </label>
+                        <input class="form-control" type="time" value="23:00" />
+                    </div>
+                    <div class="field">
+                        <label>
+                            End time
+                        </label>
+                        <input class="form-control" type="time" value="07:00" />
+                    </div>
+                </div>
+                <div class="settings-actions">
+                    <button class="btn btn-primary-soft" data-demo-action="save-settings">
+                        Save notification settings
+                    </button>
+                </div>
+            </section>
+        </div>
+    </div>
+    <footer class="app-footer">
+        <span>
+            &copy; 2026 VersaBill Technologies
+        </span>
+        <span>
+            Built for better business
+            <i class="bi bi-heart-fill">
+            </i>
+        </span>
+    </footer>
+</div>
+</main>
+</div>
+<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index:1090">
+</div>
+<div class="offcanvas offcanvas-end notification-panel" id="notificationPanel" tabindex="-1">
+    <div class="offcanvas-header">
+        <div>
+            <div class="eyebrow">
+                YOUR WORKSPACE
+            </div>
+            <h5 class="offcanvas-title">
+                Notifications
+            </h5>
+        </div>
+        <button class="btn-close" data-bs-dismiss="offcanvas">
+        </button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="notification-item unread">
+            <span class="notification-symbol mint">
+                <i class="bi bi-bag-check">
+                </i>
+            </span>
+            <div>
+                <b>
+                    New order received
+                </b>
+                <p>
+                    Order #VB-2048 &middot; Table 06
+                </p>
+                <small>
+                    4 minutes ago
+                </small>
+            </div>
+        </div>
+        <div class="notification-item">
+            <span class="notification-symbol amber">
+                <i class="bi bi-clock-history">
+                </i>
+            </span>
+            <div>
+                <b>
+                    Kitchen ticket delayed
+                </b>
+                <p>
+                    Order #VB-2041 is taking longer than usual.
+                </p>
+                <small>
+                    18 minutes ago
+                </small>
+            </div>
+        </div>
+        <div class="notification-item">
+            <span class="notification-symbol blue">
+                <i class="bi bi-credit-card">
+                </i>
+            </span>
+            <div>
+                <b>
+                    Payment settled
+                </b>
+                <p>
+                    ₹2,450 received via UPI.
+                </p>
+                <small>
+                    32 minutes ago
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="actionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-modal">
+            <div class="modal-header">
+                <div>
+                    <div class="eyebrow">
+                        VERSABILL WORKSPACE
+                    </div>
+                    <h5 class="modal-title" id="actionModalTitle">
+                        Create new
+                    </h5>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal">
+                </button>
+            </div>
+            <div class="modal-body" id="actionModalBody">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light-soft" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <button class="btn btn-primary-soft" id="actionModalSave">
+                    Save changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}

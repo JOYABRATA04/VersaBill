@@ -1,0 +1,558 @@
+{% extends 'public/base.html' %}
+
+
+{% block content %}
+{% load static %}
+
+
+<main>
+  <!-- HERO: product-led, not stock-photo-led -->
+  <section class="hero-wrap hero-wrap--home">
+    <div class="hero hero--product">
+      <div class="hero-content">
+        <div class="hero-pill"><i class="bi bi-stars"></i> POS · BILLING · BUSINESS WORKFLOWS</div>
+        <p class="hero-overline">Meet your new business workspace</p>
+        <h1>Run the counter.<br><span>Not around it.</span></h1>
+        <p class="hero-copy">From the first item you add to the final payment you collect, VersaBill helps bring
+          billing, orders, kitchen activity and customer details into one clearer flow.</p>
+        <div class="hero-actions">
+          <a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start your 10-day free trial <i
+              class="bi bi-arrow-up-right"></i></a>
+          <a class="btn-vb btn-vb-outline" href="#product-tour"><i class="bi bi-play-circle"></i> Explore the
+            product</a>
+        </div>
+        <div class="hero-assurance">
+          <span><i class="bi bi-check2-circle"></i> Billing and order workflows</span>
+          <span><i class="bi bi-check2-circle"></i> Desktop, tablet and mobile layouts</span>
+        </div>
+      </div>
+      <div class="hero-visual hero-visual--real">
+        <div class="preview-meta"><span class="preview-live"><i></i> PRODUCT PREVIEW</span><span>Northstar Kitchen ·
+            Sample workspace</span></div>
+        <div class="product-shot-frame product-shot-frame--hero">
+          <img src="{% static 'assets/img/product/pos-workspace.svg' %}"
+            alt="VersaBill point of sale interface showing product catalogue, active ticket, order details and checkout summary"
+            width="1600" height="980" fetchpriority="high">
+        </div>
+        <div class="hero-floating-note hero-floating-note--order"><span class="floating-note-icon"><i
+              class="bi bi-receipt-cutoff"></i></span><span><small>ORDER WORKFLOW</small><b>From cart to
+              payment</b></span><i class="bi bi-check-circle-fill"></i></div>
+        <div class="hero-floating-note hero-floating-note--device"><i class="bi bi-tablet-landscape"></i><span>Designed
+            for the counter</span></div>
+      </div>
+      <div class="hero-orbit hero-orbit-one"></div>
+      <div class="hero-orbit hero-orbit-two"></div>
+    </div>
+  </section>
+
+  <!-- Compact product capability ribbon -->
+  <section class="capability-ribbon" aria-label="VersaBill workspace modules">
+    <div class="capability-inner">
+      <span class="capability-intro">ONE WORKSPACE FOR</span>
+      <span><i class="bi bi-basket2"></i> POS & billing</span>
+      <span><i class="bi bi-receipt"></i> Orders</span>
+      <span><i class="bi bi-fire"></i> Kitchen</span>
+      <span><i class="bi bi-calendar2-check"></i> Reservations</span>
+      <span><i class="bi bi-graph-up-arrow"></i> Reports</span>
+    </div>
+  </section>
+
+  <!-- Product tour with actual VersaBill UI preview artwork based on the current app screens -->
+  <section class="section product-tour-section" id="product-tour">
+    <div class="container-vb">
+      <div class="section-head product-tour-head reveal">
+        <div><span class="eyebrow">Take a closer look</span>
+          <h2 class="section-title">The work your team does.<br><em>All in one view.</em></h2>
+        </div>
+        <p class="section-lead">Explore the key areas of the VersaBill workspace. Each screen is designed around a
+          real job in your business day.</p>
+      </div>
+      <div class="showcase-tabs reveal" role="tablist" aria-label="Product screen previews">
+        <button class="showcase-tab active" type="button" role="tab" id="tab-pos" aria-selected="true"
+          aria-controls="panel-pos" data-showcase-tab="pos"><i class="bi bi-basket2"></i><span>Point of
+            sale</span></button>
+        <button class="showcase-tab" type="button" role="tab" id="tab-orders" aria-selected="false"
+          aria-controls="panel-orders" data-showcase-tab="orders"><i
+            class="bi bi-receipt"></i><span>Orders</span></button>
+        <button class="showcase-tab" type="button" role="tab" id="tab-kitchen" aria-selected="false"
+          aria-controls="panel-kitchen" data-showcase-tab="kitchen"><i
+            class="bi bi-fire"></i><span>Kitchen</span></button>
+        <button class="showcase-tab" type="button" role="tab" id="tab-dashboard" aria-selected="false"
+          aria-controls="panel-dashboard" data-showcase-tab="dashboard"><i
+            class="bi bi-grid-1x2"></i><span>Dashboard</span></button>
+        <button class="showcase-tab" type="button" role="tab" id="tab-reservations" aria-selected="false"
+          aria-controls="panel-reservations" data-showcase-tab="reservations"><i
+            class="bi bi-calendar2-check"></i><span>Reservations</span></button>
+      </div>
+      <div class="showcase-panels reveal">
+        <article class="showcase-panel active" id="panel-pos" role="tabpanel" aria-labelledby="tab-pos"
+          data-showcase-panel="pos">
+          <div class="showcase-copy"><span class="showcase-index">01 / POINT OF SALE</span>
+            <h3>Make every checkout feel more straightforward.</h3>
+            <p>Find an item, build the ticket, add a note or offer, review the total and move to payment from a
+              focused counter workspace.</p>
+            <ul class="showcase-points">
+              <li><i class="bi bi-check2"></i> Searchable product catalogue</li>
+              <li><i class="bi bi-check2"></i> Order type, table and customer details</li>
+              <li><i class="bi bi-check2"></i> Cart, discount and payment summary</li>
+            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+                class="bi bi-arrow-up-right"></i></a>
+          </div>
+          <div class="showcase-image">
+            <div class="showcase-image-label"><span>POINT OF SALE</span><span>Sample interface</span></div><img
+              src="{% static 'assets/img/product/pos-workspace.svg' %}"
+              alt="VersaBill POS page with item cards, active order cart and checkout totals" loading="lazy"
+              width="1600" height="980">
+          </div>
+        </article>
+        <article class="showcase-panel" id="panel-orders" role="tabpanel" aria-labelledby="tab-orders"
+          data-showcase-panel="orders" hidden>
+          <div class="showcase-copy"><span class="showcase-index">02 / ORDER MANAGEMENT</span>
+            <h3>Know where every order stands.</h3>
+            <p>Give the team a single place to review incoming work, see payment status and understand what needs
+              attention next.</p>
+            <ul class="showcase-points">
+              <li><i class="bi bi-check2"></i> Order list and status filters</li>
+              <li><i class="bi bi-check2"></i> Customer, type and amount at a glance</li>
+              <li><i class="bi bi-check2"></i> Clear status labels and order actions</li>
+            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+                class="bi bi-arrow-up-right"></i></a>
+          </div>
+          <div class="showcase-image">
+            <div class="showcase-image-label"><span>ORDER MANAGEMENT</span><span>Sample interface</span></div><img
+              src="{% static 'assets/img/product/orders-workspace.svg' %}"
+              alt="VersaBill orders page showing order metrics, order records, payment and order status" loading="lazy"
+              width="1600" height="980">
+          </div>
+        </article>
+        <article class="showcase-panel" id="panel-kitchen" role="tabpanel" aria-labelledby="tab-kitchen"
+          data-showcase-panel="kitchen" hidden>
+          <div class="showcase-copy"><span class="showcase-index">03 / KITCHEN DISPLAY</span>
+            <h3>Give preparation teams a clearer queue.</h3>
+            <p>Bring ticket details, item counts, order notes and preparation stages into a focused kitchen view that
+              is easier to scan during service.</p>
+            <ul class="showcase-points">
+              <li><i class="bi bi-check2"></i> New, preparing and ready ticket groups</li>
+              <li><i class="bi bi-check2"></i> Table or fulfilment context</li>
+              <li><i class="bi bi-check2"></i> Item-level notes and ticket actions</li>
+            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+                class="bi bi-arrow-up-right"></i></a>
+          </div>
+          <div class="showcase-image">
+            <div class="showcase-image-label"><span>KITCHEN DISPLAY</span><span>Sample interface</span></div><img
+              src="{% static 'assets/img/product/kitchen-workspace.svg' %}"
+              alt="VersaBill kitchen display page showing new, preparing and ready order tickets" loading="lazy"
+              width="1600" height="980">
+          </div>
+        </article>
+        <article class="showcase-panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard"
+          data-showcase-panel="dashboard" hidden>
+          <div class="showcase-copy"><span class="showcase-index">04 / BUSINESS DASHBOARD</span>
+            <h3>See the shape of your business day.</h3>
+            <p>Bring key sales, order and payment summaries together so owners and managers can review activity
+              without hunting through separate screens.</p>
+            <ul class="showcase-points">
+              <li><i class="bi bi-check2"></i> Sales and order overview cards</li>
+              <li><i class="bi bi-check2"></i> Activity and status summaries</li>
+              <li><i class="bi bi-check2"></i> Recent order visibility</li>
+            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+                class="bi bi-arrow-up-right"></i></a>
+          </div>
+          <div class="showcase-image">
+            <div class="showcase-image-label"><span>BUSINESS DASHBOARD</span><span>Sample interface</span></div><img
+              src="{% static 'assets/img/product/dashboard-workspace.svg' %}"
+              alt="VersaBill dashboard showing sample sales metrics, sales chart, order overview and recent transactions"
+              loading="lazy" width="1600" height="980">
+          </div>
+        </article>
+        <article class="showcase-panel" id="panel-reservations" role="tabpanel" aria-labelledby="tab-reservations"
+          data-showcase-panel="reservations" hidden>
+          <div class="showcase-copy"><span class="showcase-index">05 / RESERVATIONS & TABLES</span>
+            <h3>Keep the floor and guest list in view.</h3>
+            <p>Give front-of-house staff a more organised view of table availability, guest details and upcoming
+              reservations.</p>
+            <ul class="showcase-points">
+              <li><i class="bi bi-check2"></i> Floor overview and table states</li>
+              <li><i class="bi bi-check2"></i> Guest, time and party-size details</li>
+              <li><i class="bi bi-check2"></i> Reservation status at a glance</li>
+            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+                class="bi bi-arrow-up-right"></i></a>
+          </div>
+          <div class="showcase-image">
+            <div class="showcase-image-label"><span>RESERVATIONS & TABLES</span><span>Sample interface</span></div>
+            <img src="{% static 'assets/img/product/reservations-workspace.svg' %}"
+              alt="VersaBill reservations screen showing a table floor plan and today's guest reservations"
+              loading="lazy" width="1600" height="980">
+          </div>
+        </article>
+      </div>
+      <p class="showcase-disclaimer"><i class="bi bi-info-circle"></i> Interface previews use sample business names
+        and figures. Final features and availability depend on the live product release and selected plan.</p>
+    </div>
+  </section>
+
+  <!-- Value-first section -->
+  <section class="section value-story-section">
+    <div class="container-vb">
+      <div class="value-story-grid">
+        <div class="value-story-intro reveal"><span class="eyebrow">Built around the busy bits</span>
+          <h2 class="section-title">Less time finding things.<br><em>More time serving people.</em></h2>
+          <p class="section-lead">A POS should make the next step obvious. VersaBill is shaped around the tasks your
+            team repeats throughout the day, with the important details kept close to the work.</p><a
+            class="btn-vb btn-vb-dark mt-4" href="about.html">Why VersaBill <i class="bi bi-arrow-up-right"></i></a>
+        </div>
+        <div class="value-outcomes-grid">
+          <article class="outcome-card outcome-card--pine reveal"><span class="outcome-icon"><i
+                class="bi bi-lightning-charge"></i></span><span class="outcome-number">01</span>
+            <h3>A cleaner counter flow</h3>
+            <p>Keep item selection, order details and bill totals together to help staff complete repeat transactions
+              with fewer context switches.</p>
+          </article>
+          <article class="outcome-card reveal reveal-delay-1"><span class="outcome-icon"><i
+                class="bi bi-arrow-left-right"></i></span><span class="outcome-number">02</span>
+            <h3>Clearer handoffs</h3>
+            <p>Make order progress easier to follow between the counter, service team and kitchen with dedicated work
+              views.</p>
+          </article>
+          <article class="outcome-card reveal reveal-delay-2"><span class="outcome-icon"><i
+                class="bi bi-clipboard2-data"></i></span><span class="outcome-number">03</span>
+            <h3>More useful visibility</h3>
+            <p>Keep payments, invoices, customers and order summaries organised for the people responsible for the
+              business.</p>
+          </article>
+          <article class="outcome-card reveal reveal-delay-3"><span class="outcome-icon"><i
+                class="bi bi-phone"></i></span><span class="outcome-number">04</span>
+            <h3>Designed for real devices</h3>
+            <p>Use a layout designed to adapt to desktop counters, tablets and mobile screens as teams move around.
+            </p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day-in-the-life workflow -->
+  <section class="section workflow-section">
+    <div class="container-vb">
+      <div class="section-head center reveal"><span class="eyebrow">One connected business day</span>
+        <h2 class="section-title">From first order<br>to <em>the final review.</em></h2>
+        <p class="section-lead">Bring the moving parts of daily service into a sequence your team can understand.</p>
+      </div>
+      <div class="dayflow-grid">
+        <article class="dayflow-card reveal">
+          <div class="dayflow-top"><span>01</span><i class="bi bi-basket2"></i></div><small>AT THE COUNTER</small>
+          <h3>Take the order</h3>
+          <p>Find products, choose the order type, add customer or table details and prepare the bill.</p>
+          <div class="dayflow-connector">ORDER CREATED <i class="bi bi-arrow-right"></i></div>
+        </article>
+        <article class="dayflow-card reveal reveal-delay-1">
+          <div class="dayflow-top"><span>02</span><i class="bi bi-receipt"></i></div><small>ORDER CONTROL</small>
+          <h3>Move it forward</h3>
+          <p>Review order details and track the next status, whether it is dine-in, takeaway or delivery.</p>
+          <div class="dayflow-connector">ORDER TRACKED <i class="bi bi-arrow-right"></i></div>
+        </article>
+        <article class="dayflow-card reveal reveal-delay-2">
+          <div class="dayflow-top"><span>03</span><i class="bi bi-fire"></i></div><small>IN THE KITCHEN</small>
+          <h3>Prepare with context</h3>
+          <p>Keep items, special notes and ticket status visible to the team preparing the order.</p>
+          <div class="dayflow-connector">READY TO SERVE <i class="bi bi-arrow-right"></i></div>
+        </article>
+        <article class="dayflow-card reveal reveal-delay-3">
+          <div class="dayflow-top"><span>04</span><i class="bi bi-graph-up-arrow"></i></div><small>AT CLOSE</small>
+          <h3>Review the day</h3>
+          <p>Return to payment records, invoices and summary views to understand the day's activity.</p>
+          <div class="dayflow-connector">DAY REVIEWED <i class="bi bi-check2"></i></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Multi-role / business-fit grid -->
+  <section class="section role-section">
+    <div class="container-vb">
+      <div class="section-head reveal"><span class="eyebrow">The right view for each role</span>
+        <h2 class="section-title">One business.<br><em>Different jobs to do.</em></h2>
+        <p class="section-lead">A useful POS experience respects what each person needs to see, from a fast-moving
+          counter to an owner reviewing the day.</p>
+      </div>
+      <div class="role-grid">
+        <article class="role-card role-card--large reveal">
+          <div class="role-visual role-visual--counter">
+            <div class="role-visual-window"><img src="{% static 'assets/img/product/mobile-pos-workspace.svg' %}"
+                alt="VersaBill mobile point of sale interface preview" loading="lazy" width="430" height="920"></div>
+          </div>
+          <div class="role-copy"><span>FRONT COUNTER</span>
+            <h3>For the person taking the next order.</h3>
+            <p>Keep product search, active ticket details and checkout close at hand.</p>
+          </div>
+        </article>
+        <article class="role-card reveal reveal-delay-1">
+          <div class="role-visual role-visual--kitchen"><img
+              src="{% static 'assets/img/product/kitchen-workspace.svg' %}" alt="Kitchen order ticket interface"
+              loading="lazy" width="1600" height="980"></div>
+          <div class="role-copy"><span>PREPARATION TEAM</span>
+            <h3>For the people getting it ready.</h3>
+            <p>Put ticket status and item instructions in a dedicated view.</p>
+          </div>
+        </article>
+        <article class="role-card reveal reveal-delay-2">
+          <div class="role-visual role-visual--owner"><img
+              src="{% static 'assets/img/product/dashboard-workspace.svg' %}"
+              alt="Owner dashboard interface with sales and order summaries" loading="lazy" width="1600" height="980">
+          </div>
+          <div class="role-copy"><span>OWNER & MANAGER</span>
+            <h3>For the people steering the business.</h3>
+            <p>Review the activity that helps you make the next operating decision.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fit and positioning -->
+  <section class="section positioning-section">
+    <div class="container-vb positioning-grid">
+      <div class="positioning-copy reveal"><span class="eyebrow">A thoughtful alternative</span>
+        <h2 class="section-title">Not a bigger feature list.<br><em>A clearer way to work.</em></h2>
+        <p class="section-lead">The POS market already has established platforms with deep restaurant, inventory and
+          multi-outlet capabilities. VersaBill's product direction is deliberately workflow-first: make the everyday
+          journey from item selection to order handoff, payment and review easy to understand.</p>
+        <p class="positioning-note"><i class="bi bi-check2-circle"></i> Explore the actual interface during a 10-day
+          trial and decide whether the workflow fits your business.</p><a class="text-link" href="pricing.html">Compare
+          VersaBill plans <i class="bi bi-arrow-up-right"></i></a>
+      </div>
+      <div class="positioning-points reveal reveal-delay-1">
+        <div class="position-point"><span>01</span>
+          <div><b>Focused daily workflows</b><small>Counter, orders, kitchen, tables and reports have dedicated
+              spaces.</small></div><i class="bi bi-arrow-up-right"></i>
+        </div>
+        <div class="position-point"><span>02</span>
+          <div><b>One consistent visual language</b><small>Familiar patterns across modules help reduce the learning
+              curve.</small></div><i class="bi bi-arrow-up-right"></i>
+        </div>
+        <div class="position-point"><span>03</span>
+          <div><b>Evaluate before you commit</b><small>A 10-day free-trial offer gives your team time to explore the
+              workflow.</small></div><i class="bi bi-arrow-up-right"></i>
+        </div>
+        <div class="position-point"><span>04</span>
+          <div><b>Built to keep evolving</b><small>A modular product direction leaves room for new business
+              needs.</small></div><i class="bi bi-arrow-up-right"></i>
+        </div>
+        <p class="positioning-disclaimer">Feature availability, integrations, offline behaviour and plan limits should
+          be confirmed against the current product release before purchase.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Market context and VersaBill's practical value -->
+  <section class="section market-insight-section" id="why-versabill">
+    <div class="container-vb">
+      <div class="market-insight-head reveal">
+        <div><span class="eyebrow">A more informed POS decision</span>
+          <h2 class="section-title">A POS should do more<br>than <em>print a bill.</em></h2>
+        </div>
+        <p class="section-lead">Business owners compare more than checkout screens. They look at the whole operating
+          day: products, payments, orders, people, preparation and the information they need to make decisions.</p>
+      </div>
+      <div class="market-insight-grid">
+        <article class="market-insight-card market-insight-card--light reveal">
+          <span class="market-card-kicker">01 / THE CATEGORY</span>
+          <div class="market-card-icon"><i class="bi bi-grid-1x2"></i></div>
+          <h3>What buyers expect from a modern POS</h3>
+          <ul>
+            <li>Reliable billing and payment records</li>
+            <li>Product, item and category management</li>
+            <li>Order tracking and fulfilment workflows</li>
+            <li>Useful customer and sales information</li>
+            <li>Reporting that helps owners review activity</li>
+          </ul>
+          <p>Established platforms increasingly extend this foundation with inventory, kitchen displays, loyalty,
+            integrations and multi-location management.</p>
+        </article>
+        <article class="market-insight-card market-insight-card--pine reveal reveal-delay-1">
+          <span class="market-card-kicker">02 / THE VERSABILL FOCUS</span>
+          <div class="market-card-icon"><i class="bi bi-arrow-left-right"></i></div>
+          <h3>Keep the everyday workflow connected</h3>
+          <ul>
+            <li>A dedicated workspace for the counter</li>
+            <li>Clear order and kitchen views</li>
+            <li>Customer, table and payment context</li>
+            <li>A consistent interface across modules</li>
+            <li>Layouts designed for desktop, tablet and mobile</li>
+          </ul>
+          <p>VersaBill's current product direction is focused on making the next task easier to find and the handoff
+            between teams easier to follow.</p>
+        </article>
+        <article class="market-insight-card market-insight-card--outline reveal reveal-delay-2">
+          <span class="market-card-kicker">03 / BUY WITH CLARITY</span>
+          <div class="market-card-icon"><i class="bi bi-shield-check"></i></div>
+          <h3>Know what is live before you commit</h3>
+          <ul>
+            <li>Offline billing and recovery behaviour</li>
+            <li>Inventory automation and stock sync</li>
+            <li>Accounting, marketplace and hardware integrations</li>
+            <li>Loyalty, marketing and customer automation</li>
+            <li>Multi-outlet controls and consolidated reporting</li>
+          </ul>
+          <p>These capabilities depend on the release and plan. Ask us to confirm availability rather than assume
+            every advanced feature is included today.</p>
+        </article>
+      </div>
+      <div class="market-insight-foot"><span><i class="bi bi-lightbulb"></i> Our promise: a clear workflow, a
+          transparent product conversation and time to evaluate the fit.</span><a class="text-link"
+          href="contact.html">Discuss your requirements <i class="bi bi-arrow-up-right"></i></a></div>
+    </div>
+  </section>
+
+  <!-- Business types -->
+  <section class="section business-fit-section">
+    <div class="container-vb">
+      <div class="section-head center reveal"><span class="eyebrow">Made for service and sales counters</span>
+        <h2 class="section-title">A natural fit for<br><em>busy everyday businesses.</em></h2>
+        <p class="section-lead">Start with the workflow that resembles the way your team serves customers.</p>
+      </div>
+      <div class="business-grid">
+        <article class="business-card reveal">
+          <div class="business-icon"><i class="bi bi-cup-hot"></i></div>
+          <h3>Cafés & coffee shops</h3>
+          <p>Quick counter billing, order tracking and a clear view of the active ticket.</p><span>COUNTER
+            SERVICE</span>
+        </article>
+        <article class="business-card reveal reveal-delay-1">
+          <div class="business-icon"><i class="bi bi-shop-window"></i></div>
+          <h3>Restaurants & QSR</h3>
+          <p>Coordinate orders, kitchen preparation, table activity and reservations.</p><span>DINE-IN ·
+            TAKEAWAY</span>
+        </article>
+        <article class="business-card reveal reveal-delay-2">
+          <div class="business-icon"><i class="bi bi-bread-slice"></i></div>
+          <h3>Bakeries & food outlets</h3>
+          <p>Keep a product catalogue and repeatable billing flow ready for the rush.</p><span>PRODUCT-LED
+            SALES</span>
+        </article>
+        <article class="business-card reveal reveal-delay-3">
+          <div class="business-icon"><i class="bi bi-bag-check"></i></div>
+          <h3>Growing retail counters</h3>
+          <p>Explore product, customer and payment workflows for a straightforward sales counter.</p><span>RETAIL
+            WORKFLOWS</span>
+        </article>
+      </div>
+      <p class="business-fit-note">Have a specialised workflow or multiple outlets? <a href="contact.html">Talk with
+          our team</a> to confirm the right fit.</p>
+    </div>
+  </section>
+
+  <!-- Pricing teaser -->
+  <section class="section pricing-preview-section">
+    <div class="container-vb pricing-preview-wrap">
+      <div class="pricing-preview-copy reveal"><span class="eyebrow">A simple way to get started</span>
+        <h2 class="section-title">Take 10 days.<br><em>See how it fits.</em></h2>
+        <p class="section-lead">Explore the core workflow, invite your team to try the interface and understand which
+          plan suits your business before moving ahead.</p>
+        <div class="trial-points"><span><i class="bi bi-check-circle-fill"></i> 10-day free trial</span><span><i
+              class="bi bi-check-circle-fill"></i> Starter, Growth and Scale options</span><span><i
+              class="bi bi-check-circle-fill"></i> Clear plan comparison</span></div><a class="btn-vb btn-vb-dark mt-4"
+          href="pricing.html">View plans & pricing <i class="bi bi-arrow-up-right"></i></a>
+      </div>
+      <div class="pricing-preview-card reveal reveal-delay-1">
+        <div class="trial-card-top"><span class="trial-card-icon"><i class="bi bi-calendar2-check"></i></span><span>YOUR
+            FIRST 10 DAYS</span></div>
+        <div class="trial-count">10<span>days</span></div>
+        <h3>Room to explore.</h3>
+        <p>Get a feel for the way VersaBill organises billing, orders and everyday service.</p>
+        <div class="trial-card-progress"><span></span></div>
+        <div class="trial-card-bottom"><span>Explore</span><span>Evaluate</span><span>Choose a plan</span></div><a
+          href="pricing.html" class="trial-card-link">See what's included <i class="bi bi-arrow-right"></i></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section faq-section" id="faq">
+    <div class="container-vb faq-layout">
+      <div class="section-head reveal"><span class="eyebrow">Good to know</span>
+        <h2 class="section-title">A few things<br><em>you may be wondering.</em></h2>
+        <p class="section-lead">Need a more specific answer? Our contact page is the best place to start.</p><a
+          class="text-link" href="contact.html">Ask us a question <i class="bi bi-arrow-up-right"></i></a>
+      </div>
+      <div class="faq-list accordion accordion-vb reveal reveal-delay-1" id="homeFaq">
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse"
+              data-bs-target="#hf1" aria-expanded="true">What is VersaBill?</button></h3>
+          <div id="hf1" class="accordion-collapse collapse show" data-bs-parent="#homeFaq">
+            <div class="accordion-body">VersaBill is a SaaS POS and billing workspace designed to bring counter sales,
+              order management, kitchen workflows, reservations, payments and business summaries into one organised
+              experience.</div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#hf2" aria-expanded="false">How does the 10-day free trial
+              work?</button></h3>
+          <div id="hf2" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
+            <div class="accordion-body">The offer gives your business 10 days to explore VersaBill before choosing a
+              paid plan. Trial activation, included modules, payment details and what happens when the trial ends
+              should be confirmed during signup.</div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#hf3" aria-expanded="false">Can I use VersaBill on a tablet or
+              mobile?</button></h3>
+          <div id="hf3" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
+            <div class="accordion-body">The interface is designed to adapt to desktop, tablet and mobile screen sizes.
+              Check the final production release against the devices and browsers your team uses.</div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#hf4" aria-expanded="false">Does VersaBill support multiple
+              outlets?</button></h3>
+          <div id="hf4" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
+            <div class="accordion-body">Outlet-based workflows are part of the product direction. Please contact the
+              team to confirm current multi-outlet availability, limits and plan eligibility before subscribing.</div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#hf5" aria-expanded="false">Can VersaBill connect to payment
+              providers or delivery platforms?</button></h3>
+          <div id="hf5" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
+            <div class="accordion-body">Available integrations depend on the current release and your selected setup.
+              Contact the team with the payment provider or platform you use so compatibility can be confirmed before
+              onboarding.</div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+              data-bs-toggle="collapse" data-bs-target="#hf6" aria-expanded="false">What happens to my data after the
+              trial?</button></h3>
+          <div id="hf6" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
+            <div class="accordion-body">The production trial and subscription terms should explain data retention,
+              export and deletion rules. Please review the final agreement and privacy policy before entering business
+              or customer data.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Closing CTA -->
+  <section class="section-sm final-cta-section">
+    <div class="container-vb">
+      <div class="final-cta reveal">
+        <div class="final-cta-orbit"></div>
+        <div class="final-cta-copy"><span class="eyebrow">Your next business day can feel clearer</span>
+          <h2>Bring your business<br>into <em>better order.</em></h2>
+          <p>Explore VersaBill for 10 days and see how the workflow fits your team.</p>
+        </div>
+        <div class="final-cta-actions"><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start your
+            free trial <i class="bi bi-arrow-up-right"></i></a><a href="contact.html" class="final-cta-contact">Talk
+            to our team <i class="bi bi-arrow-right"></i></a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+
+{% endblock content %}

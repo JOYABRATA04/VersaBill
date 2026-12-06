@@ -1,0 +1,117 @@
+{% extends 'public/base.html' %}
+
+{% block content %}
+{% load static %}
+
+  <main>
+    <section class="page-hero about-page-hero">
+      <div class="page-hero-inner">
+        <div class="breadcrumb-vb"><a href="{% url 'home' %}">Home</a><i class="bi bi-chevron-right"></i><span>About us</span>
+        </div><span class="eyebrow">The thinking behind VersaBill</span>
+        <h1>Business moves fast.<br>Your tools should feel <em>clear.</em></h1>
+        <p>VersaBill is being shaped around the real rhythm of a business day: serving customers, taking orders,
+          preparing work, collecting payments and understanding what happened.</p>
+        <div class="about-hero-actions"><a class="btn-vb btn-vb-dark" href="{% url 'home' %}#product-tour">Explore the product
+            <i class="bi bi-arrow-up-right"></i></a><a class="text-link" href="pricing.html">View plans <i
+              class="bi bi-arrow-right"></i></a></div>
+      </div>
+    </section>
+
+    <section class="section about-origin-section">
+      <div class="container-vb about-origin-grid">
+        <div class="about-origin-copy reveal"><span class="eyebrow">Our point of view</span>
+          <h2 class="section-title">A sale is only<br><em>one part of the story.</em></h2>
+          <p class="section-lead">Behind every bill is a chain of small jobs. Someone finds the item, confirms the
+            order, prepares it, hands it over, receives payment and later checks the record.</p>
+          <p class="about-body-copy">When those steps live in disconnected tools, people spend time looking for
+            information or repeating work. VersaBill brings the common parts of that journey into a more organised
+            workspace, with dedicated views for the counter, orders, kitchen, tables, customers and business summaries.
+          </p><a class="text-link" href="{% url 'home' %}#product-tour">See the workflow in action <i
+              class="bi bi-arrow-up-right"></i></a>
+        </div>
+        <div class="about-origin-visual reveal reveal-delay-1">
+          <div class="about-image-caption"><span>THE VERSABILL WORKSPACE</span><span>INTERFACE PREVIEW</span></div><img
+            src="{% static 'assets/img/product/dashboard-workspace.svg' %}"
+            alt="VersaBill dashboard interface with business summary cards, sales chart and order overview"
+            loading="lazy" width="1600" height="980">
+          <div class="about-image-foot"><i class="bi bi-layers"></i><span>Different jobs. One consistent
+              workspace.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section workflow about-principles-section">
+      <div class="container-vb">
+        <div class="section-head center reveal"><span class="eyebrow">What guides the product</span>
+          <h2 class="section-title">Thoughtful by default.<br><em>Useful every day.</em></h2>
+          <p class="section-lead">A few principles shape how we organise the VersaBill experience.</p>
+        </div>
+        <div class="about-principles-grid">
+          <article class="about-principle reveal"><span>01</span><i class="bi bi-eye"></i>
+            <h3>Clarity over clutter</h3>
+            <p>Keep the next useful action visible and let supporting information sit where people expect it.</p>
+          </article>
+          <article class="about-principle reveal reveal-delay-1"><span>02</span><i class="bi bi-diagram-3"></i>
+            <h3>Connected workflows</h3>
+            <p>Make the relationship between a sale, its order, payment and customer details easier to follow.</p>
+          </article>
+          <article class="about-principle reveal reveal-delay-2"><span>03</span><i class="bi bi-phone"></i>
+            <h3>Designed for real devices</h3>
+            <p>Adapt the layout for desktop counters, tablets and mobile screens without losing the task at hand.</p>
+          </article>
+          <article class="about-principle reveal"><span>04</span><i class="bi bi-lightning-charge"></i>
+            <h3>Practical speed</h3>
+            <p>Reduce unnecessary steps in repeat tasks such as finding items, building tickets and checking status.</p>
+          </article>
+          <article class="about-principle reveal reveal-delay-1"><span>05</span><i class="bi bi-shield-check"></i>
+            <h3>Responsible controls</h3>
+            <p>Give teams and owners clear places for roles, permissions and operational settings as the product
+              matures.</p>
+          </article>
+          <article class="about-principle reveal reveal-delay-2"><span>06</span><i class="bi bi-sliders"></i>
+            <h3>Room to evolve</h3>
+            <p>Keep the product modular so the experience can grow alongside the needs of each business.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section about-workflow-section">
+      <div class="container-vb about-workflow-grid">
+        <div class="about-workflow-copy reveal"><span class="eyebrow">The work, in context</span>
+          <h2 class="section-title">A more considered<br><em>way through the shift.</em></h2>
+          <p class="section-lead">The product is organised around the teams and decisions that keep service moving.</p>
+          <div class="about-workflow-list">
+            <div><b>01</b><span><strong>Front counter</strong><small>Product search, tickets, totals and payment
+                  steps.</small></span></div>
+            <div><b>02</b><span><strong>Order coordination</strong><small>Order details, fulfilment type and status
+                  visibility.</small></span></div>
+            <div><b>03</b><span><strong>Kitchen & floor</strong><small>Preparation tickets, tables and guest
+                  reservations.</small></span></div>
+            <div><b>04</b><span><strong>Owner & manager</strong><small>Invoices, payments, team access and business
+                  summaries.</small></span></div>
+          </div>
+        </div>
+        <div class="about-workflow-visual reveal reveal-delay-1"><img src="{% static 'assets/img/product/orders-workspace.svg' %}"
+            alt="VersaBill order management interface" loading="lazy" width="1600" height="980">
+          <div class="about-workflow-chip"><i class="bi bi-check2-circle"></i><span><b>One order at a
+                time</b><small>Keep the next action visible</small></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-sm">
+      <div class="container-vb">
+        <div class="quote-band reveal">
+          <div>
+            <h2>See if the workflow fits the way you work.</h2>
+            <p>Explore VersaBill with a 10-day free trial.</p>
+          </div><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start your free trial <i
+              class="bi bi-arrow-up-right"></i></a>
+        </div>
+      </div>
+    </section>
+  </main>
+    
+{% endblock content %}
+    

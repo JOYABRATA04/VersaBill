@@ -1,0 +1,72 @@
+{% extends "admin/index.html" %}
+{% load static tz %}
+
+{% block extrahead %}
+    {{ block.super }}
+    {% if platform_overview %}
+        <link rel="stylesheet" href="{% static 'assets/css/platform-admin.css' %}">
+    {% endif %}
+{% endblock %}
+
+{% block content_title %}
+    {% if platform_overview %}Platform overview{% else %}{{ block.super }}{% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if platform_overview %}
+        <main class="vb-platform" aria-label="Platform overview">
+            <div class="vb-platform-metrics" role="list" aria-label="Current platform totals">
+                {% for label, value, icon in platform_overview.metrics %}
+                    <article class="vb-platform-metric" role="listitem">
+                        <span class="material-symbols-outlined vb-platform-icon" aria-hidden="true">{{ icon }}</span>
+                        <strong>{{ value }}</strong>
+                        <span>{{ label }}</span>
+                    </article>
+                {% endfor %}
+            </div>
+
+            <div class="vb-platform-panels">
+                <section class="vb-platform-panel vb-platform-shortcuts" aria-labelledby="platform-links-title">
+                    <h2 id="platform-links-title">Quick access</h2>
+                    <div class="vb-platform-links">
+                        {% for label, icon, url in platform_overview.links %}
+                            <a href="{{ url }}" class="vb-platform-link">
+                                <span class="material-symbols-outlined vb-platform-icon" aria-hidden="true">{{ icon }}</span>
+                                <span>{{ label }}</span>
+                                <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">arrow_forward</span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                    {% if platform_overview.missing_shortcuts %}
+                        <p class="vb-platform-empty">Some shortcuts are unavailable. Check the admin model registrations.</p>
+                    {% endif %}
+                </section>
+
+                <section class="vb-platform-panel" aria-labelledby="platform-trials-title">
+                    <h2 id="platform-trials-title">Trials ending in the next 7 days</h2>
+                    {% if platform_overview.trials %}
+                        <ul class="vb-platform-trials">
+                            {% for trial in platform_overview.trials %}
+                                {% url 'admin:main_subscriptionmaster_change' trial.pk as trial_url %}
+                                <li>
+                                    {% if trial_url %}<a href="{{ trial_url }}">{% else %}<div class="vb-platform-link">{% endif %}
+                                        <span class="vb-platform-business">
+                                            <strong>{{ trial.organisation.name }}</strong>
+                                            <small>{{ trial.organisation.organisation_id }}</small>
+                                        </span>
+                                        <time datetime="{{ trial.ends_at|date:'c' }}">{{ trial.ends_at|localtime|date:"j M, g:i A" }}</time>
+                                        {% if trial_url %}<span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">chevron_right</span>{% endif %}
+                                    {% if trial_url %}</a>{% else %}</div>{% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="vb-platform-empty">No active trials end in the next 7 days.</p>
+                    {% endif %}
+                </section>
+            </div>
+        </main>
+    {% else %}
+        {{ block.super }}
+    {% endif %}
+{% endblock %}

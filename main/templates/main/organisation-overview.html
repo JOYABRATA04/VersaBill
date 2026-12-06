@@ -1,0 +1,18 @@
+{% extends 'main/base.html' %}
+{% block content %}
+<div class="page-container">
+    <div class="page-heading"><div><div class="eyebrow">ALL OUTLETS</div><h1>{{ workspace_organisation.name }}</h1><p>Organisation overview across your active outlets.</p></div></div>
+    <div class="stats-grid">
+        <article class="stat-card"><div class="stat-top"><span>Active outlets</span><i class="stat-icon mint bi bi-shop"></i></div><strong>{{ outlets|length }}</strong></article>
+        {% if can_view_products %}<article class="stat-card"><div class="stat-top"><span>Active menu items</span><i class="stat-icon blue bi bi-cup-hot"></i></div><strong>{{ item_count }}</strong></article>
+        <article class="stat-card"><div class="stat-top"><span>Active categories</span><i class="stat-icon amber bi bi-grid"></i></div><strong>{{ category_count }}</strong></article>
+        {% endif %}
+    </div>
+    <section class="panel"><div class="panel-head"><div><h3>Outlets</h3><p>Select an outlet in the switcher to manage its operations.</p></div></div>
+        <div class="table-responsive"><table class="table"><thead><tr><th>Outlet</th>{% if can_view_inventory %}<th>Tracked stock records</th>{% endif %}</tr></thead><tbody>{% for outlet in outlets %}<tr><td>{{ outlet.name }}</td>{% if can_view_inventory %}<td>{{ outlet.tracked_stock_count }}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+    </section>
+    {% if can_view_inventory %}<section class="panel mt-3"><div class="panel-head"><div><h3>Stock by outlet</h3><p>Current recorded balances across active outlets.</p></div></div>
+        <div class="table-responsive"><table class="table"><thead><tr><th>Outlet</th><th>Item</th><th>Quantity</th></tr></thead><tbody>{% for balance in balances %}<tr><td>{{ balance.outlet.name }}</td><td>{{ balance.item.name }}</td><td>{{ balance.quantity_on_hand }} {{ balance.item.get_stock_unit_display }}</td></tr>{% empty %}<tr><td colspan="3">No stock balances recorded.</td></tr>{% endfor %}</tbody></table></div>
+    </section>{% endif %}
+</div>
+{% endblock %}

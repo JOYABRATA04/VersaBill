@@ -1,0 +1,224 @@
+{% extends 'public/base.html' %}
+{% block content %}
+{% load static %}
+
+  <main>
+    <section class="page-hero about-page-hero">
+      <div class="page-hero-inner">
+        <div class="breadcrumb-vb"><a href="index.html">Home</a><i class="bi bi-chevron-right"></i><span>Pricing</span>
+        </div><span class="eyebrow">Straightforward plans</span>
+        <h1>Choose the pace<br>that <em>fits your business.</em></h1>
+        <p>Start with 10 days to explore VersaBill. Then choose a plan around the workflows, team and outlets you need.
+        </p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="container-vb">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4 reveal">
+          <div><span class="eyebrow">Plans for growing teams</span>
+            <h2 class="section-title mb-0">Simple options.<br><em>Room to grow.</em></h2>
+          </div>
+          <div class="pricing-toggle" role="group" aria-label="Billing period"><button class="active" type="button"
+              data-billing-period="monthly" aria-pressed="true">Monthly</button><button type="button"
+              data-billing-period="yearly" aria-pressed="false">Yearly <small>Save 2 months*</small></button></div>
+        </div>
+        <div class="pricing-grid">
+          <article class="price-card reveal">
+            <div class="price-name">Starter</div>
+            <div class="price-desc">The essentials for a single counter or small team.</div>
+            <div class="price-value"><span>₹</span><strong data-price-monthly="499"
+                data-price-yearly="416">499</strong><span>/ month</span></div>
+            <div class="price-billing" data-billing-label>per month, billed monthly</div>
+            <ul class="price-features">
+              <li><i class="bi bi-check-circle-fill"></i> Point of sale & billing</li>
+              <li><i class="bi bi-check-circle-fill"></i> Product and category catalogue</li>
+              <li><i class="bi bi-check-circle-fill"></i> Orders and customer records</li>
+              <li><i class="bi bi-check-circle-fill"></i> Basic sales summaries</li>
+              <li><i class="bi bi-check-circle-fill"></i> 1 outlet workspace</li>
+            </ul><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start 10-day free trial <i
+                class="bi bi-arrow-right"></i></a>
+          </article>
+          <article class="price-card featured reveal reveal-delay-1"><span class="popular-tag">Most popular</span>
+            <div class="price-name">Growth</div>
+            <div class="price-desc">More control for busy counters and growing teams.</div>
+            <div class="price-value"><span>₹</span><strong data-price-monthly="999"
+                data-price-yearly="832">999</strong><span>/ month</span></div>
+            <div class="price-billing" data-billing-label>per month, billed monthly</div>
+            <ul class="price-features">
+              <li><i class="bi bi-check-circle-fill"></i> Everything in Starter</li>
+              <li><i class="bi bi-check-circle-fill"></i> Kitchen & reservation workflows</li>
+              <li><i class="bi bi-check-circle-fill"></i> Staff accounts and role controls</li>
+              <li><i class="bi bi-check-circle-fill"></i> Coupons, add-ons and offers</li>
+              <li><i class="bi bi-check-circle-fill"></i> Advanced reports and exports</li>
+              <li><i class="bi bi-check-circle-fill"></i> Priority support channel</li>
+            </ul><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Choose Growth <i
+                class="bi bi-arrow-right"></i></a>
+          </article>
+          <article class="price-card reveal reveal-delay-2">
+            <div class="price-name">Scale</div>
+            <div class="price-desc">For businesses with broader team and reporting needs.</div>
+            <div class="price-value"><span>₹</span><strong data-price-monthly="1999"
+                data-price-yearly="1666">1,999</strong><span>/ month</span></div>
+            <div class="price-billing" data-billing-label>per month, billed monthly</div>
+            <ul class="price-features">
+              <li><i class="bi bi-check-circle-fill"></i> Everything in Growth</li>
+              <li><i class="bi bi-check-circle-fill"></i> Expanded team access controls</li>
+              <li><i class="bi bi-check-circle-fill"></i> Advanced business reporting</li>
+              <li><i class="bi bi-check-circle-fill"></i> Additional workspace configuration</li>
+              <li><i class="bi bi-check-circle-fill"></i> Guided onboarding option</li>
+              <li><i class="bi bi-check-circle-fill"></i> Plan review with our team</li>
+            </ul><a class="btn-vb" href="contact.html">Talk to our team <i class="bi bi-arrow-right"></i></a>
+          </article>
+        </div>
+        <p class="price-note"><strong>Pricing note:</strong> The displayed amounts and plan entitlements are editable
+          launch placeholders. Confirm final rates, GST, user and outlet limits, billing terms and included features
+          before publishing. Yearly amounts are shown as an effective monthly rate, with annual billing.</p>
+        <div class="plan-comparison-wrap reveal">
+          <div class="plan-comparison-heading"><span class="eyebrow">Compare at a glance</span>
+            <h2 class="section-title">Choose the workflow<br><em>you need today.</em></h2>
+            <p class="section-lead">Use this as a draft feature matrix. Confirm plan entitlements and limits before
+              publishing.</p>
+          </div>
+          <div class="plan-table-scroll" role="region" aria-label="Plan comparison table" tabindex="0">
+            <table class="plan-table">
+              <thead>
+                <tr>
+                  <th scope="col">Capability</th>
+                  <th scope="col">Starter</th>
+                  <th scope="col">Growth</th>
+                  <th scope="col">Scale</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">POS billing & product catalogue</th>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                </tr>
+                <tr>
+                  <th scope="row">Orders & customer records</th>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                </tr>
+                <tr>
+                  <th scope="row">Kitchen & reservation workflows</th>
+                  <td><span class="plan-later">—</span></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                </tr>
+                <tr>
+                  <th scope="row">Staff accounts & access controls</th>
+                  <td><span class="plan-later">Basic</span></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                </tr>
+                <tr>
+                  <th scope="row">Coupons, add-ons & offers</th>
+                  <td><span class="plan-later">—</span></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                </tr>
+                <tr>
+                  <th scope="row">Advanced business reports</th>
+                  <td><span class="plan-later">Basic</span></td>
+                  <td><span class="plan-later">Standard</span></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                </tr>
+                <tr>
+                  <th scope="row">Guided onboarding</th>
+                  <td><span class="plan-later">—</span></td>
+                  <td><span class="plan-later">Optional</span></td>
+                  <td><i class="bi bi-check-circle-fill" aria-label="Included"></i></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="quote-band mt-5 reveal">
+          <div>
+            <h2>Take 10 days to find your flow.</h2>
+            <p>Explore the platform before choosing a paid subscription.</p>
+          </div><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start your free trial <i
+              class="bi bi-arrow-up-right"></i></a>
+        </div>
+      </div>
+    </section>
+    <section class="section workflow">
+      <div class="container-vb">
+        <div class="section-head center reveal"><span class="eyebrow">Included across plans</span>
+          <h2 class="section-title">The important things<br><em>in one place.</em></h2>
+        </div>
+        <div class="included-grid reveal">
+          <div class="included-item"><i class="bi bi-receipt"></i> Billing workspace</div>
+          <div class="included-item"><i class="bi bi-search"></i> Product search</div>
+          <div class="included-item"><i class="bi bi-people"></i> Customer records</div>
+          <div class="included-item"><i class="bi bi-phone"></i> Responsive access</div>
+          <div class="included-item"><i class="bi bi-card-list"></i> Order history</div>
+          <div class="included-item"><i class="bi bi-gear"></i> Workspace settings</div>
+          <div class="included-item"><i class="bi bi-shield-check"></i> Access controls*</div>
+          <div class="included-item"><i class="bi bi-life-preserver"></i> Help resources</div>
+        </div>
+        <p class="price-note">*Availability and limits may differ by plan. Refer to the final subscription agreement for
+          the exact feature matrix.</p>
+      </div>
+    </section>
+    <section class="section" id="faq">
+      <div class="container-vb">
+        <div class="section-head center reveal"><span class="eyebrow">Pricing questions</span>
+          <h2 class="section-title">Before you <em>choose.</em></h2>
+        </div>
+        <div class="faq-list accordion accordion-vb reveal" id="pricingFaq">
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse"
+                data-bs-target="#pf1" aria-expanded="true">What does the 10-day free trial include?</button></h3>
+            <div id="pf1" class="accordion-collapse collapse show" data-bs-parent="#pricingFaq">
+              <div class="accordion-body">The offer gives your business 10 days to explore the VersaBill workspace. The
+                exact modules, account limits and activation rules will be shown during signup and in the trial terms.
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#pf2">Do I need to enter payment details to start?</button>
+            </h3>
+            <div id="pf2" class="accordion-collapse collapse" data-bs-parent="#pricingFaq">
+              <div class="accordion-body">This depends on the trial policy you choose. The final signup screen and terms
+                should clearly explain whether payment information is required and what happens when the trial ends.
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#pf3">Can I change my plan later?</button></h3>
+            <div id="pf3" class="accordion-collapse collapse" data-bs-parent="#pricingFaq">
+              <div class="accordion-body">Plan changes can be supported through your subscription and billing rules.
+                Define how upgrades, downgrades, proration and renewals work before enabling this in production.</div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#pf4">Are taxes included in the displayed prices?</button>
+            </h3>
+            <div id="pf4" class="accordion-collapse collapse" data-bs-parent="#pricingFaq">
+              <div class="accordion-body">The displayed prices are illustrative placeholders and do not specify tax
+                treatment. Confirm the applicable GST wording and invoice details when finalising your commercial
+                pricing.</div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
+                data-bs-toggle="collapse" data-bs-target="#pf5">How do I get help choosing a plan?</button></h3>
+            <div id="pf5" class="accordion-collapse collapse" data-bs-parent="#pricingFaq">
+              <div class="accordion-body">Use the contact page to share your business type, number of outlets and the
+                workflows you need. The team can then recommend the appropriate configuration.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+    
+{% endblock content %}
+    

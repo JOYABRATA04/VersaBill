@@ -1,0 +1,43 @@
+{% load static %}
+<div class="offcanvas offcanvas-end notification-panel" id="workspaceNotificationPanel" tabindex="-1" aria-labelledby="workspaceNotificationPanelLabel">
+    <div class="offcanvas-header">
+        <div>
+            <div class="eyebrow">{{ workspace_organisation.name|default:'YOUR WORKSPACE' }}</div>
+            <h5 class="offcanvas-title" id="workspaceNotificationPanelLabel">Notifications</h5>
+        </div>
+        <button class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+        {% for notification in workspace_notifications %}
+        <div class="notification-item{% if not notification.read_at %} unread{% endif %}">
+            <span class="notification-symbol {% if notification.kind == 'warning' %}amber{% elif notification.kind == 'success' %}mint{% else %}blue{% endif %}"><i class="bi {% if notification.kind == 'warning' %}bi-exclamation-triangle{% elif notification.kind == 'success' %}bi-check2-circle{% else %}bi-info-circle{% endif %}"></i></span>
+            <div>
+                <b>{{ notification.title }}</b>
+                {% if notification.message %}<p>{{ notification.message }}</p>{% endif %}
+                <small>{{ notification.created_at|timesince }} ago</small>
+            </div>
+        </div>
+        {% empty %}
+        <div class="notification-empty"><i class="bi bi-bell-slash"></i><b>You’re all caught up</b><span>New workspace activity will appear here.</span></div>
+        {% endfor %}
+    </div>
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+    </script>
+    {% if page_name == "dashboard" or page_name == "invoices" or page_name == "payments" or page_name == "reports" %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js">
+    </script>
+    {% endif %}
+    <script src="{% static 'assets/js/app.js' %}">
+    </script>
+    <script src="{% static 'assets/js/pages.js' %}">
+    </script>
+    {% if page_name == "pos" %}
+    <script src="{% static 'assets/js/pos.js' %}">
+    </script>
+    {% endif %}
+</body>
+
+</html>

@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+{% load static %}
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#18392f" name="theme-color" />
+    <title>
+        Dashboard &middot; VersaBill
+    </title>
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap"
+        rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="{% static 'assets/css/global.css' %}" rel="stylesheet" />
+</head>
+
+<body data-page="{{ page_name|default:'index' }}">
+    <div class="app-shell">
+        <aside class="sidebar" id="appSidebar">
+            <a class="brand"{% if workspace_nav.dashboard %} href="{% url 'main:dashboard' %}"{% endif %}>
+                <span class="brand-mark">
+                    <i class="bi bi-receipt-cutoff">
+                    </i>
+                </span>
+                <span class="brand-name">
+                    versa
+                    <span>
+                        bill
+                    </span>
+                    <small>
+                        BUSINESS OS
+                    </small>
+                </span>
+            </a>
+            {% if workspace_can_switch_outlet %}
+            <div class="dropdown workspace-dropdown">
+            <button class="workspace-switch" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch outlet">
+                <span class="workspace-avatar">
+                    {{ workspace_organisation.name|default:'V'|slice:':1'|upper }}
+                </span>
+                <span class="workspace-copy">
+                    <b>
+                        {{ workspace_organisation.name|default:'Your organisation' }}
+                    </b>
+                    <small><span class="workspace-status-dot"></span>{% if workspace_organisation_scope %}All outlets{% else %}{{ workspace_selected_outlet.name|default:'No outlet assigned' }}{% endif %}</small>
+                </span>
+                <i class="bi bi-chevron-expand">
+                </i>
+            </button>
+            <ul class="dropdown-menu workspace-menu">
+                <li class="workspace-menu-heading"><span>Switch outlet</span><small>Choose where you’re working</small></li>
+                {% if workspace_can_view_organisation %}
+                <li><button class="workspace-option{% if workspace_organisation_scope %} active{% endif %}" type="button" data-organisation-switch{% if workspace_organisation_scope %} aria-current="true"{% endif %}><span class="workspace-option-icon"><i class="bi bi-buildings"></i></span><span class="workspace-option-copy"><span class="workspace-option-name">{{ workspace_organisation.name }}</span><small>All outlets · organisation overview</small></span>{% if workspace_organisation_scope %}<i class="bi bi-check-circle-fill workspace-option-check" aria-hidden="true"></i>{% else %}<i class="bi bi-arrow-up-right workspace-option-arrow" aria-hidden="true"></i>{% endif %}</button></li>
+                {% endif %}
+                {% for outlet in workspace_outlets %}
+                <li><button class="workspace-option{% if not workspace_organisation_scope and outlet.pk == workspace_selected_outlet.pk %} active{% endif %}" type="button" data-outlet-switch="{{ outlet.pk }}"{% if not workspace_organisation_scope and outlet.pk == workspace_selected_outlet.pk %} aria-current="true"{% endif %}><span class="workspace-option-icon"><i class="bi bi-shop"></i></span><span class="workspace-option-copy"><span class="workspace-option-name">{{ outlet.name }}</span><small>{% if not workspace_organisation_scope and outlet.pk == workspace_selected_outlet.pk %}Currently selected{% else %}Switch to this outlet{% endif %}</small></span>{% if not workspace_organisation_scope and outlet.pk == workspace_selected_outlet.pk %}<i class="bi bi-check-circle-fill workspace-option-check" aria-hidden="true"></i>{% else %}<i class="bi bi-arrow-up-right workspace-option-arrow" aria-hidden="true"></i>{% endif %}</button></li>
+                {% empty %}
+                <li class="workspace-menu-empty">No outlet assigned</li>
+                {% endfor %}
+            </ul>
+            </div>
+            {% else %}
+            <div class="workspace-switch workspace-display" aria-label="Current organisation and outlet">
+                <span class="workspace-avatar">{{ workspace_organisation.name|default:'V'|slice:':1'|upper }}</span>
+                <span class="workspace-copy">
+                    <b>{{ workspace_organisation.name|default:'Your organisation' }}</b>
+                    <small>{{ workspace_selected_outlet.name|default:'No outlet assigned' }}</small>
+                </span>
+            </div>
+            {% endif %}
+            <nav class="sidebar-nav">
+                {% if workspace_nav.dashboard or workspace_nav.pos or workspace_nav.orders %}
+                <div class="nav-group">
+                    <div class="nav-label">
+                        MAIN
+                    </div>
+                    {% if workspace_nav.dashboard %}<a class="side-link{% if request.resolver_match.url_name == 'dashboard' %} active{% endif %}"
+                        href="{% url 'main:dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-grid-1x2">
+                        </i>
+                        <span>
+                            Dashboard
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.pos and not workspace_organisation_scope %}<a class="side-link{% if request.resolver_match.url_name == 'pos' %} active{% endif %}"
+                        href="{% url 'main:pos' %}" {% if request.resolver_match.url_name == 'pos' %} aria-current="page"
+                        {% endif %}>
+                        <i class="bi bi-basket2">
+                        </i>
+                        <span>
+                            POS
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.orders and not workspace_organisation_scope %}<a class="side-link{% if request.resolver_match.url_name == 'orders' %} active{% endif %}"
+                        href="{% url 'main:orders' %}" {% if request.resolver_match.url_name == 'orders' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-receipt">
+                        </i>
+                        <span>
+                            Orders
+                        </span>
+                        
+                    </a>{% endif %}
+                    {% if workspace_nav.orders and not workspace_organisation_scope %}<a class="side-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
+                        href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-fire">
+                        </i>
+                        <span>
+                            Kitchen
+                        </span>
+                        
+                    </a>{% endif %}
+                    {% if workspace_nav.orders and not workspace_organisation_scope %}<a class="side-link{% if request.resolver_match.url_name == 'tables' %} active{% endif %}"
+                        href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-layout-three-columns">
+                        </i>
+                        <span>
+                            Tables
+                        </span>
+                    </a>{% endif %}
+                    <!-- {% if workspace_nav.orders %}<a class="side-link{% if request.resolver_match.url_name == 'reservation' %} active{% endif %}"
+                        href="{% url 'main:reservation' %}" {% if request.resolver_match.url_name == 'reservation' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-calendar2-check">
+                        </i>
+                        <span>
+                            Reservations
+                        </span>
+                    </a>{% endif %} -->
+                </div>
+                {% endif %}
+                {% if workspace_nav.products or workspace_nav.inventory or workspace_nav.products_outlet %}
+                <div class="nav-group">
+                    <div class="nav-label">
+                        MENU MANAGEMENT
+                    </div>
+                    {% if workspace_nav.products %}<a class="side-link{% if request.resolver_match.url_name == 'categories' %} active{% endif %}"
+                        href="{% url 'main:categories' %}" {% if request.resolver_match.url_name == 'categories' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-grid">
+                        </i>
+                        <span>
+                            Categories
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.products %}<a class="side-link{% if request.resolver_match.url_name == 'items' %} active{% endif %}"
+                        href="{% url 'main:items' %}" {% if request.resolver_match.url_name == 'items' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-cup-hot">
+                        </i>
+                        <span>
+                            Items
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.inventory %}<a class="side-link{% if request.resolver_match.url_name == 'inventory' %} active{% endif %}"
+                        href="{% url 'main:inventory' %}" {% if request.resolver_match.url_name == 'inventory' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-wrench-adjustable-circle"></i>
+                        </i>
+                        <span>
+                            Inventory
+                        </span>
+                    </a>{% endif %}
+                    
+                    <!-- {% if workspace_nav.products_outlet %}<a class="side-link{% if request.resolver_match.url_name == 'addons' %} active{% endif %}"
+                        href="{% url 'main:addons' %}" {% if request.resolver_match.url_name == 'addons' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-plus-square">
+                        </i>
+                        <span>
+                            Add-ons
+                        </span>
+                    </a>{% endif %} -->
+                    {% if workspace_nav.products_outlet %}<a class="side-link{% if request.resolver_match.url_name == 'coupons' %} active{% endif %}"
+                        href="{% url 'main:coupons' %}" {% if request.resolver_match.url_name == 'coupons' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-ticket-perforated">
+                        </i>
+                        <span>
+                            Coupons
+                        </span>
+                    </a>{% endif %}
+                </div>
+                {% endif %}
+                {% if workspace_nav.finance or workspace_nav.customers %}
+                <div class="nav-group">
+                    <div class="nav-label">
+                        OPERATIONS
+                    </div>
+                    
+                    {% if workspace_nav.customers %}<a class="side-link{% if request.resolver_match.url_name == 'customers' %} active{% endif %}"
+                        href="{% url 'main:customers' %}" {% if request.resolver_match.url_name == 'customers' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-people">
+                        </i>
+                        <span>
+                            Customers
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.finance %}<a class="side-link{% if request.resolver_match.url_name == 'invoices' %} active{% endif %}"
+                        href="{% url 'main:invoices' %}" {% if request.resolver_match.url_name == 'invoices' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-file-earmark-text">
+                        </i>
+                        <span>
+                            Invoices
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.finance %}<a class="side-link{% if request.resolver_match.url_name == 'payments' %} active{% endif %}"
+                        href="{% url 'main:payments' %}" {% if request.resolver_match.url_name == 'payments' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-credit-card">
+                        </i>
+                        <span>
+                            Payments
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.reports %}<a class="side-link{% if request.resolver_match.url_name == 'reports' %} active{% endif %}"
+                        href="{% url 'main:reports' %}" {% if request.resolver_match.url_name == 'reports' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-bar-chart-line">
+                        </i>
+                        <span>
+                            Reports
+                        </span>
+                    </a>{% endif %}
+                </div>
+                {% endif %}
+                {% if workspace_nav.permissions or workspace_nav.staff or workspace_nav.reports %}
+                <div class="nav-group">
+                    <div class="nav-label">
+                        ADMINISTRATION
+                    </div>
+                    {% if workspace_nav.permissions %}<a class="side-link{% if request.resolver_match.url_name == 'permissions' %} active{% endif %}"
+                        href="{% url 'main:permissions' %}" {% if request.resolver_match.url_name == 'permissions' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-shield-lock">
+                        </i>
+                        <span>
+                            Role & Permissions
+                        </span>
+                    </a>{% endif %}
+                    
+                    {% if workspace_nav.staff %}<a class="side-link{% if request.resolver_match.url_name == 'users' %} active{% endif %}"
+                        href="{% url 'main:users' %}" {% if request.resolver_match.url_name == 'users' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-person-gear">
+                        </i>
+                        <span>
+                            Users
+                        </span>
+                    </a>{% endif %}
+                    
+                    
+                </div>
+                {% endif %}
+                {% if workspace_nav.organisation or workspace_nav.outlet or workspace_nav.tax or workspace_nav.settings or workspace_nav.print or workspace_nav.payment_types %}
+                <div class="nav-group">
+                    <div class="nav-label">
+                        SETTINGS
+                    </div>
+                    
+                    {% if workspace_nav.organisation %}<a class="side-link{% if request.resolver_match.url_name == 'organisation-settings' %} active{% endif %}"
+                        href="{% url 'main:organisation-settings' %}" {% if request.resolver_match.url_name == 'organisation-settings' %} aria-current="page"{% endif %}>
+                        <i class="bi bi-buildings">
+                        </i>
+                        <span>
+                            Organisation settings
+                        </span>
+                    </a>{% endif %}
+                    
+                    {% if workspace_nav.outlet %}<a class="side-link{% if request.resolver_match.url_name == 'store-settings' %} active{% endif %}"
+                        href="{% url 'main:store-settings' %}" {% if request.resolver_match.url_name == 'store-settings' %} aria-current="page"{% endif %}>
+                        <i class="bi bi-shop">
+                        </i>
+                        <span>
+                            Outlet settings
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.tax %}<a class="side-link{% if request.resolver_match.url_name == 'tax' %} active{% endif %}"
+                        href="{% url 'main:tax' %}" {% if request.resolver_match.url_name == 'tax' %} aria-current="page"
+                        {% endif %}>
+                        <i class="bi bi-percent">
+                        </i>
+                        <span>
+                            Tax
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.print %}<a class="side-link{% if request.resolver_match.url_name == 'print-settings' %} active{% endif %}"
+                        href="{% url 'main:print-settings' %}" {% if request.resolver_match.url_name == 'print-settings' %} aria-current="page"{% endif %}>
+                        <i class="bi bi-printer">
+                        </i>
+                        <span>
+                            Print
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.payment_types %}<a class="side-link{% if request.resolver_match.url_name == 'payment-types' %} active{% endif %}"
+                        href="{% url 'main:payment-types' %}" {% if request.resolver_match.url_name == 'payment-types' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-wallet2">
+                        </i>
+                        <span>
+                            Payment types
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.settings %}<a class="side-link{% if request.resolver_match.url_name == 'delivery' %} active{% endif %}"
+                        href="{% url 'main:delivery' %}" {% if request.resolver_match.url_name == 'delivery' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-bicycle">
+                        </i>
+                        <span>
+                            Delivery
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.settings %}<a class="side-link{% if request.resolver_match.url_name == 'notifications' %} active{% endif %}"
+                        href="{% url 'main:notifications' %}" {% if request.resolver_match.url_name == 'notifications' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-bell">
+                        </i>
+                        <span>
+                            Notifications
+                        </span>
+                    </a>{% endif %}
+                </div>
+                {% endif %}
+            </nav>
+            <div class="sidebar-bottom">
+                <div class="support-card">
+                    <span class="support-icon">
+                        <i class="bi bi-headset">
+                        </i>
+                    </span>
+                    <div>
+                        <b>
+                            Need a hand?
+                        </b>
+                        <small>
+                            We're here to help
+                        </small>
+                    </div>
+                    <i class="bi bi-arrow-up-right">
+                    </i>
+                </div>
+                <div class="sidebar-version">
+                    VERSABILL
+                    <span>
+                        v1.0.0
+                    </span>
+                </div>
+            </div>
+        </aside>
+        <div class="sidebar-scrim" id="sidebarScrim">
+        </div>
+        <main class="main-area">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button class="icon-btn menu-toggle" id="sidebarToggle">
+                        <i class="bi bi-list">
+                        </i>
+                    </button>
+                    <div class="breadcrumb-line">
+                        <span>
+                            Workspace
+                        </span>
+                        <i class="bi bi-chevron-right">
+                        </i>
+                        <b>
+                            Dashboard
+                        </b>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <div class="top-date">
+                        <i class="bi bi-calendar3">
+                        </i>
+                        <span id="topDate">
+                            Today
+                        </span>
+                    </div>
+                    {% if workspace_organisation %}
+                    <button class="organisation-id-copy" type="button" data-copy-value="{{ workspace_organisation.organisation_id }}" title="Copy organisation ID" aria-label="Copy organisation ID {{ workspace_organisation.organisation_id }}">
+                        <span class="organisation-id-copy-label">Org ID: {{ workspace_organisation.organisation_id }}</span>
+                        <i class="bi bi-copy" aria-hidden="true"></i>
+                    </button>
+                    {% endif %}
+                    {% if workspace_is_organisation_admin and workspace_trial_days_remaining is not None %}
+                    <span class="trial-reminder" title="Free trial reminder">
+                        <i class="bi bi-clock-history"></i>
+                        <span class="trial-reminder-label">{% if workspace_trial_days_remaining == 0 %}Trial ends today{% else %}{{ workspace_trial_days_remaining }} day{{ workspace_trial_days_remaining|pluralize }} left{% endif %}</span>
+                    </span>
+                    {% endif %}
+                    <button class="icon-btn notification-btn" data-bs-target="#workspaceNotificationPanel"
+                        data-bs-toggle="offcanvas">
+                        <i class="bi bi-bell">
+                        </i>
+                        {% if workspace_unread_notification_count %}
+                        <span class="notification-ping">
+                        </span>
+                        {% endif %}
+                    </button>
+                    <div class="top-divider">
+                    </div>
+                    <div class="dropdown">
+                        <button class="profile-trigger" data-bs-toggle="dropdown">
+                            <span class="avatar avatar-dark">
+                                {{ workspace_profile_initials|default:'VB' }}
+                            </span>
+                            <span class="profile-meta">
+                                <b>
+                                    {{ workspace_profile_name|default:request.user.username }}
+                                </b>
+                                <small>
+                                    {{ workspace_membership.role.name|default:'User' }}
+                                </small>
+                            </span>
+                            <i class="bi bi-chevron-down">
+                            </i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end app-dropdown">
+                            {% if workspace_nav.staff %}<li>
+                                <a class="dropdown-item" href="{% url 'main:users' %}">
+                                    My profile
+                                </a>
+                            </li>{% endif %}
+                            {% if workspace_nav.outlet %}<li>
+                                <a class="dropdown-item" href="{% url 'main:store-settings' %}">
+                                    Preferences
+                                </a>
+                            </li>{% endif %}
+                            <li>
+                                <hr class="dropdown-divider" />
+                            </li>
+                            <li>
+                                <form action="{% url 'main:logout' %}" method="post">{% csrf_token %}<button class="dropdown-item text-danger" type="submit">Sign out</button></form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+            {% if not workspace_organisation_scope %}
+            {% if workspace_nav.pos or workspace_nav.orders %}
+            <nav class="quickbar">
+                <span class="quickbar-label">
+                    QUICK ACCESS
+                </span>
+                {% if workspace_nav.pos %}<a class="quick-link{% if request.resolver_match.url_name == 'pos' %} active{% endif %}"
+                    href="{% url 'main:pos' %}" {% if request.resolver_match.url_name == 'pos' %} aria-current="page"{% endif %}>
+                    <i class="bi bi-basket2">
+                    </i>
+                    <span>
+                        POS
+                    </span>
+                </a>{% endif %}
+                {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'orders' %} active{% endif %}"
+                    href="{% url 'main:orders' %}" {% if request.resolver_match.url_name == 'orders' %}
+                    aria-current="page" {% endif %}">
+                    <i class="bi bi-receipt">
+                    </i>
+                    <span>
+                        Orders
+                    </span>
+                </a>{% endif %}
+                {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
+                    href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
+                    aria-current="page" {% endif %}>
+                    <i class="bi bi-fire">
+                    </i>
+                    <span>
+                        Kitchen
+                    </span>
+                </a>{% endif %}
+                {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'tables' %} active{% endif %}"
+                    href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
+                    aria-current="page" {% endif %}>
+                    <i class="bi bi-calendar2-check">
+                    </i>
+                    <span>
+                        Tables
+                    </span>
+                </a>{% endif %}
+                <!-- {% if workspace_nav.orders %}<a class="side-link{% if request.resolver_match.url_name == 'tables' %} active{% endif %}"
+                        href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-layout-three-columns">
+                        </i>
+                        <span>
+                            Tables
+                        </span>
+                    </a>{% endif %} -->
+            </nav>
+            {% endif %}
+            {% endif %}

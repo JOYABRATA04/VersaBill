@@ -1,0 +1,163 @@
+"""POS page and server-authoritative quotation API."""
+import json
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q, Case, When, Value, IntegerField, OuterRef, Subquery
+from django.core.paginator import Paginator
+from django.views.decorators.http import require_GET
+from .access_control import has_permission
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import ensure_csrf_cookie
+from .access_control import workspace_required
+from .models import MenuCategoryMaster, OrganisationPaymentTypeMaster, MenuItemMaster, InventoryStockBalanceMaster
+from .services.stock import check_stock
+from .services.coupon_recommendation import best_coupon
+from .payment_confirmation import checkout_payment_types
+from .services.pricing import catalogue, quote_cart, allowed_modes, currency_for, MODES, quote_fingerprint
+
+
+@ensure_csrf_cookie
+def pos_page(request):
+    organisation = request.workspace_organisation
+    outlet = request.workspace_outlet
+    items = catalogue(organisation, outlet)
+    categories = MenuCategoryMaster.objects.filter(organisation=organisation, is_active=True,
+        items__in=items).distinct()
+    modes = allowed_modes(organisation, outlet)
+    return render(request, 'main/pos.html', {
+        'restaurant_enabled': __import__('main.services.restaurant',fromlist=['enabled']).enabled(organisation),
+        'page_name': 'pos', 'pos_categories': categories,
+        'pos_item_count': items.count(),
+        'pos_can_manage_items': has_permission(request.workspace_membership, 'products.manage'),
+        'pos_default_layout': 'grid' if 'dine_in' in modes else 'list',
+        'pos_outlet': outlet, 'pos_currency': currency_for(outlet),
+        'pos_modes': modes,
+        'payment_types': checkout_payment_types(organisation),
+    })
+
+
+@workspace_required(permission='pos.use', require_outlet=True, api=True)
+@require_POST
+def quote(request):
+    try:
+        if len(request.body) > 65536:
+            raise ValidationError('Cart request is too large.')
+        data = json.loads(request.body)
+        if not isinstance(data, dict):
+            raise ValidationError('Invalid cart request.')
+        outlet = request.workspace_outlet
+        # Required: rejects stale tabs after the workspace switches outlets.
+        if str(data.get('outlet_id', '')) != str(outlet.pk):
+            return JsonResponse({'ok': False, 'error': 'Outlet changed. Reload the POS before continuing.'}, status=409)
+        code, customer = data.get('code', ''), data.get('customer', '')
+        mode = data.get('mode', 'walk_in')
+        if not isinstance(code, str) or len(code) > 24 or not isinstance(customer, str) or len(customer) > 40 or not isinstance(mode, str):
+            raise ValidationError('Invalid coupon, customer or order mode.')
+        result = quote_cart(organisation=request.workspace_organisation, outlet=outlet,
+            entries=data.get('items', []), code=code.strip(), customer=customer.strip(), mode=MODES.get(mode, mode))
+        # Warn before taking payment, not only at invoice creation.
+        invoice_error = ''
+        if result['billing_mode']=='gst' and result['lines']:
+            from .models import GSTRegistrationMaster, CustomerMaster
+            from .pos_invoices import validate_scope
+            from types import SimpleNamespace
+            registration=GSTRegistrationMaster.objects.get(pk=result['gst_registration_id'],organisation=request.workspace_organisation)
+            person=CustomerMaster.objects.filter(organisation=request.workspace_organisation,phone_number=customer.strip(),is_active=True).first() if customer.strip() else None
+            candidate=SimpleNamespace(billing_mode='gst',mode=result['mode'],currency=result['currency'],total=result['total'],seller_snapshot={'gstin':registration.gstin,'registered_address':registration.registered_address},customer_snapshot={'gstin':person.gstin,'name':person.name,'address':person.address} if person else {})
+            try:
+                validate_scope(candidate,True)
+                if any(not line['hsn_sac_code'] or line['tax_treatment']!='taxable' for line in result['lines']):
+                    raise ValidationError('Only taxable classified items are supported for GST invoicing in this release.')
+            except ValidationError as exc:
+                invoice_error='; '.join(exc.messages)
+        stock_error = ''
+        try:
+            check_stock(request.workspace_organisation, outlet, result['lines'], data.get('id') or None)
+        except ValidationError as exc:
+            stock_error = '; '.join(exc.messages)
+        recommendation = None
+        if not code.strip() and not stock_error:
+            recommendation = best_coupon(organisation=request.workspace_organisation, outlet=outlet,
+                entries=data.get('items', []), customer=customer.strip(), mode=result['mode'], baseline=result)
+        return JsonResponse({'ok': True, **result, 'quote_fingerprint': quote_fingerprint(result), 'invoice_error':invoice_error, 'stock_error':stock_error, 'recommendation':recommendation})
+    except (ValueError, TypeError, KeyError, OverflowError):
+        return JsonResponse({'ok': False, 'error': 'Invalid cart request.'}, status=400)
+    except ValidationError as exc:
+        return JsonResponse({'ok': False, 'error': '; '.join(exc.messages)}, status=400)
+
+
+@workspace_required(permission='pos.use', require_outlet=True)
+@require_GET
+def products(request):
+    org, outlet = request.workspace_organisation, request.workspace_outlet
+    if request.GET.get('outlet_id') != str(outlet.pk):
+        return JsonResponse({'ok': False, 'error': 'Outlet changed. Reload POS.'}, status=409)
+    q = request.GET.get('q', '').strip()[:180]
+    scan = request.GET.get('scan') == '1'
+    balances = InventoryStockBalanceMaster.objects.filter(outlet_id=outlet.pk, item_id=OuterRef('pk')).order_by()
+    qs = catalogue(org, outlet).select_related(None).select_related('category').only(
+        'name', 'category__name', 'image_url', 'sku', 'barcode', 'stock_unit', 'track_inventory',
+    ).annotate(stock_qty=Subquery(balances.values('quantity_on_hand')[:1]),
+               reorder=Subquery(balances.values('reorder_level')[:1]))
+    category = request.GET.get('category', 'all')
+    if scan:
+        if not q or len(q) > 64:
+            return JsonResponse({'ok': False, 'error': 'Enter a valid barcode or SKU.'}, status=400)
+        # Barcode takes precedence over SKU; exact match only, across categories.
+        matches = list(qs.filter(barcode__iexact=q)[:2])
+        if not matches:
+            matches = list(qs.filter(sku__iexact=q)[:2])
+        if len(matches) != 1:
+            return JsonResponse({'ok': False, 'error': 'No unique active product matches this code.'}, status=404)
+        return JsonResponse({'ok': True, 'items': [product_data(matches[0])], 'has_next': False, 'count': 1})
+    if category != 'all':
+        if not category.isascii() or not category.isdigit() or len(category) > 18:
+            return JsonResponse({'ok': False, 'error': 'Invalid category.'}, status=400)
+        qs = qs.filter(category_id=int(category))
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(category__name__icontains=q) | Q(sku__icontains=q) | Q(barcode__icontains=q))
+        qs = qs.annotate(search_rank=Case(When(barcode__iexact=q, then=Value(0)), When(sku__iexact=q, then=Value(1)), When(name__istartswith=q, then=Value(2)), default=Value(3), output_field=IntegerField())).order_by('search_rank', 'display_order', 'name', 'pk')
+    else:
+        qs = qs.order_by('display_order', 'name', 'pk')
+    page = Paginator(qs, 48).get_page(request.GET.get('page', '1'))
+    return JsonResponse({'ok': True, 'items': [product_data(item) for item in page], 'has_next': page.has_next(), 'page': page.number, 'count': page.paginator.count})
+
+
+def product_data(item):
+    return {'id': str(item.pk), 'name': item.name, 'category': str(item.category_id), 'category_name': item.category.name, 'price': str(item.pos_price), 'image': item.image_url, 'sku': item.sku or '', 'barcode': item.barcode or '', 'unit': item.stock_unit, 'tracked':item.track_inventory, 'stock':str(item.stock_qty) if item.stock_qty is not None else None, 'low_stock':bool(item.stock_qty is not None and item.reorder is not None and item.stock_qty <= item.reorder)}
+
+
+@workspace_required(permission='products.manage', require_outlet=True)
+@require_POST
+def product_identifiers(request):
+    try:
+        if not has_permission(request.workspace_membership, 'pos.use'):
+            return JsonResponse({'ok': False, 'error': 'POS access required.'}, status=403)
+        if len(request.body) > 4096:
+            raise ValidationError('Request too large.')
+        data = json.loads(request.body)
+        if not isinstance(data, dict):
+            raise ValidationError('Invalid request.')
+        if str(data.get('outlet_id')) != str(request.workspace_outlet.pk):
+            return JsonResponse({'ok': False, 'error': 'Outlet changed. Reload POS.'}, status=409)
+        item_id = str(data.get('id', ''))
+        if not item_id.isascii() or not item_id.isdigit() or len(item_id) > 18:
+            raise ValidationError('Invalid item.')
+        with transaction.atomic():
+            item = MenuItemMaster.objects.select_for_update().filter(pk=int(item_id), organisation=request.workspace_organisation).first()
+            if not item:
+                return JsonResponse({'ok': False, 'error': 'Item not found.'}, status=404)
+            for field in ('sku', 'barcode'):
+                value = data.get(field, '')
+                if not isinstance(value, str) or len(value) > 64:
+                    raise ValidationError('Invalid identifier.')
+                setattr(item, field, value.strip().upper() or None)
+            item.full_clean()
+            item.save(update_fields=['sku', 'barcode', 'updated_at'])
+        return JsonResponse({'ok': True})
+    except (ValueError, TypeError, ValidationError) as exc:
+        return JsonResponse({'ok': False, 'error': '; '.join(exc.messages) if isinstance(exc, ValidationError) else 'Invalid request.'}, status=400)
+    except IntegrityError:
+        return JsonResponse({'ok': False, 'error': 'SKU or barcode already exists in this organisation.'}, status=409)
