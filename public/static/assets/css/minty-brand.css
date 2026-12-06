@@ -1,0 +1,33 @@
+.minty-logo {
+  position: relative;
+  display: inline-block;
+  width: 115px !important;
+  aspect-ratio: 2.15;
+  overflow: hidden;
+  flex-shrink: 0;
+  border-radius: 8px;
+  vertical-align: middle;
+}
+
+.minty-logo > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 160%;
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+
+.brand .brand-lockup small {
+  display: block;
+  letter-spacing: .04em;
+}
+
+.dv-eyebrow {
+   font-size: 10px;
+   font-weight: 800;
+   letter-spacing: 1.6px;
+   color: #a9c2b3;
+   margin-bottom: 5px
+}

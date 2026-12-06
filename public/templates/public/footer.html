@@ -2,16 +2,18 @@
 <footer class="site-footer">
   <div class="footer-inner">
     <div class="footer-grid">
-      <div class="footer-brand"><a class="brand" href="{% url 'home' %}"><img
-            src="{% static 'assets/img/versabill-mark.svg' %}" alt="" width="39" height="39"><span><span
-              class="brand-word">versa<span>bill</span></span><small>BUSINESS, IN
-              BETTER ORDER</small></span></a>
+      <div class="footer-brand"><a class="brand" href="{% url 'home' %}">
+          <span class="brand-lockup">
+            {% include 'public/brand_logo.html' %}
+            <small>Fresh bill everytime</small>
+          </span>
+        </a>
         <p>One thoughtful workspace for billing, orders, customer details and the everyday work that keeps your
           business moving.</p>
       </div>
       <div class="footer-col">
         <h3>Explore</h3><a href="{% url 'about' %}#product-tour">Product tour</a><a href="{% url 'about' %}">About
-          VersaBill</a><a href="{% url 'pricing' %}">Plans & pricing</a><a href="{% url 'contact' %}">Contact sales</a>
+          Minty</a><a href="{% url 'pricing' %}">Plans & pricing</a><a href="{% url 'contact' %}">Contact sales</a>
       </div>
       <div class="footer-col">
         <h3>Get started</h3><a href="{% url 'pricing' %}">10-day free trial</a><a data-app-link="{% url 'main:auth' %}"
@@ -25,7 +27,7 @@
           & conditions</a>
       </div>
     </div>
-    <div class="footer-bottom"><span>© <span data-current-year>2026</span> VersaBill. All rights reserved.</span><span
+    <div class="footer-bottom"><span>© <span data-current-year>2026</span> Minty. All rights reserved.</span><span
         class="footer-bottom-links"><a href="{% url 'privacy_policy' %}">Privacy</a><a
           href="{% url 'terms_of_service' %}">Terms</a><a data-app-link="login" href="{% url 'main:auth' %}">Workspace
           login</a></span></div>

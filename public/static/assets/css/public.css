@@ -2255,7 +2255,7 @@ textarea.form-control-vb {
 }
 
 /* ============================================================
-   VersaBill public site — product-led responsive enhancement
+   Minty public site — product-led responsive enhancement
    These rules refine the shared design system across every page.
    ============================================================ */
 :root {
@@ -2999,7 +2999,7 @@ textarea:focus-visible {
   font-size: 13px;
 }
 
-/* Role cards with true VersaBill UI art */
+/* Role cards with true Minty UI art */
 .role-section {
   background: #f2f5ef;
 }
@@ -4983,7 +4983,7 @@ textarea:focus-visible {
 }
 
 
-/* VersaBill public site — final responsive hardening pass.
+/* Minty public site — final responsive hardening pass.
    Mobile type deliberately stays readable; no text is reduced to thumbnail scale. */
 :root {
   --vb-content-max: 1240px;
@@ -6119,7 +6119,7 @@ button {
 
 
 /* --------------------------------------------------------------------------
-   VersaBill navigation refinement — consistent desktop/tablet/mobile shell
+   Minty navigation refinement — consistent desktop/tablet/mobile shell
    -------------------------------------------------------------------------- */
 .site-header {
   z-index: 1200;

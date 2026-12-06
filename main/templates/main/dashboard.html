@@ -1,10 +1,10 @@
 {% extends 'main/base.html' %}
 {% load static l10n %}
-{% block title %}Dashboard | VersaBill{% endblock %}
+{% block title %}Dashboard | Minty{% endblock %}
 {% block content %}
 <style>
 /* =====================================================================
-   Dashboard (dv-*) — built on the VersaBill tokens in globals.css
+   Dashboard (dv-*) — built on the Minty tokens in globals.css
    Self-contained: replaces dashboard.css and dashboard.js
    Mobile-first: base = phones, then 576 / 768 / 992 / 1200 / 1600
    ===================================================================== */
@@ -278,15 +278,7 @@
   font: 800 8px/1 Manrope, sans-serif;
 }
 
-.dv-loader__brand {
-  display: block;
-  font: 800 25px/1.2 Manrope, sans-serif;
-  letter-spacing: -.6px;
-}
 
-.dv-loader__brand span {
-  color: var(--dv-loader-accent);
-}
 
 .dv-loader__status {
   margin: 6px 0 0;
@@ -327,7 +319,7 @@
       </div>
       <div class="dv-loader__printer"></div>
     </div>
-    <strong class="dv-loader__brand">Versa<span>Bill</span></strong>
+    {% include 'public/brand_logo.html' %}
     <p class="dv-loader__status" role="status"></p>
   </div>
 </div>
@@ -611,7 +603,7 @@
   </section>
   {% endif %}
 
-  <footer class="app-footer"><span>&copy; {% now 'Y' %} VersaBill Technologies</span><span>Built for better business <i class="bi bi-heart-fill"></i></span></footer>
+  <footer class="app-footer"><span>&copy; {% now 'Y' %} Minty</span><span>Fresh bill everytime <i class="bi bi-heart-fill"></i></span></footer>
 </div>
 
 {{ trend|json_script:'vb-dashboard-trend' }}

@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib import admin
+from django.templatetags.static import static
 from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils import timezone
@@ -151,11 +152,16 @@ def overview(request, context):
     return context
 
 
+def minty_logo_url(request):
+    return static("assets/img/minty-logo.jpeg")
+
+
 UNFOLD = {
-    "SITE_TITLE": "VersaBill Platform Admin",
-    "SITE_HEADER": "VersaBill",
+    "SITE_TITLE": "Minty Platform Admin",
+    "SITE_HEADER": "Minty",
     "SITE_SUBHEADER": "Platform administration",
-    "SITE_SYMBOL": "point_of_sale",
+    "SITE_LOGO": minty_logo_url,
+    "SITE_FAVICONS": [{"href": minty_logo_url, "rel": "icon", "type": "image/jpeg"}],
     "BORDER_RADIUS": "10px",
     "COLORS": {
         "primary": {

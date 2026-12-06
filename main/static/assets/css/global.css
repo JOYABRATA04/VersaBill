@@ -1,4 +1,4 @@
-/* VersaBill · Premium POS UI system
+/* Minty · Premium POS UI system
    Shared by all 22 standalone HTML pages. */
 :root {
    --pine-950: #11271f;
@@ -78,9 +78,11 @@ button {
    transition: transform .3s ease
 }
 
-.brand {
+.sidebar>.brand {
    display: flex;
    align-items: center;
+   justify-content: center;
+   text-align: center;
    gap: 11px;
    padding: 0 9px 22px;
    color: #fff
@@ -129,12 +131,14 @@ button {
    width: 100%
 }
 
-.sidebar > .dropdown {
+.sidebar>.dropdown {
    width: 100%;
    margin: 0 1px 22px;
 }
 
-.sidebar > .dropdown .workspace-switch { margin: 0 }
+.sidebar>.dropdown .workspace-switch {
+   margin: 0
+}
 
 .workspace-switch:hover,
 .workspace-switch:focus-visible {
@@ -148,40 +152,164 @@ button {
    font-size: 13px
 }
 
-.workspace-display { cursor: default }
+.workspace-display {
+   cursor: default
+}
+
 .workspace-menu {
-   min-width: 100%; max-width: 100%; max-height: 320px; overflow-y: auto;
-   padding: 7px; border: 1px solid var(--line); border-radius: 13px;
-   background: #fff; box-shadow: var(--shadow);
+   min-width: 100%;
+   max-width: 100%;
+   max-height: 320px;
+   overflow-y: auto;
+   padding: 7px;
+   border: 1px solid var(--line);
+   border-radius: 13px;
+   background: #fff;
+   box-shadow: var(--shadow);
 }
-.workspace-menu-heading { padding: 7px 9px 10px; display: grid; gap: 2px; }
-.workspace-menu-heading span { color: var(--pine-900); font-size: 12px; font-weight: 800; }
-.workspace-menu-heading small, .workspace-menu-empty { color: #829087; font-size: 10px; }
-.workspace-menu-empty { padding: 9px; }
+
+.workspace-menu-heading {
+   padding: 7px 9px 10px;
+   display: grid;
+   gap: 2px;
+}
+
+.workspace-menu-heading span {
+   color: var(--pine-900);
+   font-size: 12px;
+   font-weight: 800;
+}
+
+.workspace-menu-heading small,
+.workspace-menu-empty {
+   color: #829087;
+   font-size: 10px;
+}
+
+.workspace-menu-empty {
+   padding: 9px;
+}
+
 .workspace-option {
-   width: 100%; border: 0; border-radius: 9px; padding: 8px; background: transparent;
-   display: flex; align-items: center; gap: 9px; text-align: left; color: var(--pine-900);
-   font-size: 11px; font-weight: 700;
+   width: 100%;
+   border: 0;
+   border-radius: 9px;
+   padding: 8px;
+   background: transparent;
+   display: flex;
+   align-items: center;
+   gap: 9px;
+   text-align: left;
+   color: var(--pine-900);
+   font-size: 11px;
+   font-weight: 700;
 }
-.workspace-option:hover, .workspace-option:focus-visible, .workspace-option.active { background: var(--pine-50); }
-.workspace-option-icon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: #e9f0eb; flex: 0 0 28px; }
-.workspace-option-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
-.workspace-option-copy small { color: #829087; font-size: 10px; font-weight: 500; }
-.workspace-option-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-option-check { color: #287451; font-size: 15px; }
-.workspace-option-arrow { color: #91a69a; }
-.workspace-status-dot { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #b5d96c; vertical-align: middle; }
-.organisation-id-copy, .trial-reminder {
-   border: 1px solid var(--line); background: #fff; color: #506158; border-radius: 9px;
-   min-height: 34px; padding: 0 10px; font-size: 10px; font-weight: 700; display: inline-flex;
-   align-items: center; gap: 6px; white-space: nowrap
+
+.workspace-option:hover,
+.workspace-option:focus-visible,
+.workspace-option.active {
+   background: var(--pine-50);
 }
-.organisation-id-copy { cursor: pointer }
-.organisation-id-copy:hover { background: var(--pine-50); color: var(--pine-900) }
-.trial-reminder { border-color: #e4d7a5; color: #86621d; background: #fff9e9 }
-.notification-empty { min-height: 200px; display: grid; place-content: center; justify-items: center; gap: 8px; color: #8d9990; text-align: center; font-size: 12px }
-.notification-empty i { font-size: 28px; color: #a5aea7 }
-.notification-empty b { color: var(--ink); font-size: 13px }
+
+.workspace-option-icon {
+   width: 28px;
+   height: 28px;
+   display: grid;
+   place-items: center;
+   border-radius: 8px;
+   background: #e9f0eb;
+   flex: 0 0 28px;
+}
+
+.workspace-option-copy {
+   display: grid;
+   gap: 3px;
+   flex: 1;
+   min-width: 0;
+}
+
+.workspace-option-copy small {
+   color: #829087;
+   font-size: 10px;
+   font-weight: 500;
+}
+
+.workspace-option-name {
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.workspace-option-check {
+   color: #287451;
+   font-size: 15px;
+}
+
+.workspace-option-arrow {
+   color: #91a69a;
+}
+
+.workspace-status-dot {
+   display: inline-block;
+   width: 6px;
+   height: 6px;
+   margin-right: 5px;
+   border-radius: 50%;
+   background: #b5d96c;
+   vertical-align: middle;
+}
+
+.organisation-id-copy,
+.trial-reminder {
+   border: 1px solid var(--line);
+   background: #fff;
+   color: #506158;
+   border-radius: 9px;
+   min-height: 34px;
+   padding: 0 10px;
+   font-size: 10px;
+   font-weight: 700;
+   display: inline-flex;
+   align-items: center;
+   gap: 6px;
+   white-space: nowrap
+}
+
+.organisation-id-copy {
+   cursor: pointer
+}
+
+.organisation-id-copy:hover {
+   background: var(--pine-50);
+   color: var(--pine-900)
+}
+
+.trial-reminder {
+   border-color: #e4d7a5;
+   color: #86621d;
+   background: #fff9e9
+}
+
+.notification-empty {
+   min-height: 200px;
+   display: grid;
+   place-content: center;
+   justify-items: center;
+   gap: 8px;
+   color: #8d9990;
+   text-align: center;
+   font-size: 12px
+}
+
+.notification-empty i {
+   font-size: 28px;
+   color: #a5aea7
+}
+
+.notification-empty b {
+   color: var(--ink);
+   font-size: 13px
+}
 
 .workspace-avatar {
    width: 32px;
@@ -248,6 +376,14 @@ button {
    width: 17px;
    text-align: center;
    color: #9aafa0
+}
+
+.dv-eyebrow {
+   font-size: 10px;
+   font-weight: 800;
+   letter-spacing: 1.6px;
+   color: #a9c2b3;
+   margin-bottom: 5px
 }
 
 .side-link:hover {
@@ -381,8 +517,15 @@ button {
    min-width: 0
 }
 
-.topbar-left { flex: 1 1 auto }
-.topbar-right { flex: 0 1 auto; margin-left: auto; justify-content: flex-end }
+.topbar-left {
+   flex: 1 1 auto
+}
+
+.topbar-right {
+   flex: 0 1 auto;
+   margin-left: auto;
+   justify-content: flex-end
+}
 
 .breadcrumb-line {
    display: flex;
@@ -843,7 +986,7 @@ button {
    box-shadow: 0 3px 12px #213b2b05;
    min-width: 0;
    animation: fadeUp .5s both;
-   margin:10px 0px;
+   margin: 10px 0px;
 }
 
 .panel-head {
@@ -3476,21 +3619,92 @@ button {
       transform: translateX(0)
    }
 
-   .workspace-switch { min-height: 64px; padding: 12px; border-radius: 15px; background: linear-gradient(135deg, #ffffff17, #ffffff08); }
-   .workspace-avatar { width: 40px; height: 40px; flex-basis: 40px; border-radius: 12px; font-size: 15px; }
-   .workspace-copy b { font-size: 13px; }
-   .workspace-copy small { font-size: 11px; }
-   .workspace-menu { position: static !important; transform: none !important; margin-top: 8px !important; padding: 10px; border: 1px solid #ffffff22; border-radius: 16px; background: #24473a; box-shadow: inset 0 1px #ffffff0c; }
-   .workspace-menu-heading { padding: 8px 10px 12px; }
-   .workspace-menu-heading span { color: #fff; font-size: 13px; }
-   .workspace-menu-heading small, .workspace-menu-empty { color: #abc1b0; font-size: 11px; }
-   .workspace-option { min-height: 58px; padding: 10px; color: #eef5ef; font-size: 12px; }
-   .workspace-option:hover, .workspace-option:focus-visible { background: #ffffff10; }
-   .workspace-option.active { background: #d9f4771c; box-shadow: inset 0 0 0 1px #d9f47745; }
-   .workspace-option-icon { width: 38px; height: 38px; flex-basis: 38px; background: #ffffff13; color: #cbe3a1; }
-   .workspace-option.active .workspace-option-icon { background: #d9f477; color: #18392f; }
-   .workspace-option-copy small { color: #abc1b0; }
-   .workspace-option-check { color: #d9f477; }
+   .workspace-switch {
+      min-height: 64px;
+      padding: 12px;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #ffffff17, #ffffff08);
+   }
+
+   .workspace-avatar {
+      width: 40px;
+      height: 40px;
+      flex-basis: 40px;
+      border-radius: 12px;
+      font-size: 15px;
+   }
+
+   .workspace-copy b {
+      font-size: 13px;
+   }
+
+   .workspace-copy small {
+      font-size: 11px;
+   }
+
+   .workspace-menu {
+      position: static !important;
+      transform: none !important;
+      margin-top: 8px !important;
+      padding: 10px;
+      border: 1px solid #ffffff22;
+      border-radius: 16px;
+      background: #24473a;
+      box-shadow: inset 0 1px #ffffff0c;
+   }
+
+   .workspace-menu-heading {
+      padding: 8px 10px 12px;
+   }
+
+   .workspace-menu-heading span {
+      color: #fff;
+      font-size: 13px;
+   }
+
+   .workspace-menu-heading small,
+   .workspace-menu-empty {
+      color: #abc1b0;
+      font-size: 11px;
+   }
+
+   .workspace-option {
+      min-height: 58px;
+      padding: 10px;
+      color: #eef5ef;
+      font-size: 12px;
+   }
+
+   .workspace-option:hover,
+   .workspace-option:focus-visible {
+      background: #ffffff10;
+   }
+
+   .workspace-option.active {
+      background: #d9f4771c;
+      box-shadow: inset 0 0 0 1px #d9f47745;
+   }
+
+   .workspace-option-icon {
+      width: 38px;
+      height: 38px;
+      flex-basis: 38px;
+      background: #ffffff13;
+      color: #cbe3a1;
+   }
+
+   .workspace-option.active .workspace-option-icon {
+      background: #d9f477;
+      color: #18392f;
+   }
+
+   .workspace-option-copy small {
+      color: #abc1b0;
+   }
+
+   .workspace-option-check {
+      color: #d9f477;
+   }
 
    .sidebar-scrim.show {
       display: block;
@@ -3513,9 +3727,13 @@ button {
       padding: 0 20px
    }
 
-   .topbar-right { gap: 10px }
+   .topbar-right {
+      gap: 10px
+   }
 
-   .top-date { display: none }
+   .top-date {
+      display: none
+   }
 
    .quickbar {
       padding: 0 20px
@@ -3563,7 +3781,9 @@ button {
       gap: 9px
    }
 
-   .topbar-right { flex-shrink: 0 }
+   .topbar-right {
+      flex-shrink: 0
+   }
 
    .breadcrumb-line {
       font-size: 10px;
@@ -3585,7 +3805,9 @@ button {
    }
 
    .organisation-id-copy-label,
-   .trial-reminder-label { display: none }
+   .trial-reminder-label {
+      display: none
+   }
 
    .profile-meta,
    .profile-trigger>i {
@@ -4068,7 +4290,7 @@ button {
       align-items: stretch;
    }
 
-   .pos-toolbar > .btn {
+   .pos-toolbar>.btn {
       min-width: 44px;
       min-height: 44px;
    }
@@ -4169,12 +4391,12 @@ button {
 }
 
 @media(max-width:600px) {
-   .pos-toolbar > .btn {
+   .pos-toolbar>.btn {
       font-size: 0;
       padding-inline: 12px;
    }
 
-   .pos-toolbar > .btn i {
+   .pos-toolbar>.btn i {
       margin: 0;
       font-size: 15px;
    }
@@ -4255,11 +4477,17 @@ button {
       gap: 7px
    }
 
-   .topbar { padding-inline: 10px }
+   .topbar {
+      padding-inline: 10px
+   }
 
-   .breadcrumb-line { display: none }
+   .breadcrumb-line {
+      display: none
+   }
 
-   .topbar-left { flex: 0 0 auto }
+   .topbar-left {
+      flex: 0 0 auto
+   }
 
    .page-heading h1 {
       font-size: 22px

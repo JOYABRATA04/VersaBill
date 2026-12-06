@@ -227,7 +227,7 @@ def send_otp(mobile_number, otp_length=OTP_LENGTH):
 
     if otp_length != OTP_LENGTH:
         raise MessageCentralError(
-            "VersaBill currently supports six-digit OTPs only."
+            "Minty currently supports six-digit OTPs only."
         )
 
     config = _configuration()

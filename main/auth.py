@@ -235,10 +235,10 @@ def request_otp(request):
         # Staff and admin requests use the same delivery path. Access checks
         # run after the user has demonstrated control of the mailbox.
         message = EmailMessage(
-            subject="Your VersaBill sign-in code",
+            subject="Your Minty sign-in code",
             body=(
-                f"Your VersaBill sign-in code is {code}.\n\n"
-                "Enter this code within 5 minutes. Use it only on the VersaBill sign-in page. "
+                f"Your Minty sign-in code is {code}.\n\n"
+                "Enter this code within 5 minutes. Use it only on the Minty sign-in page. "
                 "If you did not request this code, you can ignore this email."
             ),
             to=[email],

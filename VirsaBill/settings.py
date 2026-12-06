@@ -56,6 +56,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     'main.admin_access.PlatformAdminHostMiddleware',
     'main.timing.BillingTimingMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -163,7 +164,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # ============================================================
-# VERSABILL AUTHENTICATION & SECURITY
+# Minty AUTHENTICATION & SECURITY
 # ============================================================
 
 AUTH_USER_MODEL = "main.UserMaster"
@@ -204,7 +205,7 @@ else:
 # ============================================================
 
 EMAIL_OTP_HOURLY_LIMIT = env.int("EMAIL_OTP_HOURLY_LIMIT", default=100)
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="VersaBill <no-reply@localhost>")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Minty <no-reply@localhost>")
 _smtp_use_ssl = env.bool("EMAIL_USE_SSL", default=False)
 _smtp_use_tls = env.bool("EMAIL_USE_TLS", default=not _smtp_use_ssl)
 MAILERS = {
@@ -221,7 +222,19 @@ MAILERS = {
         },
     },
 }
-if DEBUG and env.bool("EMAIL_OTP_CONSOLE", default=False):
+_email_provider = env("EMAIL_PROVIDER", default="smtp").strip().lower()
+if _email_provider == "brevo":
+    DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
+    MAILERS["default"] = {
+        "BACKEND": "main.brevo_mail.BrevoEmailBackend",
+        "OPTIONS": {
+            "api_key": env("BREVO_API_KEY"),
+            "timeout": env.int("BREVO_TIMEOUT", default=5),
+        },
+    }
+elif _email_provider != "smtp":
+    raise ValueError("EMAIL_PROVIDER must be smtp or brevo.")
+elif DEBUG and env.bool("EMAIL_OTP_CONSOLE", default=False):
     MAILERS["default"] = {"BACKEND": "django.core.mail.backends.console.EmailBackend"}
 
 
@@ -303,3 +316,11 @@ MESSAGE_CENTRAL_BASE_URL = env(
     "MESSAGE_CENTRAL_BASE_URL",
     default="https://cpaas.messagecentral.com",
 )
+
+
+SECURE_SSL_REDIRECT = env.bool(
+    "SECURE_SSL_REDIRECT",
+    default=not DEBUG,
+)
+
+SECURE_REDIRECT_EXEMPT = [r"^readyz/$"]

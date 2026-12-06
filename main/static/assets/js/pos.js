@@ -1,4 +1,4 @@
-/* VersaBill POS — catalogue, cart, order mode and atomic counter checkout. */
+/* Minty POS — catalogue, cart, order mode and atomic counter checkout. */
 (() => {
   'use strict';
   const root = document.querySelector('.pos-page');

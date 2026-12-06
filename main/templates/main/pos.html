@@ -1,6 +1,6 @@
 {% extends 'main/base.html' %}
 {% load static l10n %}
-{% block title %}POS | VersaBill{% endblock %}
+{% block title %}POS | Minty{% endblock %}
 {% block content %}
 
 <div class="page-container pos-page" data-upi-qr-url="{% url 'main:pos_upi_qr' %}" data-checkout-url="{% url 'main:pos_checkout' %}" data-checkout-status-url="{% url 'main:pos_checkout_status' %}" data-completed-url="{% url 'main:pos_completed' %}" data-cashier-id="{{ request.user.pk }}" data-organisation-id="{{ pos_outlet.organisation_id }}" data-customers-url="{% url 'main:pos_customers' %}" data-create-customer-url="{% url 'main:pos_create_customer' %}" data-drafts-url="{% url 'main:pos_drafts' %}" data-save-draft-url="{% url 'main:pos_save_draft' %}" data-recover-url="{% url 'main:pos_recover' %}" data-cancel-draft-url="{% url 'main:pos_cancel_draft' %}" data-products-url="{% url 'main:pos_products' %}" data-identifiers-url="{% url 'main:pos_product_identifiers' %}" data-default-layout="{{ pos_default_layout }}" data-outlet-id="{{ pos_outlet.pk }}" data-currency="{{ pos_currency }}" data-quote-url="{% url 'main:pos_quote' %}">
@@ -344,7 +344,7 @@
     </dialog>
 
     <footer class="app-footer">
-        <span>&copy; 2026 VersaBill Technologies</span>
+        <span>&copy; 2026 Minty</span>
     </footer>
 
 </div>

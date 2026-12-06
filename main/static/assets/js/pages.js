@@ -1,4 +1,4 @@
-/* VersaBill UI Kit — page-aware behaviours and charts.
+/* Minty UI Kit — page-aware behaviours and charts.
  * The page is selected with <body data-page="...">.
  */
 (() => {

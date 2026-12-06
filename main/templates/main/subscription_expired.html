@@ -1,17 +1,20 @@
 <!doctype html>
 <html lang="en">
+{% load static %}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="robots" content="noindex">
-<title>Subscription expired | VersaBill</title>
+<title>Subscription expired | Minty</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap">
+<link rel="icon" type="image/jpeg" href="{% static 'assets/img/minty-logo.jpeg' %}">
+<link rel="stylesheet" href="{% static 'assets/css/minty-brand.css' %}">
 <style>
 /* =====================================================================
-   Subscription expired — standalone page using the VersaBill tokens.
+   Subscription expired — standalone page using the Minty tokens.
    Self-contained (no sidebar / no dependency on base.html or globals.css)
    so it works while the rest of the app is locked.
    ===================================================================== */
@@ -32,8 +35,6 @@ button{font:inherit;cursor:pointer}
 /* ---------- Top bar ---------- */
 .se-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px clamp(16px,4vw,40px);background:#fff;border-bottom:1px solid var(--line)}
 .se-brand{display:flex;align-items:center;gap:11px;font:800 20px/1 Manrope,sans-serif;letter-spacing:-.8px;color:var(--pine-900)}
-.se-brand-mark{width:38px;height:38px;border-radius:12px;background:var(--citron);color:var(--pine-950);display:grid;place-items:center;box-shadow:0 6px 18px rgba(217,244,119,.35)}
-.se-brand span span{color:var(--pine-700)}
 .se-user{display:flex;align-items:center;gap:12px;min-width:0;font-size:12px;color:var(--ink-soft)}
 .se-user b{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px;display:block}
 .se-user form{margin:0}
@@ -107,9 +108,8 @@ button{font:inherit;cursor:pointer}
 
   <!-- Top bar -->
   <header class="se-top">
-    <a class="se-brand" href="/" aria-label="VersaBill home">
-      <span class="se-brand-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
-      <span>Versa<span>Bill</span></span>
+    <a class="se-brand" href="/" aria-label="Minty home">
+      {% include 'public/brand_logo.html' %}
     </a>
     <div class="se-user">
       {% if user.is_authenticated %}<div class="se-who">Signed in as<b>{{ user.get_full_name|default:user.get_username }}</b></div>{% endif %}
@@ -184,7 +184,7 @@ button{font:inherit;cursor:pointer}
     </section>
   </main>
 
-  <footer class="se-foot"><span>&copy; {% now 'Y' %} VersaBill Technologies</span><span>Built for better business</span></footer>
+  <footer class="se-foot"><span>&copy; {% now 'Y' %} Minty</span><span>Fresh bill everytime</span></footer>
 </div>
 </body>
 </html>

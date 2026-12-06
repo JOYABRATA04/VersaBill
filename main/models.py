@@ -28,7 +28,7 @@ from .platform_email_templates import (
 
 
 def generate_organisation_id():
-    return f"VB{secrets.token_hex(4).upper()}"
+    return f"MINTY{secrets.token_hex(4).upper()}"
 
 
 def generate_outlet_code(organisation):
@@ -341,7 +341,7 @@ class PlatformSettingMaster(models.Model):
         db_table = "platform_setting_master"
 
     def __str__(self):
-        return "VersaBill platform settings"
+        return "Minty platform settings"
 
     @classmethod
     def get_settings(cls):
@@ -890,7 +890,7 @@ class HsnSacMaster(models.Model):
 
     description = models.CharField(max_length=500)
 
-    # Search terms used by VersaBill's automatic suggestion engine.
+    # Search terms used by Minty's automatic suggestion engine.
     # Example: ["cotton shirt", "t-shirt", "knitted apparel"]
     search_keywords = models.JSONField(default=list, blank=True)
 
@@ -917,7 +917,7 @@ class HsnSacTaxRateMaster(models.Model):
     """
     Effective-dated GST treatment for an HSN/SAC classification.
 
-    Rates are maintained centrally by VersaBill.
+    Rates are maintained centrally by Minty.
     CGST/SGST/IGST components are calculated by the tax engine.
 
     Active rows for one classification must not overlap in time:
@@ -1322,7 +1322,7 @@ class OrganisationPaymentTypeMaster(models.Model):
 
     is_system = models.BooleanField(
         default=False,
-        help_text="Identifies payment methods created by VersaBill defaults.",
+        help_text="Identifies payment methods created by Minty defaults.",
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1661,7 +1661,7 @@ class MenuItemHsnSacVerificationMaster(models.Model):
     """
     Audit history of HSN/SAC classifications confirmed by organisation users.
 
-    The central HSN/SAC catalogue remains managed by VersaBill.
+    The central HSN/SAC catalogue remains managed by Minty.
     This model records the organisation user's classification decision.
     """
 

@@ -69,7 +69,7 @@ class Command(BaseCommand):
                     continue
 
                 plan_name = subscription.plan.name if subscription.plan else (
-                    "VersaBill trial" if subscription.status == SubscriptionMaster.STATUS_TRIAL else "VersaBill plan"
+                    "Minty trial" if subscription.status == SubscriptionMaster.STATUS_TRIAL else "Minty plan"
                 )
                 expiry = timezone.localtime(subscription.ends_at, local_tz).strftime("%d %B %Y at %I:%M %p %Z")
                 subject, body = render_email(

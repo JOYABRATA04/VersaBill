@@ -1,4 +1,4 @@
-/* VersaBill UI Kit — shared interactions for every page.
+/* Minty UI Kit — shared interactions for every page.
  * No framework or build step required. Bootstrap 5 JS is loaded before this file.
  */
 (() => {

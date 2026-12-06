@@ -1,4 +1,4 @@
-# VersaBill
+# Minty
 
 ## Security and billing rollout
 
@@ -10,7 +10,7 @@
 
 ### Electronic tenders
 
-Cash can be recorded immediately after the cashier confirms receipt. An electronic tender becomes selectable in POS only when its payment method is active and bound to a trusted payment adapter. The adapter must validate the chosen provider’s real merchant, event signature, final settlement status, order, amount, and currency before forwarding anything to VersaBill. The signing key belongs only to that adapter and the VersaBill backend.
+Cash can be recorded immediately after the cashier confirms receipt. An electronic tender becomes selectable in POS only when its payment method is active and bound to a trusted payment adapter. The adapter must validate the chosen provider’s real merchant, event signature, final settlement status, order, amount, and currency before forwarding anything to Minty. The signing key belongs only to that adapter and the Minty backend.
 
 Supply `VERSABILL_PAYMENT_MERCHANTS` as a JSON object keyed by a stable lowercase merchant identifier. Each entry has a numeric `organisation` database ID, a list of numeric `payment_types` IDs, and a unique high-entropy `secret` of at least 32 characters. Assign each payment method to one merchant binding. All three identifiers can be reconciled from the merchant configuration and the payment and outlet records in the administrative environment.
 
@@ -21,8 +21,8 @@ The adapter sends a JSON POST to `/main/payments/settlement/<merchant>/`. It inc
 | `status` | `settled` for a final payment or `refunded` for a confirmed refund |
 | `reference` | Stable provider reference for this payment or refund |
 | `original_reference` | Provider reference of the original payment on a refund event |
-| `order_id` | VersaBill checkout UUID, shown at the till |
-| `outlet_id` and `payment_type_id` | Numeric VersaBill database identifiers |
+| `order_id` | Minty checkout UUID, shown at the till |
+| `outlet_id` and `payment_type_id` | Numeric Minty database identifiers |
 | `amount` | Positive decimal string with exactly two decimal places |
 | `currency` | Three uppercase letters |
 
@@ -72,4 +72,4 @@ For local development, keep the worker running in a second terminal beside `runs
 For a one-cycle check, use `python manage.py run_platform_email_worker --once`. This can send eligible emails. To preview reminder candidates without sending, use `python manage.py send_plan_expiry_reminders --dry-run`.
 
 Pending emails remain eligible for retry if SMTP fails. A process failure after SMTP accepts a message and before the database transaction commits may cause a duplicate on retry.
-# Versabill
+# Minty

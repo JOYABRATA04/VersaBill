@@ -1,4 +1,4 @@
-/* VersaBill public website interactions
+/* Minty public website interactions
  * No framework dependency beyond Bootstrap's optional accordion/collapse.
  * App URLs are configurable here before connecting the production auth app.
  */

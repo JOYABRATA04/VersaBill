@@ -52,7 +52,7 @@ from main.models import (
 
 class SuperuserOnlyAdminMixin:
     """
-    Restricts access to central VersaBill configuration
+    Restricts access to central Minty configuration
     to Django superusers.
     """
 
@@ -103,13 +103,13 @@ class UserMasterAdmin(DjangoUserAdmin, ModelAdmin):
     )
 
     fieldsets = DjangoUserAdmin.fieldsets + (
-        ("VersaBill account", {
+        ("Minty account", {
             "fields": ("login_email", "phone_number")
         }),
     )
 
     add_fieldsets = DjangoUserAdmin.add_fieldsets + (
-        ("VersaBill account", {
+        ("Minty account", {
             "fields": ("phone_number",)
         }),
     )
@@ -918,7 +918,7 @@ class HsnSacAdmin(
             ),
             "description": (
                 "Add useful product or service keywords "
-                "to improve VersaBill's HSN/SAC suggestions."
+                "to improve Minty's HSN/SAC suggestions."
             ),
         }),
         ("System Information", {

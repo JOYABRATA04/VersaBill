@@ -76,7 +76,7 @@ def _prepare(request, version):
         secret = pyotp.random_base32()
         pending = {"scope": scope, "secret": encrypt_secret(secret), "created": time.time()}
         request.session["authenticator_setup"] = pending
-    uri = pyotp.TOTP(secret).provisioning_uri(name=str(request.user), issuer_name="VersaBill")
+    uri = pyotp.TOTP(secret).provisioning_uri(name=str(request.user), issuer_name="Minty")
     buffer = io.BytesIO()
     qrcode.make(uri).save(buffer, format="PNG")
     qr = base64.b64encode(buffer.getvalue()).decode("ascii")
