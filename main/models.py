@@ -28,7 +28,7 @@ from .platform_email_templates import (
 
 
 def generate_organisation_id():
-    return f"MINTY{secrets.token_hex(4).upper()}"
+    return f"MK{secrets.token_hex(4).upper()}"
 
 
 def generate_outlet_code(organisation):
