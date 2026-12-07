@@ -5,13 +5,23 @@ from django.core.mail import mailers
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import F, OuterRef, Subquery
+from django.db.models import F, OuterRef, Q, Subquery
 from django.utils import timezone
 
-from main.models import PlatformSettingMaster, SubscriptionMaster
+from main.models import OrganisationMembershipMaster, PlatformSettingMaster, SubscriptionMaster
 from main.platform_email_templates import render_email
 from main.transactional_email import transactional_email
 
+
+def reminder_recipient(subscription):
+    for candidate in (subscription.organisation.email, subscription.owner_login_email):
+        address = (candidate or "").strip()
+        try:
+            validate_email(address)
+        except ValidationError:
+            continue
+        return address
+    return None
 
 class Command(BaseCommand):
     help = "Email organisations whose current plan ends three local calendar days from today."
@@ -44,8 +54,23 @@ class Command(BaseCommand):
             ends_at__lt=end,
         ).exclude(expiry_reminder_for=F("ends_at"))
 
+        owner_email = OrganisationMembershipMaster.objects.filter(
+            organisation_id=OuterRef("organisation_id"),
+            is_active=True,
+            role__code=OrganisationMembershipMaster.ROLE_OWNER,
+            role__organisation_id=F("organisation_id"),
+            user__is_active=True,
+            user__is_staff=False,
+            user__is_superuser=False,
+            user__login_email__isnull=False,
+        ).exclude(user__login_email="").order_by("joined_at", "pk").values("user__login_email")
+        eligible = eligible.annotate(owner_login_email=Subquery(owner_email[:1]))
+
         if options["dry_run"]:
-            self.stdout.write(f"{target_date}: {eligible.exclude(organisation__email='').count()} candidate reminders.")
+            candidates = eligible.filter(
+                ~Q(organisation__email="") | Q(owner_login_email__isnull=False),
+            ).count()
+            self.stdout.write(f"{target_date}: {candidates} candidate reminders.")
             return
 
         sent = failed = skipped = 0
@@ -61,11 +86,9 @@ class Command(BaseCommand):
                 if subscription is None:
                     skipped += 1
                     continue
-                address = subscription.organisation.email.strip()
-                try:
-                    validate_email(address)
-                except ValidationError:
-                    self.stderr.write(f"Subscription {pk}: missing or invalid organisation email.")
+                address = reminder_recipient(subscription)
+                if not address:
+                    self.stderr.write(f"Subscription {pk}: no valid business or owner email.")
                     skipped += 1
                     continue
 

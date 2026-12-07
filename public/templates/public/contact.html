@@ -46,7 +46,7 @@
                     <p class="section-lead" style="font-size:12px;margin-bottom:25px">
                         Fill in the details below. Fields marked * are required.
                     </p>
-                    <form method="post" action="{% url 'contact' %}#contact-form">
+                    <form method="post" action="{% url 'contact' %}#contact-form" data-contact-submit>
                         {% csrf_token %}
                         {{ form.submission_id }}
                         {% if form.submission_id.errors %}
@@ -82,6 +82,7 @@
                             {% endfor %}
                             <div class="col-12">
                                 <button class="btn-vb btn-vb-dark" type="submit">Send enquiry <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                                <div class="form-feedback" role="status" aria-atomic="true" data-contact-feedback></div>
                             </div>
                         </div>
                     </form>

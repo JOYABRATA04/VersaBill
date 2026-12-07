@@ -161,6 +161,55 @@
     updatePrices('monthly');
   }
 
+  // Keep the server-rendered form as a fallback for browsers without fetch.
+  const enquiryForm = document.querySelector('[data-contact-submit]');
+  if (enquiryForm && typeof window.fetch === 'function') {
+    const button = enquiryForm.querySelector('button[type="submit"]');
+    const feedback = enquiryForm.querySelector('[data-contact-feedback]');
+    const submissionId = enquiryForm.elements.namedItem('submission_id');
+    const retryMessage = 'We could not confirm your submission. Please try again.';
+    const showFeedback = (message, error) => {
+      feedback.textContent = message;
+      feedback.classList.add('show');
+      feedback.classList.toggle('text-danger', error);
+    };
+
+    enquiryForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+      const contents = new URLSearchParams(new FormData(enquiryForm));
+      button.disabled = true;
+      showFeedback('Sending your enquiry…', false);
+
+      try {
+        const response = await fetch(enquiryForm.action, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: contents,
+          credentials: 'same-origin',
+        });
+        if (!response.headers.get('content-type')?.includes('application/json')) {
+          showFeedback(response.status === 403 ? 'Reload this page and try again.' : retryMessage, true);
+          return;
+        }
+        const payload = await response.json();
+        if (!response.ok) {
+          const errors = Object.values(payload.errors || {}).flat();
+          showFeedback(errors.join(' ') || retryMessage, true);
+          return;
+        }
+        enquiryForm.reset();
+        submissionId.defaultValue = payload.submission_id;
+        submissionId.value = payload.submission_id;
+        showFeedback(payload.message, false);
+      } catch {
+        showFeedback(retryMessage, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
   // Demo newsletter confirmation.
   document.querySelectorAll('[data-newsletter-form]').forEach((form) => {
     form.addEventListener('submit', (event) => {

@@ -38,6 +38,7 @@ class OrganisationSettingsForm(forms.ModelForm):
             "email": forms.EmailInput(attrs={
                 "class": "form-control",
                 "placeholder": "Enter email address",
+                "aria-describedby": "business-email-help",
             }),
             "website": forms.URLInput(attrs={
                 "class": "form-control",

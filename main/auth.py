@@ -8,15 +8,14 @@ from django.contrib.auth import login, logout
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
-from django.core.exceptions import ValidationError
 from django.core.mail import mailers
-from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from django.db.models import F
@@ -32,6 +31,7 @@ from .models import (
     OrganisationMaster,
     OutletMaster,
     RoleMaster,
+    RolePermissionMaster,
     PermissionMaster,
     OrganisationMembershipMaster,
     UserOutletAssignmentMaster,
@@ -95,13 +95,17 @@ def _finish_login(request, user, membership):
     ):
         raise ValueError("Invalid organisation membership.")
 
+    previous_key = request.session.session_key
     login(
         request,
         user,
         backend="django.contrib.auth.backends.ModelBackend",
     )
 
-    request.session.cycle_key()
+    # Django rotates the anonymous session on login. Cover unusual prior
+    # session states without paying for a second rotation on normal sign-in.
+    if request.session.session_key == previous_key:
+        request.session.cycle_key()
 
     verified_at = timezone.now()
     request.session.set_expiry(
@@ -253,6 +257,7 @@ def request_otp(request):
 # VERIFY OTP
 # ---------------------------------------------------------
 
+@never_cache
 @require_POST
 def verify_otp(request):
     if request.user.is_authenticated:
@@ -271,8 +276,9 @@ def verify_otp(request):
     challenge_id = challenge["id"]
     challenge_key = f"versabill:email-otp:challenge:{challenge_id}"
     closed_key = f"{challenge_key}:closed"
-    expected_digest = cache.get(challenge_key)
-    if not expected_digest or cache.get(closed_key):
+    challenge_state = cache.get_many([challenge_key, closed_key])
+    expected_digest = challenge_state.get(challenge_key)
+    if not expected_digest or challenge_state.get(closed_key):
         return _json_error(expired_message)
 
     # Reserve attempts and consume a correct code atomically in the shared
@@ -418,41 +424,23 @@ def _create_default_roles(organisation):
         ("inventory.manage", "Manage inventory", "Inventory"),
     ]
 
-    permissions = {}
-
+    permissions = PermissionMaster.objects.in_bulk(
+        [code for code, _, _ in permission_definitions], field_name="code",
+    )
+    # Only bootstrap missing global permissions. Existing platform customisation
+    # and the unique code constraint govern simultaneous first-time setup.
     for code, name, module in permission_definitions:
-        permission, _ = PermissionMaster.objects.get_or_create(
-            code=code,
-            defaults={
-                "name": name,
-                "module": module,
-            },
-        )
-        permissions[code] = permission
+        if code not in permissions:
+            permissions[code], _ = PermissionMaster.objects.get_or_create(
+                code=code, defaults={"name": name, "module": module},
+            )
 
-    owner_role = RoleMaster.objects.create(
-        organisation=organisation,
-        name="Owner",
-        code="owner",
-        is_system=True,
-    )
-
-    admin_role = RoleMaster.objects.create(
-        organisation=organisation,
-        name="Admin",
-        code="admin",
-        is_system=True,
-    )
-
-    staff_role = RoleMaster.objects.create(
-        organisation=organisation,
-        name="Staff",
-        code="staff",
-        is_system=True,
-    )
-
-    # Owner: all permissions.
-    owner_role.permissions.set(list(permissions.values()))
+    RoleMaster.objects.bulk_create([
+        RoleMaster(organisation=organisation, name=name, code=code, is_system=True)
+        for code, name in (("owner", "Owner"), ("admin", "Admin"), ("staff", "Staff"))
+    ])
+    # Re-read IDs because MySQL does not populate them on bulk insert.
+    roles = {role.code: role for role in RoleMaster.objects.filter(organisation=organisation)}
 
     # Admin: operational management, but not platform ownership.
     admin_permissions = [
@@ -472,10 +460,6 @@ def _create_default_roles(organisation):
         "inventory.manage",
     ]
 
-    admin_role.permissions.set([
-        permissions[code] for code in admin_permissions
-    ])
-
     # Staff: basic operational access.
     staff_permissions = [
         "dashboard.view",
@@ -484,17 +468,22 @@ def _create_default_roles(organisation):
         "products.view",
     ]
 
-    staff_role.permissions.set([
-        permissions[code] for code in staff_permissions
+    RolePermissionMaster.objects.bulk_create([
+        RolePermissionMaster(role=roles[role_code], permission=permissions[permission_code])
+        for role_code, permission_codes in (
+            ("owner", permissions), ("admin", admin_permissions), ("staff", staff_permissions),
+        )
+        for permission_code in permission_codes
     ])
 
-    return owner_role, admin_role, staff_role
+    return roles["owner"], roles["admin"], roles["staff"]
 
 
 # ---------------------------------------------------------
 # COMPLETE ORGANISATION SETUP
 # ---------------------------------------------------------
 
+@never_cache
 @require_POST
 def complete_organisation_setup(request):
     if request.user.is_authenticated:
@@ -529,7 +518,6 @@ def complete_organisation_setup(request):
     organisation_name = data.get("org_name", "")
     category = data.get("business_type", "")
     outlet_name = data.get("outlet_name", "")
-    contact_email = data.get("email", "")
 
     if not all(
         isinstance(value, str)
@@ -537,7 +525,6 @@ def complete_organisation_setup(request):
             organisation_name,
             category,
             outlet_name,
-            contact_email,
         )
     ):
         return _json_error("Invalid organisation details.")
@@ -545,7 +532,6 @@ def complete_organisation_setup(request):
     organisation_name = organisation_name.strip()
     category = category.strip()
     outlet_name = outlet_name.strip() or "Main Outlet"
-    contact_email = contact_email.strip()
 
     if not organisation_name:
         return _json_error("Organisation name is required.")
@@ -559,12 +545,6 @@ def complete_organisation_setup(request):
     if len(category) > 80:
         return _json_error("Business category is too long.")
 
-    if contact_email:
-        try:
-            validate_email(contact_email)
-        except ValidationError:
-            return _json_error("Enter a valid business contact email.")
-
     try:
         with transaction.atomic():
             user = get_or_create_email_user(email)
@@ -575,19 +555,19 @@ def complete_organisation_setup(request):
 
             if user.organisation_memberships.exists():
                 return _json_error(
-                    "This account already belongs to an organisation. Please sign in."
+                    "This account already belongs to an organisation. Please sign in again.",
+                    409,
                 )
 
             platform_settings = PlatformSettingMaster.get_settings()
             organisation = OrganisationMaster.objects.create(
                 name=organisation_name,
                 business_category=category,
-                email=contact_email,
-                pending_welcome_email=(contact_email or email) if platform_settings.welcome_email_enabled else "",
+                pending_welcome_email=email if platform_settings.welcome_email_enabled else "",
             )
 
             # Create default payment types for the organisation.
-            create_default_payment_types(organisation)
+            create_default_payment_types(organisation, new_organisation=True)
 
             outlet = OutletMaster.objects.create(
                 organisation=organisation,

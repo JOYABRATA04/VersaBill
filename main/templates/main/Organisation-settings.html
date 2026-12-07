@@ -294,10 +294,13 @@
                             <!-- Email -->
                             <div class="field">
                                 <label for="{{ form.email.id_for_label }}">
-                                    Email address
+                                    Business contact email
                                 </label>
 
                                 {{ form.email }}
+                                <p class="small text-muted mt-1 mb-0" id="business-email-help">
+                                    Optional. Minty uses this inbox for plan reminders. If you leave it blank, reminders go to the owner's sign-in email.
+                                </p>
 
                                 {% for error in form.email.errors %}
                                     <div class="invalid-feedback d-block">

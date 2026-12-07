@@ -79,13 +79,15 @@ class BillingTimingMiddleware:
         "/main/pos/quote/", "/main/pos/checkout/", "/main/pos/products/",
         "/main/pos/drafts/save/", "/main/pos/completed/", "/main/payments/",
         "/main/invoices/", "/main/reports/", "/main/dashboard/",
+        "/main/auth/otp/verify/", "/main/auth/organisation/setup/",
     }
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.path_info not in self.routes:
+        is_contact_submit = request.path_info == "/contact/" and request.method == "POST"
+        if request.path_info not in self.routes and not is_contact_submit:
             return self.get_response(request)
 
         started_ns = time_ns()
@@ -98,7 +100,15 @@ class BillingTimingMiddleware:
             response = self.get_response(request)
 
         app_ms = (perf_counter() - started) * 1000
-        response["Server-Timing"] = f"app;dur={app_ms:.1f}"
+        server_timing = [f"app;dur={app_ms:.1f}"]
+        contact_breakdown = {}
+        if is_contact_submit:
+            for stage in ("rate_limit", "persist"):
+                value = getattr(request, f"contact_{stage}_ms", None)
+                if value is not None:
+                    server_timing.append(f"{stage};dur={value:.1f}")
+                    contact_breakdown[f"contact_{stage}_ms"] = round(value, 1)
+        response["Server-Timing"] = ", ".join(server_timing)
         response["X-Request-ID"] = request_id
         if settings.BILLING_TIMING_LOG_ALL or app_ms >= 1000:
             logger.info(json.dumps({
@@ -115,5 +125,6 @@ class BillingTimingMiddleware:
                 "transaction_ms": round(timing.transaction_seconds * 1000, 1),
                 "transaction_count": timing.transaction_count,
                 "mysql_connection_id": timing.mysql_connection_id,
+                **contact_breakdown,
             }))
         return response

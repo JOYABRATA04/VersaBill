@@ -2,6 +2,7 @@ import uuid
 import secrets
 import string
 import re
+from contextlib import nullcontext
 from decimal import Decimal
 
 from django.conf import settings
@@ -422,7 +423,13 @@ class HotLeadMaster(models.Model):
         references = type(self)._base_manager.using(using)
         for attempt in range(5):
             try:
-                with transaction.atomic(using=using):
+                # An autocommit INSERT is already atomic. Inside a caller's
+                # transaction, a savepoint lets a reference collision be retried.
+                insertion = (
+                    nullcontext() if transaction.get_autocommit(using=using)
+                    else transaction.atomic(using=using)
+                )
+                with insertion:
                     return super().save(force_insert=True, using=using)
             except IntegrityError:
                 if attempt == 4 or not references.filter(reference=self.reference).exists():

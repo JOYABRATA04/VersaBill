@@ -63,33 +63,34 @@ DEFAULT_PAYMENT_TYPES = [
 # CREATE DEFAULT PAYMENT TYPES
 # =========================================================
 
-def create_default_payment_types(organisation):
+def create_default_payment_types(organisation, *, new_organisation=False):
     """
     Create default payment types for a newly registered organisation.
 
     Safe to call more than once:
-    existing payment types will not be duplicated or overwritten.
+    existing payment types will not be duplicated or overwritten on the normal
+    path. The bulk path is for an organisation being created in this transaction.
     """
 
     if not organisation or not organisation.pk:
         raise ValueError("A saved organisation is required.")
 
-    with transaction.atomic():
-        for payment_type in DEFAULT_PAYMENT_TYPES:
-            OrganisationPaymentTypeMaster.objects.get_or_create(
-                organisation=organisation,
-                name=payment_type["name"],
-                defaults={
-                    "category": payment_type["category"],
-                    "is_active": payment_type["is_active"],
-                    "display_order": payment_type["display_order"],
-                    "is_system": True,
-                },
-            )
+    payment_types = OrganisationPaymentTypeMaster.objects.filter(organisation=organisation)
+    if new_organisation:
+        payment_types.bulk_create([
+            OrganisationPaymentTypeMaster(organisation=organisation, is_system=True, **defaults)
+            for defaults in DEFAULT_PAYMENT_TYPES
+        ])
+    else:
+        with transaction.atomic():
+            for entry in DEFAULT_PAYMENT_TYPES:
+                payment_types.get_or_create(
+                    organisation=organisation,
+                    name=entry["name"],
+                    defaults={**entry, "is_system": True},
+                )
 
-    return OrganisationPaymentTypeMaster.objects.filter(
-        organisation=organisation
-    ).order_by("display_order", "name")
+    return payment_types.order_by("display_order", "name")
 
 
 # =========================================================

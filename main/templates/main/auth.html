@@ -169,10 +169,14 @@
                 </div>
                 <div class="otp-meta"><span>Didn't get it? <span id="resendTimer">Resend in 01:00</span></span><button
                     id="resendBtn" type="button" disabled onclick="resendOtp()">Resend code</button></div>
-                <button type="submit" class="primary-btn"><span>Verify & continue</span><span class="btn-arrow"><i
-                      class="bi bi-arrow-up-right"></i></span></button>
+                <button type="submit" class="primary-btn" id="verifyOtpBtn">
+                  <span id="verifyOtpLabel">Verify & continue</span>
+                  <span class="btn-arrow" id="verifyOtpArrow"><i class="bi bi-arrow-up-right"></i></span>
+                  <span class="spinner-border spinner-border-sm d-none" id="verifyOtpSpinner" aria-hidden="true"></span>
+                </button>
+                <p class="text-muted small mt-2 mb-0 visually-hidden" id="verifyOtpStatus" role="status" aria-atomic="true"></p>
                 
-                <button type="button" class="back-link" onclick="backToEmail()"><i class="bi bi-arrow-left"></i> Change
+                <button type="button" class="back-link" id="otpBackBtn" onclick="backToEmail()"><i class="bi bi-arrow-left"></i> Change
                   email address</button>
               </form>
             </div>
@@ -245,7 +249,7 @@
                 <h2 id="onboardTitle" class="onboard-form-title">Make it yours.</h2>
                 <p class="onboard-form-subtitle">Start with what you know. You can always complete the rest later.</p>
               </div>
-              <button class="onboard-close" type="button" aria-label="Skip setup and close"
+              <button class="onboard-close" id="setupCloseBtn" type="button" aria-label="Skip setup and close"
                 onclick="skipOnboarding()"><i class="bi bi-x-lg"></i></button>
             </div>
 
@@ -311,23 +315,19 @@
                           class="bi bi-shop-window"></i></span><input type="text" id="outletName" name="outletName"
                         placeholder="e.g. Main Store" autocomplete="organization-title" maxlength="80"></div>
                   </div>
-                  <div class="field-group">
-                    <label class="field-label" for="workEmail">Business contact email <span
-                        class="field-hint">Optional</span></label>
-                    <div class="input-shell onboard-input-shell"><span class="input-icon"><i
-                          class="bi bi-envelope"></i></span><input type="email" id="workEmail" name="workEmail"
-                        placeholder="you@yourbusiness.com" autocomplete="email" maxlength="254"></div>
-                  </div>
                 </div>
                 <div class="onboard-reassurance"><span class="reassurance-icon"><i
-                      class="bi bi-lightbulb"></i></span><span><strong>Keep it simple for now.</strong> You can add GST
-                    details, more outlets, team members and billing preferences from your workspace.</span></div>
+                      class="bi bi-lightbulb"></i></span><span><strong>Your sign-in email is verified.</strong> We’ll use it for your welcome email and plan reminders. You can add a separate business inbox later in Organisation settings.</span></div>
               </div>
+              <p class="text-muted small mx-3 mb-1 visually-hidden" id="setupStatus" role="status" aria-atomic="true"></p>
               <div class="onboard-form-footer">
                 <button type="button" class="secondary-btn" onclick="skipOnboarding()">Skip for now <i
                     class="bi bi-arrow-right-short"></i></button>
-                <button type="submit" class="primary-btn"><span>Save & open workspace</span><span class="btn-arrow"><i
-                      class="bi bi-arrow-up-right"></i></span></button>
+                <button type="submit" class="primary-btn" id="setupBtn">
+                  <span id="setupLabel">Save & open workspace</span>
+                  <span class="btn-arrow" id="setupArrow"><i class="bi bi-arrow-up-right"></i></span>
+                  <span class="spinner-border spinner-border-sm d-none" id="setupSpinner" aria-hidden="true"></span>
+                </button>
               </div>
             </form>
           </section>
@@ -374,7 +374,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    const state = { mode: 'admin', email: '', orgId: '', legalTab: 'privacy', resendSeconds: 60, timer: null };
+    const state = { mode: 'admin', email: '', orgId: '', legalTab: 'privacy', resendSeconds: 60, timer: null, verifying: false, resending: false, settingUp: false };
     const byId = id => document.getElementById(id);
     const onboardModal = new bootstrap.Modal(byId('onboardModal'));
     const legalModal = new bootstrap.Modal(byId('legalModal'));
@@ -544,35 +544,63 @@
     });
 
 
+    function setAuthAction(prefix, label, message, { busy = false, error = false } = {}) {
+      byId(prefix + 'Label').textContent = label;
+      byId(prefix + 'Spinner').classList.toggle('d-none', !busy);
+      byId(prefix + 'Arrow').classList.toggle('d-none', busy);
+      const status = byId(prefix + 'Status');
+      status.textContent = message;
+      status.classList.toggle('visually-hidden', !message);
+      status.classList.toggle('text-danger', error);
+      status.classList.toggle('text-muted', !error);
+    }
+
+    function refreshOtpActions() {
+      byId('verifyOtpBtn').disabled = state.verifying || state.resending;
+      byId('otpBackBtn').disabled = state.verifying || state.resending;
+      byId('resendBtn').disabled = state.verifying || state.resending || state.resendSeconds > 0;
+      otpInputs.forEach(input => { input.readOnly = state.verifying || state.resending; });
+    }
+
+    function openMintyDashboard(prefix) {
+      setAuthAction(prefix, 'Opening dashboard…', 'Your dashboard is loading.', { busy: true });
+      window.location.replace("{% url 'main:dashboard' %}");
+    }
+
     byId("otpForm").addEventListener("submit", async event => {
       event.preventDefault();
+      if (state.verifying || state.resending) return;
 
       const code = otpInputs.map(input => input.value).join("");
-
       if (!/^\d{6}$/.test(code)) {
-        showToast("Enter the complete 6-digit verification code.", "warn");
+        setAuthAction('verifyOtp', 'Verify & continue', 'Enter the complete 6-digit verification code.', { error: true });
         return;
       }
 
-      const button = byId("otpForm").querySelector('button[type="submit"]');
-      button.disabled = true;
+      state.verifying = true;
+      refreshOtpActions();
+      setAuthAction('verifyOtp', 'Verifying code…', 'Checking your sign-in code.', { busy: true });
+      let openingDashboard = false;
+      let verificationError = null;
       try {
         const result = await postJSON(API.verifyOtp, { code });
-
         clearInterval(state.timer);
-
         if (result.onboarding_required) {
+          setAuthAction('verifyOtp', 'Verify & continue', '');
           onboardModal.show();
-          return;
+        } else {
+          openingDashboard = true;
+          openMintyDashboard('verifyOtp');
         }
-
-        window.location.href = result.redirect_url || "{% url 'main:dashboard' %}";
       } catch (error) {
-        showRequestError(error);
-        otpInputs.forEach(input => input.classList.add("is-invalid"));
-        otpInputs[0].focus();
+        verificationError = error;
+        setAuthAction('verifyOtp', 'Verify & continue', error.message, { error: true });
       } finally {
-        button.disabled = false;
+        if (!openingDashboard) {
+          state.verifying = false;
+          refreshOtpActions();
+          if (verificationError?.status === 400) otpInputs[0].focus();
+        }
       }
     });
 
@@ -580,12 +608,12 @@
     function startResendTimer(seconds) {
       clearInterval(state.timer);
       state.resendSeconds = Number.isInteger(seconds) && seconds > 0 ? seconds : 60;
-      byId('resendBtn').disabled = true;
+      refreshOtpActions();
       updateResendText();
       state.timer = setInterval(() => {
         state.resendSeconds -= 1;
         updateResendText();
-        if (state.resendSeconds <= 0) { clearInterval(state.timer); byId('resendBtn').disabled = false; byId('resendTimer').textContent = 'You can try again'; }
+        if (state.resendSeconds <= 0) { clearInterval(state.timer); refreshOtpActions(); byId('resendTimer').textContent = 'You can try again'; }
       }, 1000);
     }
 
@@ -596,6 +624,10 @@
 
 
     async function resendOtp() {
+      if (state.verifying || state.resending || state.resendSeconds > 0) return;
+      state.resending = true;
+      refreshOtpActions();
+      setAuthAction('verifyOtp', 'Verify & continue', 'Sending a new sign-in code…');
       try {
         const result = await postJSON(API.requestOtp, {
           mode: state.mode,
@@ -611,14 +643,19 @@
 
         otpInputs[0].focus();
         startResendTimer(result.resend_after);
-        showToast("A new verification code has been requested.");
+        setAuthAction('verifyOtp', 'Verify & continue', 'We sent you a new sign-in code.');
       } catch (error) {
-        showRequestError(error);
+        setAuthAction('verifyOtp', 'Verify & continue', error.message, { error: true });
+      } finally {
+        state.resending = false;
+        refreshOtpActions();
       }
     }
 
 
     function backToEmail() {
+      if (state.verifying || state.resending) return;
+      setAuthAction('verifyOtp', 'Verify & continue', '');
       clearInterval(state.timer);
       byId('otpScreen').classList.add('hidden');
       byId('emailScreen').classList.remove('hidden');
@@ -656,7 +693,7 @@
       });
     }
 
-    ['orgName', 'outletName', 'workEmail'].forEach(id => {
+    ['orgName', 'outletName'].forEach(id => {
       byId(id).addEventListener('input', updateOrgPreview);
     });
     byId('onboardModal').addEventListener('shown.bs.modal', () => {
@@ -665,53 +702,51 @@
     });
 
 
-    byId("onboardForm").addEventListener("submit", async event => {
+    byId("onboardForm").addEventListener("submit", event => {
       event.preventDefault();
+      submitOnboarding(false);
+    });
 
-      const orgName = byId("orgName").value.trim();
-      const outletName = byId("outletName").value.trim();
-      const businessType = byId("businessType").value;
-      const email = byId("workEmail").value.trim();
+    function skipOnboarding() {
+      submitOnboarding(true);
+    }
 
-      if (!orgName) {
-        showToast("Please enter your organisation name.", "warn");
+    async function submitOnboarding(useDefaults) {
+      if (state.settingUp) return;
+      const name = byId("orgName").value.trim();
+      const defaultLabel = 'Save & open workspace';
+      if (!name && !useDefaults) {
+        setAuthAction('setup', defaultLabel, 'Enter your organisation name or select Skip for now.', { error: true });
         byId("orgName").focus();
         return;
       }
 
+      const controls = [...byId('onboardForm').querySelectorAll('button, input:not([type="hidden"])'), byId('setupCloseBtn')];
+      const payload = {
+        org_name: name || 'My Organisation',
+        outlet_name: byId('outletName').value.trim() || 'Main Outlet',
+        business_type: byId('businessType').value,
+      };
+      state.settingUp = true;
+      controls.forEach(control => { control.disabled = true; });
+      setAuthAction('setup', 'Creating workspace…', 'Setting up your outlet and billing defaults.', { busy: true });
+      const waiting = setTimeout(() => {
+        setAuthAction('setup', 'Creating workspace…', 'This is taking a little longer. Keep this page open.', { busy: true });
+      }, 4000);
+
+      let openingDashboard = false;
       try {
-        const result = await postJSON(API.setup, {
-          org_name: orgName,
-          outlet_name: outletName,
-          business_type: businessType,
-          email: email
-        });
-
-        onboardModal.hide();
-        window.location.href = result.redirect_url || "{% url 'main:dashboard' %}";
+        await postJSON(API.setup, payload);
+        openingDashboard = true;
+        openMintyDashboard('setup');
       } catch (error) {
-        showRequestError(error);
-      }
-    });
-
-
-
-    async function skipOnboarding() {
-      const orgName = byId("orgName").value.trim() || "My Organisation";
-      const outletName = byId("outletName").value.trim() || "Main Outlet";
-
-      try {
-        const result = await postJSON(API.setup, {
-          org_name: orgName,
-          outlet_name: outletName,
-          business_type: byId("businessType").value,
-          email: byId("workEmail").value.trim()
-        });
-
-        onboardModal.hide();
-        window.location.href = result.redirect_url || "{% url 'main:dashboard' %}";
-      } catch (error) {
-        showRequestError(error);
+        setAuthAction('setup', defaultLabel, error.message, { error: true });
+      } finally {
+        clearTimeout(waiting);
+        if (!openingDashboard) {
+          state.settingUp = false;
+          controls.forEach(control => { control.disabled = false; });
+        }
       }
     }
 
@@ -787,12 +822,16 @@
           "X-CSRFToken": getCookie("csrftoken")
         },
         body: JSON.stringify(payload)
+      }).catch(() => {
+        throw new Error("Minty couldn’t be reached. Check your connection and try again.");
       });
 
-      const data = await response.json();
-
-      if (!response.ok || !data.ok) {
-        throw new Error(data.error || "Something went wrong.");
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.ok) {
+        const message = response.status === 403 && !data
+          ? "This page has expired. Reload it and try again."
+          : "Minty couldn’t complete this request. Please try again.";
+        throw Object.assign(new Error(data?.error || message), { status: response.status });
       }
 
       return data;
