@@ -16,7 +16,7 @@
         <p class="hero-copy">From the first item you add to the final payment you collect, Minty helps bring
           billing, orders, kitchen activity and customer details into one clearer flow.</p>
         <div class="hero-actions">
-          <a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start your 10-day free trial <i
+          <a class="btn-vb" data-app-link="{% url 'main:auth' %}" href="{% url 'main:auth' %}">Start your 10-day free trial <i
               class="bi bi-arrow-up-right"></i></a>
           <a class="btn-vb btn-vb-outline" href="#product-tour"><i class="bi bi-play-circle"></i> Explore the
             product</a>
@@ -95,7 +95,7 @@
               <li><i class="bi bi-check2"></i> Searchable product catalogue</li>
               <li><i class="bi bi-check2"></i> Order type, table and customer details</li>
               <li><i class="bi bi-check2"></i> Cart, discount and payment summary</li>
-            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}"">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -115,7 +115,7 @@
               <li><i class="bi bi-check2"></i> Order list and status filters</li>
               <li><i class="bi bi-check2"></i> Customer, type and amount at a glance</li>
               <li><i class="bi bi-check2"></i> Clear status labels and order actions</li>
-            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -135,7 +135,7 @@
               <li><i class="bi bi-check2"></i> New, preparing and ready ticket groups</li>
               <li><i class="bi bi-check2"></i> Table or fulfilment context</li>
               <li><i class="bi bi-check2"></i> Item-level notes and ticket actions</li>
-            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -155,7 +155,7 @@
               <li><i class="bi bi-check2"></i> Sales and order overview cards</li>
               <li><i class="bi bi-check2"></i> Activity and status summaries</li>
               <li><i class="bi bi-check2"></i> Recent order visibility</li>
-            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -175,7 +175,7 @@
               <li><i class="bi bi-check2"></i> Floor overview and table states</li>
               <li><i class="bi bi-check2"></i> Guest, time and party-size details</li>
               <li><i class="bi bi-check2"></i> Reservation status at a glance</li>
-            </ul><a class="text-link" data-app-link="login" href="/login/">Explore the workspace <i
+            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -199,7 +199,7 @@
           <h2 class="section-title">Less time finding things.<br><em>More time serving people.</em></h2>
           <p class="section-lead">A POS should make the next step obvious. Minty is shaped around the tasks your
             team repeats throughout the day, with the important details kept close to the work.</p><a
-            class="btn-vb btn-vb-dark mt-4" href="about.html">Why Minty <i class="bi bi-arrow-up-right"></i></a>
+            class="btn-vb btn-vb-dark mt-4" href="{% url 'about' %}">Why Minty <i class="bi bi-arrow-up-right"></i></a>
         </div>
         <div class="value-outcomes-grid">
           <article class="outcome-card outcome-card--pine reveal"><span class="outcome-icon"><i
@@ -318,7 +318,7 @@
           multi-outlet capabilities. Minty's product direction is deliberately workflow-first: make the everyday
           journey from item selection to order handoff, payment and review easy to understand.</p>
         <p class="positioning-note"><i class="bi bi-check2-circle"></i> Explore the actual interface during a 10-day
-          trial and decide whether the workflow fits your business.</p><a class="text-link" href="pricing.html">Compare
+          trial and decide whether the workflow fits your business.</p><a class="text-link" href="{% url "pricing" %}">Compare
           Minty plans <i class="bi bi-arrow-up-right"></i></a>
       </div>
       <div class="positioning-points reveal reveal-delay-1">
@@ -400,7 +400,7 @@
       </div>
       <div class="market-insight-foot"><span><i class="bi bi-lightbulb"></i> Our promise: a clear workflow, a
           transparent product conversation and time to evaluate the fit.</span><a class="text-link"
-          href="contact.html">Discuss your requirements <i class="bi bi-arrow-up-right"></i></a></div>
+          href="{% url "contact" %}">Discuss your requirements <i class="bi bi-arrow-up-right"></i></a></div>
     </div>
   </section>
 
@@ -437,7 +437,7 @@
             WORKFLOWS</span>
         </article>
       </div>
-      <p class="business-fit-note">Have a specialised workflow or multiple outlets? <a href="contact.html">Talk with
+      <p class="business-fit-note">Have a specialised workflow or multiple outlets? <a href="{% url 'contact' %}">Talk with
           our team</a> to confirm the right fit.</p>
     </div>
   </section>
@@ -452,7 +452,7 @@
         <div class="trial-points"><span><i class="bi bi-check-circle-fill"></i> 10-day free trial</span><span><i
               class="bi bi-check-circle-fill"></i> Starter, Growth and Scale options</span><span><i
               class="bi bi-check-circle-fill"></i> Clear plan comparison</span></div><a class="btn-vb btn-vb-dark mt-4"
-          href="pricing.html">View plans & pricing <i class="bi bi-arrow-up-right"></i></a>
+          href="{% url 'pricing' %}">View plans & pricing <i class="bi bi-arrow-up-right"></i></a>
       </div>
       <div class="pricing-preview-card reveal reveal-delay-1">
         <div class="trial-card-top"><span class="trial-card-icon"><i class="bi bi-calendar2-check"></i></span><span>YOUR
@@ -462,7 +462,7 @@
         <p>Get a feel for the way Minty organises billing, orders and everyday service.</p>
         <div class="trial-card-progress"><span></span></div>
         <div class="trial-card-bottom"><span>Explore</span><span>Evaluate</span><span>Choose a plan</span></div><a
-          href="pricing.html" class="trial-card-link">See what's included <i class="bi bi-arrow-right"></i></a>
+          href="{% url 'pricing' %}" class="trial-card-link">See what's included <i class="bi bi-arrow-right"></i></a>
       </div>
     </div>
   </section>
@@ -473,7 +473,7 @@
       <div class="section-head reveal"><span class="eyebrow">Good to know</span>
         <h2 class="section-title">A few things<br><em>you may be wondering.</em></h2>
         <p class="section-lead">Need a more specific answer? Our contact page is the best place to start.</p><a
-          class="text-link" href="contact.html">Ask us a question <i class="bi bi-arrow-up-right"></i></a>
+          class="text-link" href="{% url 'contact' %}">Ask us a question <i class="bi bi-arrow-up-right"></i></a>
       </div>
       <div class="faq-list accordion accordion-vb reveal reveal-delay-1" id="homeFaq">
         <div class="accordion-item">
@@ -546,8 +546,8 @@
           <h2>Ready to try Minty?</h2>
           <p>Explore Minty for 10 days and see how the workflow fits your team.</p>
         </div>
-        <div class="final-cta-actions"><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start your
-            free trial <i class="bi bi-arrow-up-right"></i></a><a href="contact.html" class="final-cta-contact">Talk
+        <div class="final-cta-actions"><a class="btn-vb" data-app-link="{% url 'main:auth' %}" href="{% url 'main:auth' %}?mode=signup">Start your
+            free trial <i class="bi bi-arrow-up-right"></i></a><a href="{% url 'contact' %}" class="final-cta-contact">Talk
             to our team <i class="bi bi-arrow-right"></i></a></div>
       </div>
     </div>

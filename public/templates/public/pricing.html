@@ -5,7 +5,7 @@
   <main>
     <section class="page-hero about-page-hero">
       <div class="page-hero-inner">
-        <div class="breadcrumb-vb"><a href="index.html">Home</a><i class="bi bi-chevron-right"></i><span>Pricing</span>
+        <div class="breadcrumb-vb"><a href="{% url "home" %}">Home</a><i class="bi bi-chevron-right"></i><span>Pricing</span>
         </div><span class="eyebrow">Straightforward plans</span>
         <h1>Choose the pace<br>that <em>fits your business.</em></h1>
         <p>Start with 10 days to explore Minty. Then choose a plan around the workflows, team and outlets you need.
@@ -35,7 +35,7 @@
               <li><i class="bi bi-check-circle-fill"></i> Orders and customer records</li>
               <li><i class="bi bi-check-circle-fill"></i> Basic sales summaries</li>
               <li><i class="bi bi-check-circle-fill"></i> 1 outlet workspace</li>
-            </ul><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start 10-day free trial <i
+            </ul><a class="btn-vb" data-app-link="{% url "main:auth" %}" href="{% url "main:auth" %}">Start 10-day free trial <i
                 class="bi bi-arrow-right"></i></a>
           </article>
           <article class="price-card featured reveal reveal-delay-1"><span class="popular-tag">Most popular</span>
@@ -51,7 +51,7 @@
               <li><i class="bi bi-check-circle-fill"></i> Coupons, add-ons and offers</li>
               <li><i class="bi bi-check-circle-fill"></i> Advanced reports and exports</li>
               <li><i class="bi bi-check-circle-fill"></i> Priority support channel</li>
-            </ul><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Choose Growth <i
+            </ul><a class="btn-vb" data-app-link="{% url "main:auth" %}" href="{% url "main:auth" %}">Choose Growth <i
                 class="bi bi-arrow-right"></i></a>
           </article>
           <article class="price-card reveal reveal-delay-2">
@@ -67,7 +67,7 @@
               <li><i class="bi bi-check-circle-fill"></i> Additional workspace configuration</li>
               <li><i class="bi bi-check-circle-fill"></i> Guided onboarding option</li>
               <li><i class="bi bi-check-circle-fill"></i> Plan review with our team</li>
-            </ul><a class="btn-vb" href="contact.html">Talk to our team <i class="bi bi-arrow-right"></i></a>
+            </ul><a class="btn-vb" href="{% url "contact" %}">Talk to our team <i class="bi bi-arrow-right"></i></a>
           </article>
         </div>
         <p class="price-note"><strong>Pricing note:</strong> The displayed amounts and plan entitlements are editable
@@ -140,7 +140,7 @@
           <div>
             <h2>Take 10 days to find your flow.</h2>
             <p>Explore the platform before choosing a paid subscription.</p>
-          </div><a class="btn-vb" data-app-link="signup" href="/login/?mode=signup">Start your free trial <i
+          </div><a class="btn-vb" data-app-link="{% url 'main:auth' %}" href="{% url 'main:auth' %}">Start your free trial <i
               class="bi bi-arrow-up-right"></i></a>
         </div>
       </div>

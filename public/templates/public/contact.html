@@ -35,62 +35,53 @@
                         For urgent account or transaction issues, use the support channel shown inside your
                         authenticated Minty workspace.</div>
                 </aside>
-                <div class="contact-form-card reveal reveal-delay-1"><span class="eyebrow">Send an enquiry</span>
+                <div class="contact-form-card reveal reveal-delay-1" id="contact-form">
+                    <span class="eyebrow">Send an enquiry</span>
                     <h2 class="section-title" style="font-size:30px">What can we help you with?</h2>
-                    <p class="section-lead" style="font-size:12px;margin-bottom:25px">Fill in the details below. Fields
-                        marked * are required.</p>
-                    <form data-contact-form="">
+                    {% if enquiry_received %}
+                        <div class="form-feedback show mb-3" role="status">
+                            Thank you. The Minty team has received your enquiry.
+                        </div>
+                    {% endif %}
+                    <p class="section-lead" style="font-size:12px;margin-bottom:25px">
+                        Fill in the details below. Fields marked * are required.
+                    </p>
+                    <form method="post" action="{% url 'contact' %}#contact-form">
+                        {% csrf_token %}
+                        {{ form.submission_id }}
+                        {% if form.submission_id.errors %}
+                            <p class="text-danger small" role="alert">Reload this page and try again.</p>
+                        {% endif %}
+                        {% if form.non_field_errors %}
+                            <div class="text-danger small" role="alert">{{ form.non_field_errors }}</div>
+                        {% endif %}
                         <div class="row g-3">
-                            <div class="col-md-6"><label class="form-label-vb" for="contactName">Your name
-                                    *</label><input autocomplete="name" class="form-control form-control-vb"
-                                    id="contactName" name="name" placeholder="e.g. Priya Sharma" required="" /></div>
-                            <div class="col-md-6"><label class="form-label-vb" for="contactEmail">Work email
-                                    *</label><input autocomplete="email" class="form-control form-control-vb"
-                                    id="contactEmail" name="email" placeholder="you@business.com" required=""
-                                    type="email" /></div>
-                            <div class="col-md-6"><label class="form-label-vb" for="contactPhone">Phone
-                                    number</label><input autocomplete="tel" class="form-control form-control-vb"
-                                    id="contactPhone" name="phone" placeholder="Your contact number" type="tel" /></div>
-                            <div class="col-md-6"><label class="form-label-vb" for="contactBusiness">Business type
-                                    *</label><select class="form-select form-select-vb" id="contactBusiness"
-                                    name="business" required="">
-                                    <option disabled="" selected="" value="">Select business type</option>
-                                    <option>Retail store</option>
-                                    <option>Café / Restaurant</option>
-                                    <option>Bakery / Food business</option>
-                                    <option>Wholesale / Distribution</option>
-                                    <option>Service business</option>
-                                    <option>Other</option>
-                                </select></div>
-                            <div class="col-12"><label class="form-label-vb" for="contactSubject">What would you like to
-                                    discuss? *</label><select class="form-select form-select-vb" id="contactSubject"
-                                    name="subject" required="">
-                                    <option disabled="" selected="" value="">Choose an enquiry type</option>
-                                    <option>Product demonstration</option>
-                                    <option>Pricing and plans</option>
-                                    <option>Getting started</option>
-                                    <option>Technical support</option>
-                                    <option>Partnership / reseller enquiry</option>
-                                    <option>Other</option>
-                                </select></div>
-                            <div class="col-12"><label class="form-label-vb" for="contactMessage">Your message
-                                    *</label><textarea class="form-control form-control-vb" id="contactMessage"
-                                    name="message"
-                                    placeholder="Tell us a little about your business and what you need..."
-                                    required=""></textarea></div>
+                            {% for field in form.visible_fields %}
+                                {% if field.name == 'consent' %}
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            {{ field }}
+                                            <label class="form-check-label" for="{{ field.id_for_label }}"
+                                                style="font-size:10px;color:#758278">{{ field.label }} *</label>
+                                        </div>
+                                        {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                                        <div class="form-hint">
+                                            See our <a href="{% url 'privacy_policy' %}" style="text-decoration:underline">Privacy Policy</a>
+                                            for more information.
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <div class="{% if field.name == 'subject' or field.name == 'message' %}col-12{% else %}col-md-6{% endif %}">
+                                        <label class="form-label-vb" for="{{ field.id_for_label }}">
+                                            {{ field.label }}{% if field.field.required %} *{% endif %}
+                                        </label>
+                                        {{ field }}
+                                        {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
                             <div class="col-12">
-                                <div class="form-check"><input class="form-check-input" id="contactConsent" required=""
-                                        type="checkbox" /><label class="form-check-label" for="contactConsent"
-                                        style="font-size:10px;color:#758278">I agree that Minty may use these
-                                        details to respond to my enquiry. *</label></div>
-                                <div class="form-hint">See our <a href="{% url 'privacy_policy' %}"
-                                        style="text-decoration:underline">Privacy Policy</a> for more information.</div>
-                            </div>
-                            <div class="col-12"><button class="btn-vb btn-vb-dark" type="submit">Send enquiry <i
-                                        class="bi bi-arrow-right"></i></button>
-                                <div aria-live="polite" class="form-feedback" role="status"></div>
-                                <div class="form-hint">This enquiry form requires a secure delivery connection before it
-                                    can send a message to the Minty team.</div>
+                                <button class="btn-vb btn-vb-dark" type="submit">Send enquiry <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
                             </div>
                         </div>
                     </form>

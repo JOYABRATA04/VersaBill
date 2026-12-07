@@ -5,20 +5,23 @@
       <div class="footer-brand"><a class="brand" href="{% url 'home' %}">
           <span class="brand-lockup">
             {% include 'public/brand_logo.html' %}
-            <small>Fresh bill everytime</small>
+            <div class="footer-col">
+              <h3>Fresh bill everytime</h3>
+            </div>
+            
           </span>
         </a>
         <p>One thoughtful workspace for billing, orders, customer details and the everyday work that keeps your
           business moving.</p>
       </div>
       <div class="footer-col">
-        <h3>Explore</h3><a href="{% url 'about' %}#product-tour">Product tour</a><a href="{% url 'about' %}">About
+        <h3>Explore</h3><a href="{% url 'home' %}#product-tour">Product tour</a><a href="{% url 'about' %}">About
           Minty</a><a href="{% url 'pricing' %}">Plans & pricing</a><a href="{% url 'contact' %}">Contact sales</a>
       </div>
       <div class="footer-col">
         <h3>Get started</h3><a href="{% url 'pricing' %}">10-day free trial</a><a data-app-link="{% url 'main:auth' %}"
           href="{% url 'main:auth' %}">Sign
-          in</a><a href="{% url 'contact' %}">Talk to our team</a><a href="#faq">Frequently asked questions</a>
+          in</a><a href="{% url 'contact' %}">Talk to our team</a><a href="{% url 'home' %}#faq">Frequently asked questions</a>
       </div>
       <div class="footer-col">
         <h3>Contact</h3><a href="mailto:hello@virsabill.com">hello@virsabill.com</a><a

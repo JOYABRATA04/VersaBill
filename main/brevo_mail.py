@@ -17,7 +17,7 @@ def _address(value):
 
 
 class BrevoEmailBackend(BaseEmailBackend):
-    """Send VersaBill's plain-text transactional emails over HTTPS."""
+    """Send Minty transactional emails over HTTPS."""
 
     def __init__(self, api_key, timeout=5, **kwargs):
         super().__init__(**kwargs)
@@ -45,16 +45,21 @@ class BrevoEmailBackend(BaseEmailBackend):
     def _send(self, session, message):
         if (
             not message.to or message.cc or message.bcc or message.reply_to
-            or message.attachments or getattr(message, "alternatives", ())
+            or message.attachments
             or message.extra_headers or message.content_subtype != "plain"
         ):
-            raise BrevoDeliveryError("Brevo backend expects a plain-text message with To recipients.")
+            raise BrevoDeliveryError("Brevo requires a plain-text body and To recipients.")
+        alternatives = getattr(message, "alternatives", ())
+        if alternatives and (len(alternatives) != 1 or alternatives[0].mimetype != "text/html"):
+            raise BrevoDeliveryError("Brevo supports a single HTML alternative.")
         payload = {
             "sender": _address(message.from_email),
             "to": [_address(recipient) for recipient in message.to],
             "subject": message.subject,
             "textContent": message.body,
         }
+        if alternatives:
+            payload["htmlContent"] = alternatives[0].content
         try:
             response = session.post(
                 "https://api.brevo.com/v3/smtp/email",

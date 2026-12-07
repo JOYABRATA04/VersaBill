@@ -64,6 +64,27 @@
                         <p class="vb-platform-empty">No active trials end in the next 7 days.</p>
                     {% endif %}
                 </section>
+                <section class="vb-platform-panel" aria-labelledby="platform-hot-leads-title">
+                    <h2 id="platform-hot-leads-title">Recent hot leads</h2>
+                    {% if platform_overview.recent_hot_leads %}
+                        <ul class="vb-platform-trials">
+                            {% for lead in platform_overview.recent_hot_leads %}
+                                <li>
+                                    <a href="{% url 'admin:main_hotleadmaster_change' lead.pk %}">
+                                        <span class="vb-platform-business">
+                                            <strong>{{ lead.name }}</strong>
+                                            <small>{{ lead.get_subject_display }} · {{ lead.get_status_display }}</small>
+                                        </span>
+                                        <time datetime="{{ lead.created_at|date:'c' }}">{{ lead.created_at|localtime|date:"j M, g:i A" }}</time>
+                                        <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">chevron_right</span>
+                                    </a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="vb-platform-empty">Contact form enquiries will appear here.</p>
+                    {% endif %}
+                </section>
             </div>
         </main>
     {% else %}

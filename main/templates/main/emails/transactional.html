@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ heading }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f6f7f1;color:#17251f;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f7f1">
+    <tr>
+      <td align="center" style="padding:36px 16px;">
+        <!--[if mso]><table role="presentation" align="center" width="560"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;">
+          <tr>
+            <td align="center" style="padding:0 0 20px;font-size:27px;line-height:34px;font-weight:bold;color:#18392f;">Minty</td>
+          </tr>
+          <tr>
+            <td bgcolor="#ffffff" style="padding:26px 24px;border:1px solid #dce5dc;border-top:4px solid #d9f477;border-radius:12px;">
+              <h1 style="margin:0 0 18px;color:#18392f;font-size:26px;line-height:32px;">{{ heading }}</h1>
+              {% if otp_code %}
+                <p style="margin:0 0 16px;font-size:16px;line-height:25px;">Enter this code to finish signing in to Minty.</p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px;">
+                  <tr>
+                    <td align="center" bgcolor="#eef2eb" style="padding:18px 12px;border-radius:8px;color:#18392f;font-family:Consolas,Menlo,monospace;font-size:34px;line-height:42px;font-weight:bold;letter-spacing:5px;">{{ otp_code }}</td>
+                  </tr>
+                </table>
+              {% elif detail_rows %}
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;">
+                  <tr>
+                    <td bgcolor="#eef2eb" style="padding:14px 16px;border-radius:8px;">
+                      {% for label, value in detail_rows %}
+                        <div style="margin:{% if forloop.first %}0{% else %}8px 0 0{% endif %};font-size:15px;line-height:22px;color:#18392f;overflow-wrap:anywhere;">{{ label }}<br><strong>{{ value }}</strong></div>
+                      {% endfor %}
+                    </td>
+                  </tr>
+                </table>
+              {% endif %}
+              {% for paragraph in paragraphs %}
+                {% if paragraph %}
+                  <p style="margin:0 0 14px;font-size:16px;line-height:25px;overflow-wrap:anywhere;">{{ paragraph|linebreaksbr }}</p>
+                {% endif %}
+              {% endfor %}
+              {% if action_url %}
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td bgcolor="#18392f" style="border-radius:8px;mso-padding-alt:12px 18px;">
+                      <a href="{{ action_url }}" style="display:inline-block;padding:12px 18px;color:#ffffff;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;">{{ action_label }}</a>
+                    </td>
+                  </tr>
+                </table>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:18px 8px 0;font-size:13px;line-height:20px;color:#52665b;">Minty &middot; Fresh bill everytime</td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

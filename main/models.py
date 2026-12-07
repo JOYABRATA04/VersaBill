@@ -13,13 +13,15 @@ from django.core.validators import (
     MinValueValidator,
     RegexValidator,
 )
-from django.db import models
+from django.db import IntegrityError, models, router, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import slugify
 
 
 from .platform_email_templates import (
+    DEFAULT_HOT_LEAD_BODY,
+    DEFAULT_HOT_LEAD_SUBJECT,
     DEFAULT_REMINDER_BODY,
     DEFAULT_REMINDER_SUBJECT,
     DEFAULT_WELCOME_BODY,
@@ -335,6 +337,9 @@ class PlatformSettingMaster(models.Model):
     welcome_email_enabled = models.BooleanField(default=True)
     welcome_email_subject = models.CharField(max_length=200, default=DEFAULT_WELCOME_SUBJECT)
     welcome_email_body = models.TextField(default=DEFAULT_WELCOME_BODY)
+    hot_lead_confirmation_enabled = models.BooleanField(default=True)
+    hot_lead_confirmation_subject = models.CharField(max_length=200, default=DEFAULT_HOT_LEAD_SUBJECT)
+    hot_lead_confirmation_body = models.TextField(default=DEFAULT_HOT_LEAD_BODY)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -347,6 +352,85 @@ class PlatformSettingMaster(models.Model):
     def get_settings(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+def generate_hot_lead_reference():
+    alphabet = string.ascii_uppercase + string.digits
+    code = "".join(secrets.choice(alphabet) for _ in range(6))
+    if code.isdigit():
+        code = secrets.choice(string.ascii_uppercase) + code[1:]
+    return f"MK-{code}"
+
+
+class HotLeadMaster(models.Model):
+    class BusinessType(models.TextChoices):
+        RETAIL = "retail", "Retail store"
+        RESTAURANT = "restaurant", "Café / Restaurant"
+        BAKERY = "bakery", "Bakery / Food business"
+        WHOLESALE = "wholesale", "Wholesale / Distribution"
+        SERVICE = "service", "Service business"
+        OTHER = "other", "Other"
+
+    class EnquiryType(models.TextChoices):
+        DEMO = "demo", "Product demonstration"
+        PRICING = "pricing", "Pricing and plans"
+        ONBOARDING = "onboarding", "Getting started"
+        SUPPORT = "support", "Technical support"
+        PARTNERSHIP = "partnership", "Partnership / reseller enquiry"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        CONTACTED = "contacted", "Contacted"
+
+    class ConfirmationStatus(models.TextChoices):
+        DISABLED = "disabled", "Disabled at submission"
+        PENDING = "pending", "Queued"
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+
+    reference = models.CharField(max_length=9, unique=True, default=generate_hot_lead_reference, editable=False)
+    submission_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=120)
+    email = models.EmailField()
+    phone = models.CharField(max_length=32, blank=True)
+    business = models.CharField(max_length=20, choices=BusinessType)
+    subject = models.CharField(max_length=20, choices=EnquiryType)
+    message = models.TextField(max_length=3000)
+    consent = models.BooleanField()
+    status = models.CharField(max_length=16, choices=Status, default=Status.NEW)
+    created_at = models.DateTimeField(auto_now_add=True)
+    confirmation_status = models.CharField(max_length=16, choices=ConfirmationStatus)
+    confirmation_attempts = models.PositiveSmallIntegerField(default=0)
+    confirmation_sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        verbose_name = "Hot lead"
+        verbose_name_plural = "Hot leads"
+        indexes = [
+            models.Index(fields=("confirmation_status", "id"), name="hot_lead_confirmation_idx"),
+        ]
+
+    def save(self, *, force_insert=False, force_update=False, using=None, update_fields=None):
+        if not self._state.adding or force_update or update_fields is not None:
+            return super().save(
+                force_insert=force_insert, force_update=force_update, using=using, update_fields=update_fields,
+            )
+
+        using = using or router.db_for_write(type(self), instance=self)
+        references = type(self)._base_manager.using(using)
+        for attempt in range(5):
+            try:
+                with transaction.atomic(using=using):
+                    return super().save(force_insert=True, using=using)
+            except IntegrityError:
+                if attempt == 4 or not references.filter(reference=self.reference).exists():
+                    raise
+                self.reference = generate_hot_lead_reference()
+
+    def __str__(self):
+        return f"{self.reference} · {self.name}"
 
 
 class PlanMaster(models.Model):

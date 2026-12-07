@@ -204,6 +204,7 @@ else:
 # WORKSPACE EMAIL OTP
 # ============================================================
 
+MINTY_EMAIL_SIGN_IN_URL = env("MINTY_EMAIL_SIGN_IN_URL", default="")
 EMAIL_OTP_HOURLY_LIMIT = env.int("EMAIL_OTP_HOURLY_LIMIT", default=100)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Minty <no-reply@localhost>")
 _smtp_use_ssl = env.bool("EMAIL_USE_SSL", default=False)

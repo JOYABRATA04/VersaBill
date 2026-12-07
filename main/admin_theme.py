@@ -10,6 +10,7 @@ from django.utils import timezone
 # Labels are independent of the database model names shown elsewhere in Django.
 NAVIGATION = (
     ("Businesses", False, (
+        ("HotLeadMaster", "Hot leads", "contact_mail"),
         ("OrganisationMaster", "Organisations", "apartment"),
         ("OutletMaster", "Outlets", "storefront"),
         ("UserMaster", "User accounts", "person"),
@@ -55,7 +56,7 @@ NAVIGATION = (
         ("Group", "Django admin groups", "admin_panel_settings"),
     )),
     ("Platform settings", True, (
-        ("PlatformSettingMaster", "Trial defaults", "tune"),
+        ("PlatformSettingMaster", "Platform settings", "tune"),
         ("SmsProviderMaster", "SMS provider", "sms"),
         ("PaymentGatewayMaster", "Payment gateway credentials", "lock"),
         ("NotificationMaster", "Notifications", "notifications"),
@@ -112,7 +113,7 @@ def overview(request, context):
     if not request.user.is_superuser:
         return context
 
-    from .models import OrganisationMaster, OutletMaster, SubscriptionMaster
+    from .models import HotLeadMaster, OrganisationMaster, OutletMaster, SubscriptionMaster
 
     now = timezone.now()
     current = SubscriptionMaster.objects.filter(
@@ -124,6 +125,7 @@ def overview(request, context):
     )
     models = available_models(context["app_list"])
     shortcuts = (
+        ("HotLeadMaster", "Hot leads", "contact_mail"),
         ("OrganisationMaster", "Organisations", "apartment"),
         ("SubscriptionMaster", "Subscriptions", "event_repeat"),
         ("OrderMaster", "Orders", "point_of_sale"),
@@ -146,6 +148,7 @@ def overview(request, context):
             .select_related("organisation")
             .order_by("ends_at", "pk")[:6]
         ),
+        "recent_hot_leads": list(HotLeadMaster.objects.only("name", "subject", "status", "created_at")[:5]),
         "links": links,
         "missing_shortcuts": len(links) < len(shortcuts),
     }

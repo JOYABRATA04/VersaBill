@@ -1,5 +1,6 @@
 
 import json
+import re
 
 from django import forms
 from django.contrib import admin
@@ -22,6 +23,7 @@ from main.models import (
     OrganisationMembershipMaster,
     UserOutletAssignmentMaster,
     PlatformSettingMaster,
+    HotLeadMaster,
     PlanMaster,
     SubscriptionMaster,
     PlatformCouponMaster,
@@ -302,6 +304,21 @@ class PlatformSettingAdmin(
                 "fields": ("welcome_email_enabled", "welcome_email_subject", "welcome_email_body"),
             },
         ),
+        (
+            "Hot lead confirmation",
+            {
+                "description": (
+                    "Sent to the visitor after a contact enquiry. Enter plain text. "
+                    "Available placeholders: ${lead_reference}, ${enquiry_type}, ${business_type}. "
+                    "Turning this off pauses queued confirmations. Enquiries received while off are saved without an email."
+                ),
+                "fields": (
+                    "hot_lead_confirmation_enabled",
+                    "hot_lead_confirmation_subject",
+                    "hot_lead_confirmation_body",
+                ),
+            },
+        ),
     )
 
     def has_add_permission(self, request):
@@ -312,6 +329,41 @@ class PlatformSettingAdmin(
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(HotLeadMaster)
+class HotLeadAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
+    list_display = ("reference", "name", "email", "subject", "status", "confirmation_status", "created_at")
+    list_filter = ("status", "confirmation_status", "subject", "business", "created_at")
+    search_fields = ("reference__iexact", "name", "email", "phone", "message")
+    date_hierarchy = "created_at"
+    readonly_fields = (
+        "reference", "name", "email", "phone", "business", "subject", "message", "consent",
+        "created_at", "confirmation_status", "confirmation_attempts", "confirmation_sent_at",
+    )
+    fieldsets = (
+        ("Enquiry", {"fields": (
+            "reference", "created_at", "status", "name", "email", "phone",
+            "business", "subject", "message", "consent",
+        )}),
+        ("Confirmation email", {"fields": (
+            "confirmation_status", "confirmation_attempts", "confirmation_sent_at",
+        )}),
+    )
+
+    def get_search_results(self, request, queryset, search_term):
+        results, may_have_duplicates = super().get_search_results(request, queryset, search_term)
+        legacy = re.fullmatch(r"MK-([0-9]{6,19})", search_term.strip(), re.IGNORECASE)
+        if legacy:
+            results |= queryset.filter(pk=int(legacy[1]))
+        return results, may_have_duplicates
+
+    def has_add_permission(self, request):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        # An admin status edit may overlap with a worker updating delivery.
+        obj.save(update_fields=["status"])
 
 
 # =========================================================

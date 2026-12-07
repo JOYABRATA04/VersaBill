@@ -21,6 +21,15 @@ DEFAULT_WELCOME_BODY = (
 )
 
 
+DEFAULT_HOT_LEAD_SUBJECT = "We received your Minty enquiry"
+DEFAULT_HOT_LEAD_BODY = (
+    "Thanks for getting in touch with Minty. Our team will review your enquiry "
+    "and follow up by email.\n\n"
+    "Keep this reference handy if you contact us about the same enquiry.\n\n"
+    "Regards,\nThe Minty Team"
+)
+
+
 def render_email(subject, body, **context):
     rendered_subject = Template(subject).safe_substitute(context)
     return " ".join(rendered_subject.splitlines()).strip(), Template(body).safe_substitute(context)

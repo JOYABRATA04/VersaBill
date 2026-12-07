@@ -1,6 +1,4 @@
-import hashlib
 import logging
-from ipaddress import ip_address
 import json
 import re
 import secrets
@@ -11,7 +9,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.core.mail import EmailMessage, mailers
+from django.core.mail import mailers
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
@@ -24,6 +22,10 @@ from django.views.decorators.http import require_POST
 from django.db.models import F
 from .email_identity import get_or_create_email_user, normalize_login_email
 from .payment_types import create_default_payment_types
+from .request_limits import client_ip as _client_ip
+from .request_limits import hash_key as _hash_key
+from .request_limits import rate_limit as _rate_limit
+from .transactional_email import transactional_email
 
 from .models import (
     UserMaster,
@@ -69,39 +71,6 @@ def _json_error(message, status=400):
         },
         status=status,
     )
-
-
-def _client_ip(request):
-    """
-    Read the address set by an explicitly configured, sanitizing proxy.
-    """
-
-    remote = request.META.get("REMOTE_ADDR", "unknown")
-    if remote in settings.TRUSTED_CLIENT_IP_PROXIES:
-        try:
-            return str(ip_address(request.headers.get("X-Real-IP", "")))
-        except ValueError:
-            return remote
-    return remote
-
-
-def _hash_key(value):
-    return hashlib.sha256(
-        str(value).encode("utf-8")
-    ).hexdigest()
-
-
-def _rate_limit(key, limit, period):
-    """Return True when the rate limit has been exceeded."""
-    key = f"{key}:{int(timezone.now().timestamp()) // period}"
-    cache.add(key, 0, timeout=2 * period)
-
-    try:
-        count = cache.incr(key)
-    except ValueError:
-        return True
-
-    return count > limit
 
 
 def _clear_otp_session(request):
@@ -234,14 +203,16 @@ def request_otp(request):
     try:
         # Staff and admin requests use the same delivery path. Access checks
         # run after the user has demonstrated control of the mailbox.
-        message = EmailMessage(
+        message = transactional_email(
             subject="Your Minty sign-in code",
+            heading="Verify your sign-in",
             body=(
-                f"Your Minty sign-in code is {code}.\n\n"
-                "Enter this code within 5 minutes. Use it only on the Minty sign-in page. "
-                "If you did not request this code, you can ignore this email."
+                f"This code expires in {OTP_SESSION_SECONDS // 60} minutes and can be used once. "
+                "Keep it private and enter it only on the Minty sign-in page.\n\n"
+                "If you didn’t request a code, you can ignore this email."
             ),
-            to=[email],
+            otp_code=code,
+            recipient=email,
         )
         sent = mailers.default.send_messages([message])
     except Exception as exc:

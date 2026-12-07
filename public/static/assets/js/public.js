@@ -161,22 +161,6 @@
     updatePrices('monthly');
   }
 
-  // Contact form demo. Connect the submit event to a secure endpoint before launch.
-  const contactForm = document.querySelector('[data-contact-form]');
-  if (contactForm) {
-    contactForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      if (!contactForm.reportValidity()) return;
-      const feedback = contactForm.querySelector('.form-feedback');
-      if (feedback) {
-        feedback.textContent = 'Thank you. This demo form has validated your enquiry, but has not sent it. Connect the form to your inbox or CRM before publishing.';
-        feedback.classList.add('show');
-        feedback.setAttribute('role', 'status');
-      }
-      contactForm.reset();
-    });
-  }
-
   // Demo newsletter confirmation.
   document.querySelectorAll('[data-newsletter-form]').forEach((form) => {
     form.addEventListener('submit', (event) => {

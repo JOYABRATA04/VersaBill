@@ -1,7 +1,7 @@
 from datetime import datetime, time, timedelta
 
 from django.core.exceptions import ValidationError
-from django.core.mail import EmailMessage, mailers
+from django.core.mail import mailers
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
 from django.db import transaction
@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from main.models import PlatformSettingMaster, SubscriptionMaster
 from main.platform_email_templates import render_email
+from main.transactional_email import transactional_email
 
 
 class Command(BaseCommand):
@@ -80,8 +81,15 @@ class Command(BaseCommand):
                     plan_name=plan_name,
                     expiry_date=expiry,
                 )
-                message = EmailMessage(subject=subject, body=body, to=[address])
                 try:
+                    message = transactional_email(
+                        subject=subject,
+                        body=body,
+                        recipient=address,
+                        heading="Your Minty plan is ending soon",
+                        detail_rows=(("Current plan", plan_name), ("Expires on", expiry)),
+                        action_label="Sign in to Minty",
+                    )
                     delivered = mailers.default.send_messages([message])
                 except Exception as exc:
                     self.stderr.write(f"Subscription {pk}: email failed ({type(exc).__name__}).")
