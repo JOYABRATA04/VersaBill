@@ -120,3 +120,9 @@
   .vb-platform-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vb-platform-metric, .vb-platform-panel { padding: 13px; }
 }
+
+
+img[src$="/minty-bg-remove.png"] {
+  height: 100px;
+  width: auto;
+}

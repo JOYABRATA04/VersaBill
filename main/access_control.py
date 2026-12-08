@@ -207,8 +207,14 @@ def has_permission(membership, permission_code):
     same organisation as the membership.
     """
 
-    if not membership or not permission_code:
+    if not membership or not permission_code or not membership.is_active:
         return False
+
+    if membership.role.organisation_id != membership.organisation_id:
+        return False
+
+    if membership.role.code == OrganisationMembershipMaster.ROLE_OWNER:
+        return True
 
     if permission_code == "finance.view" and membership.role.code in {"owner", "admin"}:
         return membership.role.permissions.filter(code__in=["finance.view", "orders.view"]).exists()

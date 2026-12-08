@@ -3,11 +3,15 @@ import json
 import re
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin, UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.contrib.admin.sites import AlreadyRegistered
+from django.db import transaction
+from django.template.response import TemplateResponse
+from django.urls import reverse
 
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
@@ -336,7 +340,7 @@ class HotLeadAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
     list_display = ("reference", "name", "email", "subject", "status", "confirmation_status", "created_at")
     list_filter = ("status", "confirmation_status", "subject", "business", "created_at")
     search_fields = ("reference__iexact", "name", "email", "phone", "message")
-    date_hierarchy = "created_at"
+    date_hierarchy = None
     readonly_fields = (
         "reference", "name", "email", "phone", "business", "subject", "message", "consent",
         "created_at", "confirmation_status", "confirmation_attempts", "confirmation_sent_at",
@@ -371,7 +375,8 @@ class HotLeadAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
 # =========================================================
 
 @admin.register(OrganisationMaster)
-class OrganisationAdmin(ModelAdmin):
+class OrganisationAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
+    actions = ("archive_selected_organisations",)
 
     list_display = (
         "name",
@@ -392,6 +397,34 @@ class OrganisationAdmin(ModelAdmin):
         "business_category",
     )
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.action(permissions=["change"], description="Archive selected organisations")
+    def archive_selected_organisations(self, request, queryset):
+        active = queryset.filter(is_active=True).order_by("pk")
+        if request.POST.get("confirm_archive") != "yes":
+            request.current_app = self.admin_site.name
+            return TemplateResponse(
+                request,
+                "admin/main/organisationmaster/archive_confirmation.html",
+                {
+                    **self.admin_site.each_context(request),
+                    "title": "Archive organisations",
+                    "organisations": active,
+                    "action_checkbox_name": ACTION_CHECKBOX_NAME,
+                    "cancel_url": reverse("admin:main_organisationmaster_changelist"),
+                },
+            )
+
+        with transaction.atomic(using=active.db):
+            organisations = list(active.select_for_update())
+            for organisation in organisations:
+                organisation.is_active = False
+                organisation.save(update_fields=["is_active"], using=active.db)
+                self.log_change(request, organisation, "Archived organisation")
+
+        self.message_user(request, f"Archived {len(organisations)} organisation(s).", messages.SUCCESS)
 
     def save_model(self, request, obj, form, change):
         if not change and obj.email and PlatformSettingMaster.get_settings().welcome_email_enabled:

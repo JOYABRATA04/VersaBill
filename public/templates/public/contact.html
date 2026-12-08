@@ -2,7 +2,7 @@
 {% block content %}
 {% load static %}
 
-    <main>
+    <main id="main-content" tabindex="-1">
         <section class="page-hero about-page-hero">
             <div class="page-hero-inner">
                 <div class="breadcrumb-vb"><a href="{% url 'home' %}">Home</a><i
@@ -20,11 +20,11 @@
                     <p>Questions about features, plans or getting started? Send a note and share a little about your
                         business.</p>
                     <div class="contact-method"><i class="bi bi-envelope"></i>
-                        <div><small>EMAIL</small><b><a href="mailto:hello@virsabill.com">hello@virsabill.com</a></b>
+                        <div><small>EMAIL</small><b><a href="mailto:hello@minty.com">hello@minty.com</a></b>
                         </div>
                     </div>
                     <div class="contact-method"><i class="bi bi-globe2"></i>
-                        <div><small>WEBSITE</small><b>www.virsabill.com</b></div>
+                        <div><small>WEBSITE</small><b>{{ seo.display_host }}</b></div>
                     </div>
                     <div class="contact-method"><i class="bi bi-clock"></i>
                         <div><small>ENQUIRY HOURS</small><b>Monday – Friday</b><small>For product, plan and onboarding

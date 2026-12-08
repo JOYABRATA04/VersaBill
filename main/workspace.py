@@ -9,6 +9,7 @@ from .access_control import can_switch_outlets, get_active_membership, get_allow
 
 from .models import (
     NotificationMaster,
+    PermissionMaster,
 )
 
 
@@ -70,11 +71,10 @@ def workspace_context(request):
         None,
     )
 
-    codes = set(role.permissions.filter(
-        roles__organisation_id=membership.organisation_id,
-    ).values_list("code", flat=True))
-    has_outlet = bool(selected_outlet) and not organisation_scope
     owner = role.code == "owner"
+    permissions = PermissionMaster.objects.all() if owner else role.permissions.all()
+    codes = set(permissions.values_list("code", flat=True))
+    has_outlet = bool(selected_outlet) and not organisation_scope
     nav = {
         "dashboard": "dashboard.view" in codes and (has_outlet or organisation_scope),
         "pos": "pos.use" in codes and has_outlet,

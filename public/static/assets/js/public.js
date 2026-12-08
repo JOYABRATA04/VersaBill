@@ -1,23 +1,9 @@
 /* Minty public website interactions
- * No framework dependency beyond Bootstrap's optional accordion/collapse.
- * App URLs are configurable here before connecting the production auth app.
  */
 (() => {
   'use strict';
 
   document.documentElement.classList.add('js-enabled');
-
-  window.VERSABILL_PUBLIC_CONFIG = window.VERSABILL_PUBLIC_CONFIG || {
-    loginUrl: '/login/',
-    signupUrl: '/login/?mode=signup',
-    dashboardUrl: '/dashboard/'
-  };
-  const config = window.VERSABILL_PUBLIC_CONFIG;
-
-  // Shared app destinations across every public page.
-  document.querySelectorAll('[data-app-link="login"]').forEach((link) => { link.href = config.loginUrl; });
-  document.querySelectorAll('[data-app-link="signup"]').forEach((link) => { link.href = config.signupUrl; });
-  document.querySelectorAll('[data-app-link="dashboard"]').forEach((link) => { link.href = config.dashboardUrl; });
 
   // Accessible compact navigation. Works with the shared nav wrapper on all pages.
   const mobileToggle = document.querySelector('[data-mobile-toggle]');
@@ -90,22 +76,6 @@
   if (showcaseTabs.length && showcasePanels.length) {
     const selected = showcaseTabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || showcaseTabs[0];
     activateShowcase(selected.dataset.showcaseTab);
-  }
-
-  // Reveal content only when JavaScript is available; fallback CSS keeps it visible without JS.
-  const revealItems = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const revealObserver = new IntersectionObserver((entries, observer) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.08, rootMargin: '0px 0px -28px 0px' });
-    revealItems.forEach((item) => revealObserver.observe(item));
-  } else {
-    revealItems.forEach((item) => item.classList.add('is-visible'));
   }
 
   // Scroll progress and back-to-top controls.

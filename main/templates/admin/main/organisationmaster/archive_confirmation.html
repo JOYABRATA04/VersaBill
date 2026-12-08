@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% load l10n %}
+
+{% block content %}
+<div class="border border-base-200 rounded-default p-4 dark:border-base-800">
+    {% if organisations %}
+    <p>Archiving stops workspace access. Orders, invoices, payments, and other records are kept. To restore access, open the organisation and turn on Active.</p>
+    <form method="post" class="mt-4">
+        {% csrf_token %}
+        {% for organisation in organisations %}
+        <input type="hidden" name="{{ action_checkbox_name }}" value="{{ organisation.pk|unlocalize }}">
+        {% endfor %}
+        <ul class="mb-4">
+            {% for organisation in organisations %}
+            <li>{{ organisation }}</li>
+            {% endfor %}
+        </ul>
+        <input type="hidden" name="action" value="archive_selected_organisations">
+        <input type="hidden" name="confirm_archive" value="yes">
+        <button type="submit" class="bg-primary-600 text-white font-medium px-3 py-2 rounded-default">Archive organisations</button>
+        <a class="ml-3" href="{{ cancel_url }}">Cancel</a>
+    </form>
+    {% else %}
+    <p>All selected organisations are already inactive.</p>
+    <a class="mt-3 inline-block" href="{{ cancel_url }}">Back to organisations</a>
+    {% endif %}
+</div>
+{% endblock %}

@@ -3,7 +3,7 @@
 {% block content %}
 {% load static %}
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <section class="page-hero about-page-hero">
       <div class="page-hero-inner">
         <div class="breadcrumb-vb"><a href="{% url 'home' %}">Home</a><i class="bi bi-chevron-right"></i><span>About us</span>
@@ -106,7 +106,7 @@
           <div>
             <h2>See if the workflow fits the way you work.</h2>
             <p>Explore Minty with a 10-day free trial.</p>
-          </div><a class="btn-vb" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}?mode=signup">Start your free trial <i
+          </div><a class="btn-vb" href="{% url 'pricing' %}?mode=signup">Start your free trial <i
               class="bi bi-arrow-up-right"></i></a>
         </div>
       </div>

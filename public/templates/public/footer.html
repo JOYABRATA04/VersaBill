@@ -4,7 +4,7 @@
     <div class="footer-grid">
       <div class="footer-brand"><a class="brand" href="{% url 'home' %}">
           <span class="brand-lockup">
-            {% include 'public/brand_logo.html' %}
+            {% include 'public/marketing_logo.html' with lazy=True %}
             <div class="footer-col">
               <h3>Fresh bill everytime</h3>
             </div>
@@ -19,7 +19,7 @@
           Minty</a><a href="{% url 'pricing' %}">Plans & pricing</a><a href="{% url 'contact' %}">Contact sales</a>
       </div>
       <div class="footer-col">
-        <h3>Get started</h3><a href="{% url 'pricing' %}">10-day free trial</a><a data-app-link="{% url 'main:auth' %}"
+        <h3>Get started</h3><a href="{% url 'pricing' %}">10-day free trial</a><a
           href="{% url 'main:auth' %}">Sign
           in</a><a href="{% url 'contact' %}">Talk to our team</a><a href="{% url 'home' %}#faq">Frequently asked questions</a>
       </div>
@@ -32,14 +32,8 @@
     </div>
     <div class="footer-bottom"><span>© <span data-current-year>2026</span> Minty. All rights reserved.</span><span
         class="footer-bottom-links"><a href="{% url 'privacy_policy' %}">Privacy</a><a
-          href="{% url 'terms_of_service' %}">Terms</a><a data-app-link="login" href="{% url 'main:auth' %}">Workspace
+          href="{% url 'terms_of_service' %}">Terms</a><a href="{% url 'main:auth' %}">Workspace
           login</a></span></div>
   </div>
 </footer>
 <button class="back-to-top" type="button" aria-label="Back to top"><i class="bi bi-arrow-up"></i></button>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{% static 'assets/js/public.js' %}"></script>
-<script>document.querySelectorAll('[data-current-year]').forEach(el => el.textContent = new Date().getFullYear());</script>
-</body>
-
-</html>

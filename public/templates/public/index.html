@@ -5,18 +5,18 @@
 {% load static %}
 
 
-<main>
+<main id="main-content" tabindex="-1">
   <!-- HERO: product-led, not stock-photo-led -->
   <section class="hero-wrap hero-wrap--home">
     <div class="hero hero--product">
       <div class="hero-content">
         <div class="hero-pill"><i class="bi bi-stars"></i> POS · BILLING · BUSINESS WORKFLOWS</div>
-        <p class="hero-overline">Meet your new business workspace</p>
+        <p class="hero-overline">POS billing software for shops, cafés and restaurants</p>
         <h1>Fresh bill <span>everytime</span></h1>
         <p class="hero-copy">From the first item you add to the final payment you collect, Minty helps bring
           billing, orders, kitchen activity and customer details into one clearer flow.</p>
         <div class="hero-actions">
-          <a class="btn-vb" data-app-link="{% url 'main:auth' %}" href="{% url 'main:auth' %}">Start your 10-day free trial <i
+          <a class="btn-vb" href="{% url 'main:auth' %}">Start your 10-day free trial <i
               class="bi bi-arrow-up-right"></i></a>
           <a class="btn-vb btn-vb-outline" href="#product-tour"><i class="bi bi-play-circle"></i> Explore the
             product</a>
@@ -95,7 +95,7 @@
               <li><i class="bi bi-check2"></i> Searchable product catalogue</li>
               <li><i class="bi bi-check2"></i> Order type, table and customer details</li>
               <li><i class="bi bi-check2"></i> Cart, discount and payment summary</li>
-            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}"">Explore the workspace <i
+            </ul><a class="text-link" href="{% url 'pricing' %}"">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -115,7 +115,7 @@
               <li><i class="bi bi-check2"></i> Order list and status filters</li>
               <li><i class="bi bi-check2"></i> Customer, type and amount at a glance</li>
               <li><i class="bi bi-check2"></i> Clear status labels and order actions</li>
-            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}">Explore the workspace <i
+            </ul><a class="text-link" href="{% url 'pricing' %}">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -135,7 +135,7 @@
               <li><i class="bi bi-check2"></i> New, preparing and ready ticket groups</li>
               <li><i class="bi bi-check2"></i> Table or fulfilment context</li>
               <li><i class="bi bi-check2"></i> Item-level notes and ticket actions</li>
-            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}">Explore the workspace <i
+            </ul><a class="text-link" href="{% url 'pricing' %}">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -155,7 +155,7 @@
               <li><i class="bi bi-check2"></i> Sales and order overview cards</li>
               <li><i class="bi bi-check2"></i> Activity and status summaries</li>
               <li><i class="bi bi-check2"></i> Recent order visibility</li>
-            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}">Explore the workspace <i
+            </ul><a class="text-link" href="{% url 'pricing' %}">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -175,7 +175,7 @@
               <li><i class="bi bi-check2"></i> Floor overview and table states</li>
               <li><i class="bi bi-check2"></i> Guest, time and party-size details</li>
               <li><i class="bi bi-check2"></i> Reservation status at a glance</li>
-            </ul><a class="text-link" data-app-link="{% url 'pricing' %}" href="{% url 'pricing' %}">Explore the workspace <i
+            </ul><a class="text-link" href="{% url 'pricing' %}">Explore the workspace <i
                 class="bi bi-arrow-up-right"></i></a>
           </div>
           <div class="showcase-image">
@@ -425,7 +425,7 @@
             TAKEAWAY</span>
         </article>
         <article class="business-card reveal reveal-delay-2">
-          <div class="business-icon"><i class="bi bi-bread-slice"></i></div>
+          <div class="business-icon"><i class="bi bi-cup-hot"></i></div>
           <h3>Bakeries & food outlets</h3>
           <p>Keep a product catalogue and repeatable billing flow ready for the rush.</p><span>PRODUCT-LED
             SALES</span>
@@ -476,63 +476,45 @@
           class="text-link" href="{% url 'contact' %}">Ask us a question <i class="bi bi-arrow-up-right"></i></a>
       </div>
       <div class="faq-list accordion accordion-vb reveal reveal-delay-1" id="homeFaq">
-        <div class="accordion-item">
-          <h3 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse"
-              data-bs-target="#hf1" aria-expanded="true">What is Minty?</button></h3>
-          <div id="hf1" class="accordion-collapse collapse show" data-bs-parent="#homeFaq">
-            <div class="accordion-body">Minty is a SaaS POS and billing workspace designed to bring counter sales,
+        <details class="accordion-item" name="homeFaq" open>
+          <summary class="accordion-button">What is Minty?</summary>
+          <div class="accordion-body">Minty is a SaaS POS and billing workspace designed to bring counter sales,
               order management, kitchen workflows, reservations, payments and business summaries into one organised
               experience.</div>
-          </div>
-        </div>
-        <div class="accordion-item">
-          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
-              data-bs-toggle="collapse" data-bs-target="#hf2" aria-expanded="false">How does the 10-day free trial
-              work?</button></h3>
-          <div id="hf2" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
-            <div class="accordion-body">The offer gives your business 10 days to explore Minty before choosing a
+        </details>
+        <details class="accordion-item" name="homeFaq">
+          <summary class="accordion-button">How does the 10-day free trial
+              work?</summary>
+          <div class="accordion-body">The offer gives your business 10 days to explore Minty before choosing a
               paid plan. Trial activation, included modules, payment details and what happens when the trial ends
               should be confirmed during signup.</div>
-          </div>
-        </div>
-        <div class="accordion-item">
-          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
-              data-bs-toggle="collapse" data-bs-target="#hf3" aria-expanded="false">Can I use Minty on a tablet or
-              mobile?</button></h3>
-          <div id="hf3" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
-            <div class="accordion-body">The interface is designed to adapt to desktop, tablet and mobile screen sizes.
+        </details>
+        <details class="accordion-item" name="homeFaq">
+          <summary class="accordion-button">Can I use Minty on a tablet or
+              mobile?</summary>
+          <div class="accordion-body">The interface is designed to adapt to desktop, tablet and mobile screen sizes.
               Check the final production release against the devices and browsers your team uses.</div>
-          </div>
-        </div>
-        <div class="accordion-item">
-          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
-              data-bs-toggle="collapse" data-bs-target="#hf4" aria-expanded="false">Does Minty support multiple
-              outlets?</button></h3>
-          <div id="hf4" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
-            <div class="accordion-body">Outlet-based workflows are part of the product direction. Please contact the
+        </details>
+        <details class="accordion-item" name="homeFaq">
+          <summary class="accordion-button">Does Minty support multiple
+              outlets?</summary>
+          <div class="accordion-body">Outlet-based workflows are part of the product direction. Please contact the
               team to confirm current multi-outlet availability, limits and plan eligibility before subscribing.</div>
-          </div>
-        </div>
-        <div class="accordion-item">
-          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
-              data-bs-toggle="collapse" data-bs-target="#hf5" aria-expanded="false">Can Minty connect to payment
-              providers or delivery platforms?</button></h3>
-          <div id="hf5" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
-            <div class="accordion-body">Available integrations depend on the current release and your selected setup.
+        </details>
+        <details class="accordion-item" name="homeFaq">
+          <summary class="accordion-button">Can Minty connect to payment
+              providers or delivery platforms?</summary>
+          <div class="accordion-body">Available integrations depend on the current release and your selected setup.
               Contact the team with the payment provider or platform you use so compatibility can be confirmed before
               onboarding.</div>
-          </div>
-        </div>
-        <div class="accordion-item">
-          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button"
-              data-bs-toggle="collapse" data-bs-target="#hf6" aria-expanded="false">What happens to my data after the
-              trial?</button></h3>
-          <div id="hf6" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
-            <div class="accordion-body">The production trial and subscription terms should explain data retention,
+        </details>
+        <details class="accordion-item" name="homeFaq">
+          <summary class="accordion-button">What happens to my data after the
+              trial?</summary>
+          <div class="accordion-body">The production trial and subscription terms should explain data retention,
               export and deletion rules. Please review the final agreement and privacy policy before entering business
               or customer data.</div>
-          </div>
-        </div>
+        </details>
       </div>
     </div>
   </section>
@@ -546,7 +528,7 @@
           <h2>Ready to try Minty?</h2>
           <p>Explore Minty for 10 days and see how the workflow fits your team.</p>
         </div>
-        <div class="final-cta-actions"><a class="btn-vb" data-app-link="{% url 'main:auth' %}" href="{% url 'main:auth' %}?mode=signup">Start your
+        <div class="final-cta-actions"><a class="btn-vb" href="{% url 'main:auth' %}?mode=signup">Start your
             free trial <i class="bi bi-arrow-up-right"></i></a><a href="{% url 'contact' %}" class="final-cta-contact">Talk
             to our team <i class="bi bi-arrow-right"></i></a></div>
       </div>

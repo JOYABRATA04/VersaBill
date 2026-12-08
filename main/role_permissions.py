@@ -378,7 +378,11 @@ def permissions_page(request):
         )
     )
 
-    display_codes = _expanded_codes(saved_codes)
+    display_codes = (
+        _all_visible_codes()
+        if selected_role.code == "owner"
+        else _expanded_codes(saved_codes)
+    )
 
     can_edit_role = (
         not selected_role.is_system

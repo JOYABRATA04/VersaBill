@@ -18,6 +18,7 @@ from main.models import HotLeadMaster, PlatformSettingMaster
 
 from .contact_limits import contact_rate_limited
 from .forms import ContactEnquiryForm
+from .seo import indexable_pages, page_metadata, public_origin
 
 
 logger = logging.getLogger(__name__)
@@ -25,15 +26,6 @@ CONTACT_RECEIPT = "minty_contact_received"
 CONTACT_RECEIPT_AGE = 60
 CONTACT_SUCCESS = "Thank you. The Minty team has received your enquiry."
 
-
-def index(request):
-    return render(request, 'public/index.html')
-
-def about(request):
-    return render(request, 'public/about.html')
-
-def pricing(request):
-    return render(request, 'public/pricing.html')
 
 def save_contact_enquiry(submission_id, details):
     # Read the current switch within the INSERT so there is no extra database
@@ -67,7 +59,13 @@ def contact_form_error(request, form, wants_json, status, message=None):
                 for name, errors in form.errors.items()
             },
         }, status=status)
-    return render(request, "public/contact.html", {"form": form}, status=status)
+    return render(request, "public/contact.html", {
+        "form": form, "seo": contact_metadata(request),
+    }, status=status)
+
+
+def contact_metadata(request):
+    return page_metadata("contact", public_origin(request), "contact" in indexable_pages())
 
 
 @never_cache
@@ -81,6 +79,7 @@ def contact(request):
             received = False
         response = render(request, "public/contact.html", {
             "form": ContactEnquiryForm(),
+            "seo": contact_metadata(request),
             "enquiry_received": received,
         })
         if request.method == "GET" and CONTACT_RECEIPT in request.COOKIES:
@@ -128,10 +127,3 @@ def contact(request):
         path=path, httponly=True, secure=settings.CSRF_COOKIE_SECURE, samesite="Lax",
     )
     return response
-
-
-def privacy_policy(request):
-    return render(request, 'public/privacy-policy.html')
-
-def terms_of_service(request):
-    return render(request, 'public/terms.html')

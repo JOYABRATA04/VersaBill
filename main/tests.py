@@ -293,3 +293,184 @@ class WorkspaceScopeIntegrationTests(TestCase):
         self.assertEqual(item.name, "Updated item")
         self.assertEqual(item.hsn_sac_tax_rate_id, rate.pk)
         self.assertTrue(item.apply_gst)
+
+
+@override_settings(DEBUG=True, SECURE_SSL_REDIRECT=False)
+class PlatformOrganisationAdminTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from .models import (
+            CustomerMaster, InvoiceMaster, InvoiceSequenceMaster, OrderMaster,
+            OrganisationMaster, OrganisationMembershipMaster, OutletMaster,
+            OrganisationPaymentTypeMaster, OrderPaymentMaster, RoleMaster, SubscriptionMaster, UserMaster,
+        )
+
+        cls.superuser = UserMaster.objects.create_superuser("platform-admin", password="test-password")
+        cls.owner = UserMaster.objects.create_user("organisation-owner", password="test-password")
+        cls.organisation = OrganisationMaster.objects.create(name="First shop")
+        cls.other_organisation = OrganisationMaster.objects.create(name="Second shop")
+        for organisation in (cls.organisation, cls.other_organisation):
+            role = RoleMaster.objects.create(
+                organisation=organisation, name="Owner", code="owner", is_system=True,
+            )
+            OrganisationMembershipMaster.objects.create(
+                organisation=organisation, user=cls.owner, role=role,
+            )
+        cls.outlet = OutletMaster.objects.create(organisation=cls.organisation, name="Main outlet")
+        cls.other_outlet = OutletMaster.objects.create(organisation=cls.other_organisation, name="Other outlet")
+        cls.subscription = SubscriptionMaster.objects.create(
+            organisation=cls.organisation, ends_at=timezone.now() + timedelta(days=3),
+        )
+        SubscriptionMaster.objects.create(
+            organisation=cls.other_organisation, ends_at=timezone.now() + timedelta(days=7),
+        )
+        cls.customer = CustomerMaster.objects.create(
+            organisation=cls.organisation, name="Test customer", phone_number="0000000001",
+        )
+        cls.order = OrderMaster.objects.create(
+            organisation=cls.organisation, outlet=cls.outlet, created_by=cls.owner,
+            customer=cls.customer, status=OrderMaster.Status.COMPLETED,
+        )
+        sequence = InvoiceSequenceMaster.objects.create(
+            organisation=cls.organisation, series_key="TEST", financial_year="2026-27",
+        )
+        cls.invoice = InvoiceMaster.objects.create(order=cls.order, sequence=sequence, number="TEST1")
+        cash = OrganisationPaymentTypeMaster.objects.create(
+            organisation=cls.organisation, name="Cash", category="cash",
+        )
+        cls.payment = OrderPaymentMaster.objects.create(
+            order=cls.order, payment_type=cash, method_name="Cash", method_category="cash", amount=1,
+        )
+
+    def test_superuser_can_create_and_update_organisation(self):
+        from .models import OrganisationMaster
+
+        self.assertTrue(self.client.login(username=self.superuser.username, password="test-password"))
+        fields = {"name": "New shop", "organisation_id": "MKTESTSHOP", "is_active": "on"}
+        changelist = reverse("admin:main_organisationmaster_changelist")
+        response = self.client.post(reverse("admin:main_organisationmaster_add"), fields)
+        self.assertRedirects(response, changelist)
+        organisation = OrganisationMaster.objects.get(organisation_id="MKTESTSHOP")
+
+        url = reverse("admin:main_organisationmaster_change", args=[organisation.pk])
+        response = self.client.post(url, {**fields, "name": "Renamed shop"})
+        self.assertRedirects(response, changelist)
+        organisation.refresh_from_db()
+        self.assertEqual(organisation.name, "Renamed shop")
+
+    def test_archive_and_restore_preserve_records_and_control_workspace_access(self):
+        self.client.force_login(self.superuser)
+        url = reverse("admin:main_organisationmaster_changelist")
+        data = {"action": "archive_selected_organisations", "_selected_action": [self.organisation.pk]}
+        preview = self.client.post(url, data)
+        self.assertContains(preview, "Archiving stops workspace access")
+        self.assertContains(preview, self.organisation.name)
+        self.organisation.refresh_from_db()
+        self.assertTrue(self.organisation.is_active)
+
+        self.assertRedirects(self.client.post(url, {**data, "confirm_archive": "yes"}), url)
+        self.organisation.refresh_from_db()
+        self.assertFalse(self.organisation.is_active)
+        for obj in (self.outlet, self.customer, self.order, self.invoice, self.payment, self.subscription):
+            self.assertTrue(type(obj).objects.filter(pk=obj.pk).exists())
+
+        def workspace_response(organisation, outlet):
+            workspace_client = self.client_class()
+            workspace_client.force_login(self.owner)
+            session = workspace_client.session
+            session["active_membership_id"] = organisation.memberships.get(user=self.owner).pk
+            session["active_outlet_id"] = outlet.pk
+            session.save()
+            return workspace_client.get(reverse("main:pos"))
+
+        archived = workspace_response(self.organisation, self.outlet)
+        self.assertEqual(archived.url, reverse("main:auth"))
+        self.assertEqual(workspace_response(self.other_organisation, self.other_outlet).status_code, 200)
+
+        response = self.client.post(reverse("admin:main_organisationmaster_change", args=[self.organisation.pk]), {
+            "name": self.organisation.name, "organisation_id": self.organisation.organisation_id, "is_active": "on",
+        })
+        self.assertRedirects(response, url)
+        self.assertEqual(workspace_response(self.organisation, self.outlet).status_code, 200)
+
+    def test_permanent_delete_is_unavailable_through_admin(self):
+        self.client.force_login(self.superuser)
+        url = reverse("admin:main_organisationmaster_delete", args=[self.organisation.pk])
+        self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 403)
+
+        url = reverse("admin:main_organisationmaster_changelist")
+        response = self.client.post(url, {
+            "action": "delete_selected", "post": "yes", "_selected_action": [self.organisation.pk],
+        })
+        self.assertEqual(response.status_code, 302)
+        self.organisation.refresh_from_db()
+        self.assertTrue(self.organisation.is_active)
+        self.assertTrue(type(self.invoice).objects.filter(pk=self.invoice.pk).exists())
+
+    def test_individual_billing_deletion_stays_protected(self):
+        from django.db.models import ProtectedError
+
+        with self.assertRaises(ProtectedError):
+            self.order.delete()
+
+    def test_archived_organisation_is_excluded_from_plan_and_welcome_emails(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from .management.commands.run_platform_email_worker import Command
+        from .models import PlatformSettingMaster
+
+        platform = PlatformSettingMaster.get_settings()
+        platform.expiry_reminder_enabled = True
+        platform.save(update_fields=["expiry_reminder_enabled"])
+        organisation = self.organisation
+        organisation.email = organisation.pending_welcome_email = "test@example.com"
+        organisation.save(update_fields=["email", "pending_welcome_email"])
+
+        output = StringIO()
+        call_command("send_plan_expiry_reminders", dry_run=True, stdout=output)
+        self.assertIn("1 candidate reminders", output.getvalue())
+
+        self.client.force_login(self.superuser)
+        self.client.post(reverse("admin:main_organisationmaster_changelist"), {
+            "action": "archive_selected_organisations", "confirm_archive": "yes",
+            "_selected_action": [organisation.pk],
+        })
+        output = StringIO()
+        call_command("send_plan_expiry_reminders", dry_run=True, stdout=output)
+        self.assertIn("0 candidate reminders", output.getvalue())
+        with patch("main.management.commands.run_platform_email_worker.transactional_email") as welcome:
+            Command().send_welcome_emails(platform)
+        welcome.assert_not_called()
+
+    def test_workspace_owner_with_django_staff_flag_cannot_log_in_to_platform_admin(self):
+        self.owner.is_staff = True
+        self.owner.save(update_fields=["is_staff"])
+        response = self.client.post(reverse("admin:login"), {
+            "username": self.owner.username, "password": "test-password",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        self.client.force_login(self.owner)
+        url = reverse("admin:main_organisationmaster_delete", args=[self.organisation.pk])
+        self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 302)
+        self.assertTrue(type(self.organisation).objects.filter(pk=self.organisation.pk).exists())
+
+    def test_owner_and_staff_permissions_follow_membership_scope(self):
+        from .access_control import has_permission
+        from .models import PermissionMaster, RoleMaster
+
+        membership = self.organisation.memberships.get(user=self.owner)
+        self.assertTrue(has_permission(membership, "finance.view"))
+
+        staff_role = RoleMaster.objects.create(organisation=self.organisation, name="Staff", code="staff")
+        staff_role.permissions.add(PermissionMaster.objects.get_or_create(
+            code="orders.view", defaults={"name": "View orders", "module": "Orders"},
+        )[0])
+        membership.role = staff_role
+        self.assertTrue(has_permission(membership, "orders.view"))
+        self.assertFalse(has_permission(membership, "finance.view"))
+
+        membership.role = self.other_organisation.roles.get(code="owner")
+        self.assertFalse(has_permission(membership, "finance.view"))

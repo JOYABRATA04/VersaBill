@@ -32,6 +32,9 @@ SECRET_KEY = env('DJANGO_SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DJANGO_DEBUG', default=False)
+MINTY_PUBLIC_ORIGIN = env("MINTY_PUBLIC_ORIGIN", default="").strip()
+MINTY_PUBLIC_INDEXABLE = env.bool("MINTY_PUBLIC_INDEXABLE", default=not DEBUG)
+MINTY_PUBLIC_PRICING_INDEXABLE = env.bool("MINTY_PUBLIC_PRICING_INDEXABLE", default=False)
 
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "0.0.0.0", "127.0.0.1:8000", "localhost:8000"])
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
@@ -154,6 +157,10 @@ USE_TZ = True
 # only pages served from the site root.
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

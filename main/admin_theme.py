@@ -156,7 +156,7 @@ def overview(request, context):
 
 
 def minty_logo_url(request):
-    return static("assets/img/minty-logo.jpeg")
+    return static("assets/img/minty-bg-remove.png")
 
 
 UNFOLD = {
@@ -164,6 +164,7 @@ UNFOLD = {
     "SITE_HEADER": "Minty",
     "SITE_SUBHEADER": "Platform administration",
     "SITE_LOGO": minty_logo_url,
+    "STYLES": [lambda request: static("assets/css/platform-admin.css")],
     "SITE_FAVICONS": [{"href": minty_logo_url, "rel": "icon", "type": "image/jpeg"}],
     "BORDER_RADIUS": "10px",
     "COLORS": {

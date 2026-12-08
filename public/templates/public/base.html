@@ -1,9 +1,51 @@
-{% include 'public/header.html' %}
-
-
-{% block content %}
-    
-{% endblock content %}
-
-{% include 'public/footer.html' %}
-    
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18392f">
+  <title>{{ seo.title }}</title>
+  <meta name="description" content="{{ seo.description }}">
+  <meta name="robots" content="{% if seo.indexable %}index,follow,max-image-preview:large{% else %}noindex,follow{% endif %}">
+  <link rel="canonical" href="{{ seo.url }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Minty">
+  <meta property="og:title" content="{{ seo.title }}">
+  <meta property="og:description" content="{{ seo.description }}">
+  <meta property="og:url" content="{{ seo.url }}">
+  <meta property="og:image" content="{{ seo.image }}">
+  <meta property="og:image:alt" content="Minty logo">
+  <meta property="og:image:width" content="1376">
+  <meta property="og:image:height" content="768">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ seo.title }}">
+  <meta name="twitter:description" content="{{ seo.description }}">
+  <meta name="twitter:image" content="{{ seo.image }}">
+  <meta name="twitter:image:alt" content="Minty logo">
+  <link rel="icon" type="image/png" sizes="48x48" href="{% static 'assets/img/minty-mark-48.png' %}">
+  {% include 'public/preloader_head.html' %}
+  <link rel="stylesheet" href="{% static 'assets/css/public-vendor.min.css' %}">
+  <link rel="stylesheet" href="{% static 'assets/css/public.css' %}">
+  <link rel="stylesheet" href="{% static 'assets/css/minty-brand.css' %}">
+  <script type="application/ld+json">{{ seo.json_ld|safe }}</script>
+  <script src="{% static 'assets/js/public.js' %}" defer></script>
+  <noscript><style>
+    @media (max-width: 980px) {
+      .nav-shell { height: auto; flex-wrap: wrap; }
+      .main-navigation { flex-basis: 100%; }
+      .mobile-toggle { display: none; }
+      .nav-links { position: static; width: 100%; max-height: none; opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+    }
+  </style></noscript>
+</head>
+<body data-page="{{ seo.page }}">
+  {% include 'public/preloader.html' %}
+  <div id="minty-public-page">
+    <a class="visually-hidden-focusable skip-to-content" href="#main-content">Skip to content</a>
+    {% include 'public/header.html' %}
+    {% block content %}{% endblock content %}
+    {% include 'public/footer.html' %}
+  </div>
+</body>
+</html>
