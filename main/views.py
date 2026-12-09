@@ -1,11 +1,13 @@
 
+from django.contrib import messages
 from django.shortcuts import render, redirect
+from django.views.decorators.http import require_http_methods
 
 from . import auth as auth_views
 from . import user as user_management
 from . import role_permissions
 from .access_control import workspace_required, organisation_owner_required, can_switch_outlets, organisation_scope_active, recent_verification_required
-from .models import OrganisationMembershipMaster
+from .models import OrganisationMembershipMaster, OrganisationPOSSettingsMaster
 from django.http import HttpResponseForbidden
 from . import organisation_settings as organisation_settings_module
 from . import outlet_management as outlet_management_module
@@ -344,13 +346,31 @@ def payment_types(request):
     return payment_types_module.payment_types_page(request)
 
 
-@workspace_required(permission="settings.manage", allow_organisation_scope=True)
+@workspace_required(permission="settings.manage", require_outlet=False, allow_organisation_scope=True)
+@require_http_methods(["GET", "HEAD", "POST"])
 def delivery(request):
-    return render(
-        request,
-        "main/delivery.html",
-        {"page_name": "delivery"},
-    )
+    organisation = request.workspace_organisation
+    if request.method == "POST":
+        enabled = request.POST.get("enable_delivery") == "1"
+        OrganisationPOSSettingsMaster.objects.update_or_create(
+            organisation=organisation,
+            defaults={"enable_delivery": enabled},
+            create_defaults={
+                "enable_delivery": enabled,
+                "enable_dine_in": True,
+                "enable_takeaway": True,
+            },
+        )
+        messages.success(request, "Delivery settings saved.")
+        return redirect("main:delivery")
+
+    delivery_enabled = OrganisationPOSSettingsMaster.objects.filter(
+        organisation=organisation, enable_delivery=True,
+    ).exists()
+    return render(request, "main/delivery.html", {
+        "page_name": "delivery",
+        "delivery_enabled": delivery_enabled,
+    })
 
 
 @workspace_required(permission="settings.manage", allow_organisation_scope=True)

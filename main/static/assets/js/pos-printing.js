@@ -1,0 +1,505 @@
+/* POS browser printing and compatible ESC/POS Bluetooth thermal printing. */
+(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const control = byId('posConnectPrinter');
+  const dialog = byId('workspacePrinterDialog');
+  if (!control || !dialog) return;
+
+  control.addEventListener('click', () => dialog.showModal());
+  if (!dialog.dataset.testUrl) return;
+
+  const root = document.querySelector('.pos-page');
+  const indicator = control.querySelector('[data-printer-icon]');
+  const label = control.querySelector('[data-printer-label]');
+  const preferenceLabel = byId('workspacePrinterPreferences');
+  const bluetoothHelp = byId('workspaceBluetoothPrinterHelp');
+  const status = byId('posPrinterStatus');
+  const receiptStatus = byId('posReceiptPrintStatus');
+  const bluetoothButton = byId('posBluetoothPrinter');
+  const testButton = byId('posBluetoothTest');
+  const systemButton = byId('posUseSystemPrinter');
+  const sendButton = byId('posSendReceipt');
+  const supported = window.isSecureContext && Boolean(navigator.bluetooth);
+  const preferences = {print_method: dialog.dataset.method, paper_size: dialog.dataset.paper};
+  const storageKey = 'minty:pos-printer:' + dialog.dataset.organisationId + ':' + dialog.dataset.outletId;
+  const systemPrinter = 'system';
+  const bluetoothProfiles = [
+    ['0000ffe0-0000-1000-8000-00805f9b34fb', '0000ffe1-0000-1000-8000-00805f9b34fb'],
+    ['0000ff00-0000-1000-8000-00805f9b34fb', '0000ff02-0000-1000-8000-00805f9b34fb'],
+    ['e7810a71-73ae-499d-8c15-faa9aef0c3f2', 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f'],
+  ];
+  let rememberedId = '';
+  try { rememberedId = localStorage.getItem(storageKey) || ''; } catch {}
+  let device = null;
+  let receipt = null;
+  let busy = false;
+  let browserJob = null;
+  let preferenceRequest;
+  let restoringConnection;
+
+  function isThermal(settings) {
+    return ['58mm', '80mm'].includes(settings.paper_size);
+  }
+
+  function isDirect(settings) {
+    return settings.print_method === 'automatic' && isThermal(settings);
+  }
+
+  function remember(id) {
+    rememberedId = id;
+    try {
+      if (id) localStorage.setItem(storageKey, id);
+      else localStorage.removeItem(storageKey);
+    } catch {}
+  }
+
+  function usesBluetooth() {
+    return Boolean(rememberedId && rememberedId !== systemPrinter);
+  }
+
+  function updateControls() {
+    const thermal = isThermal(preferences);
+    const connected = thermal && Boolean(device?.gatt.connected);
+    control.dataset.state = connected ? 'connected' : 'disconnected';
+    control.title = connected ? 'Bluetooth printer connected' : 'Open printer setup';
+    label.textContent = connected ? 'Printer connected' : 'Connect printer';
+    indicator.className = 'bi ' + (connected ? 'bi-check-circle-fill' : 'bi-printer');
+    preferenceLabel.textContent = preferences.paper_size
+      ? preferences.paper_size + ' · ' + (preferences.print_method === 'automatic' ? 'Automatic' : 'Browser')
+      : '';
+    bluetoothHelp.textContent = !supported
+      ? 'This browser cannot connect directly over Bluetooth. Use a system printer.'
+      : isDirect(preferences)
+        ? ''
+        : 'You can connect and test a Bluetooth printer here. Set Printing method to Automatic in Print Preferences to send POS receipts directly to it.';
+    bluetoothHelp.hidden = !thermal || !bluetoothHelp.textContent;
+    bluetoothButton.hidden = !thermal || !supported;
+    bluetoothButton.disabled = busy;
+    testButton.hidden = !thermal || !supported || !usesBluetooth();
+    testButton.disabled = busy;
+    systemButton.hidden = !thermal || !usesBluetooth();
+    systemButton.disabled = busy;
+    if (sendButton) {
+      const directReceipt = receipt && isDirect(receipt) && usesBluetooth();
+      sendButton.hidden = !directReceipt;
+      sendButton.disabled = busy || !directReceipt || receipt.thermalAttempted;
+    }
+  }
+
+  function showReceiptStatus(job, message) {
+    if (receipt !== job) return;
+    receiptStatus.textContent = message;
+    receiptStatus.hidden = !message;
+  }
+
+  async function writableEndpoint(printer) {
+    const server = await printer.gatt.connect();
+    for (const [serviceId, characteristicId] of bluetoothProfiles) {
+      try {
+        const service = await server.getPrimaryService(serviceId);
+        const target = await service.getCharacteristic(characteristicId);
+        if (target.properties.write || target.properties.writeWithoutResponse) return target;
+      } catch (error) {
+        if (error.name !== 'NotFoundError') throw error;
+      }
+    }
+    throw new Error('No compatible Bluetooth printing service was found. You can still use a system printer.');
+  }
+
+  function onDisconnect() {
+    updateControls();
+    if (dialog.open) status.textContent = 'Bluetooth printer disconnected.';
+  }
+
+  function setDevice(printer) {
+    if (device === printer) return;
+    if (device) {
+      device.removeEventListener('gattserverdisconnected', onDisconnect);
+      if (device.gatt.connected) device.gatt.disconnect();
+    }
+    device = printer;
+    device?.addEventListener('gattserverdisconnected', onDisconnect);
+  }
+
+  async function savedPrinter() {
+    if (!supported) throw new Error('Open a browser with Bluetooth support, or use a system printer.');
+    if (!device && navigator.bluetooth.getDevices) {
+      const allowed = await navigator.bluetooth.getDevices();
+      setDevice(allowed.find(printer => printer.id === rememberedId) || null);
+    }
+    if (!device) throw new Error('Open Connect printer and select your Bluetooth printer again.');
+    return device;
+  }
+
+  async function withPrinter(message, task) {
+    busy = true;
+    updateControls();
+    try {
+      return await task();
+    } catch (error) {
+      message(error.message || 'Check the printer connection and try again.');
+    } finally {
+      busy = false;
+      updateControls();
+    }
+  }
+
+  async function loadPreferences() {
+    if (preferences.paper_size && preferences.print_method) return;
+    if (!preferenceRequest) {
+      const url = new URL(dialog.dataset.testUrl, location.href);
+      url.searchParams.set('format', 'preferences');
+      preferenceRequest = fetch(url, {cache: 'no-store'}).then(async response => {
+        if (!response.ok) throw new Error('Reload this page to check the outlet’s Print Preferences.');
+        Object.assign(preferences, await response.json());
+        updateControls();
+      }).finally(() => { preferenceRequest = null; });
+    }
+    await preferenceRequest;
+  }
+
+  async function restoreConnection() {
+    if (!isThermal(preferences) || !supported || !usesBluetooth() || device?.gatt.connected || busy) return;
+    await withPrinter(() => setDevice(null), async () => {
+      const printer = await savedPrinter();
+      await writableEndpoint(printer);
+    });
+    if (dialog.open && device?.gatt.connected) {
+      status.textContent = (device.name || 'Bluetooth printer') + ' connected.';
+    }
+  }
+
+  control.addEventListener('click', async () => {
+    const message = () => {
+      if (device?.gatt.connected && isThermal(preferences)) return (device.name || 'Bluetooth printer') + ' connected.';
+      if (isThermal(preferences) && supported && usesBluetooth()) return 'Select Connect Bluetooth to reconnect the saved printer.';
+      return '';
+    };
+    status.textContent = preferences.paper_size ? message() : 'Loading outlet print preferences…';
+    try {
+      await loadPreferences();
+      status.textContent = message();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
+  bluetoothButton.addEventListener('click', () => {
+    if (busy) return;
+    void withPrinter(error => { status.textContent = error; }, async () => {
+      status.textContent = 'Select your thermal printer in the browser.';
+      const printer = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: bluetoothProfiles.map(([service]) => service),
+      });
+      await writableEndpoint(printer);
+      setDevice(printer);
+      remember(printer.id);
+      status.textContent = (printer.name || 'Bluetooth printer') + ' connected. Run a test print to confirm.';
+    });
+  });
+
+  systemButton.addEventListener('click', () => {
+    setDevice(null);
+    remember(systemPrinter);
+    updateControls();
+    status.textContent = 'System printer selected for this browser.';
+  });
+
+  async function receiptSheet(url, paper) {
+    const response = await fetch(url, {cache: 'no-store'});
+    if (!response.ok) throw new Error('Open the receipt again. Minty could not load it for printing.');
+    const document = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const sheet = document.getElementById('receiptSheet');
+    if (!sheet || sheet.dataset.paper !== paper) throw new Error('The receipt or paper size changed. Reload POS to verify Print Preferences.');
+    return sheet;
+  }
+
+  function receiptText(element) {
+    return [...element.childNodes].map(node => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent.replace(/\s+/g, ' ');
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const text = receiptText(node);
+      return node.tagName === 'DIV' ? '\n' + text : text;
+    }).join('').split('\n').map(line => line.trim()).filter(Boolean);
+  }
+
+  async function loadLogo(sheet) {
+    const source = sheet.querySelector('header img')?.getAttribute('src');
+    if (!source) return null;
+    const url = new URL(source, location.href);
+    const embeddedPng = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(source);
+    if (!embeddedPng && url.origin !== location.origin) return null;
+    const image = new Image();
+    image.src = url.href;
+    try {
+      await image.decode();
+      return image;
+    } catch {
+      return null;
+    }
+  }
+
+  // Reuse the server-rendered receipt's text and visibility rules. Raster output also
+  // preserves symbols and local-language names that vary across printer code pages.
+  async function rasterize(sheet, paper, duplicate = false) {
+    const width = paper === '58mm' ? 384 : 576;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    const context = canvas.getContext('2d', {willReadFrequently: true});
+    if (!context) throw new Error('This browser could not prepare a thermal receipt.');
+    const family = sheet.classList.contains('classic') ? 'Georgia, serif'
+      : sheet.classList.contains('professional') ? 'Arial, sans-serif' : 'monospace';
+    const padding = 12;
+    const availableWidth = width - 2 * padding;
+    const operations = [];
+    let y = padding;
+
+    function drawText(lines, x, top, limit, {align = 'left', bold = false, size = 18} = {}) {
+      const font = (bold ? 'bold ' : '') + size + 'px ' + family;
+      context.font = font;
+      for (const text of lines) {
+        let line = '';
+        for (const character of text) {
+          if (line && context.measureText(line + character).width > limit) {
+            operations.push({line, x, y: top, align, font});
+            top += size + 5;
+            line = '';
+          }
+          line += character;
+        }
+        if (line) {
+          operations.push({line, x, y: top, align, font});
+          top += size + 5;
+        }
+      }
+      return top;
+    }
+
+    function layoutRow(label, value, bold = false) {
+      const size = bold ? 22 : 18;
+      const split = Math.round(availableWidth * .58);
+      const left = drawText(receiptText(label), padding, y, split, {bold, size});
+      const right = drawText(receiptText(value), width - padding, y, availableWidth - split - 10, {align: 'right', bold, size});
+      y = Math.max(left, right) + 3;
+    }
+
+    if (duplicate) y = drawText(['DUPLICATE COPY'], width / 2, y, availableWidth, {align: 'center', bold: true});
+    const logo = await loadLogo(sheet);
+    for (const element of sheet.children) {
+      if (element.matches('.r-divider')) {
+        operations.push({divider: true, y: y + 4});
+        y += 11;
+      } else if (element.matches('header')) {
+        if (logo) {
+          const scale = Math.min(160 / logo.naturalWidth, 90 / logo.naturalHeight);
+          const w = Math.round(logo.naturalWidth * scale);
+          const h = Math.round(logo.naturalHeight * scale);
+          operations.push({logo, x: (width - w) / 2, y, w, h});
+          y += h + 8;
+        }
+        for (const heading of element.querySelectorAll('h1, p')) {
+          y = drawText(receiptText(heading), width / 2, y, availableWidth, {align: 'center', bold: heading.tagName === 'H1', size: heading.tagName === 'H1' ? 24 : 18});
+        }
+      } else if (element.matches('table')) {
+        for (const row of element.rows) layoutRow(row.cells[0], row.cells[1]);
+      } else if (element.matches('.r-row') && element.children.length === 2) {
+        layoutRow(element.children[0], element.children[1], element.matches('.r-total'));
+      } else {
+        const centered = element.matches('.r-footer, .notice');
+        y = drawText(receiptText(element), centered ? width / 2 : padding, y, availableWidth, {align: centered ? 'center' : 'left'});
+      }
+    }
+    y += padding;
+    if (y > 12000) throw new Error('This receipt is too long for direct Bluetooth printing. Use View / print receipt.');
+
+    // Short raster bands keep each command small for thermal printer buffers.
+    const bytesPerRow = width / 8;
+    const bandHeight = 16;
+    const output = [];
+    for (let top = 0; top < y; top += bandHeight) {
+      const rows = Math.min(bandHeight, y - top);
+      canvas.height = rows;
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, width, rows);
+      context.fillStyle = '#000';
+      context.textBaseline = 'top';
+      for (const operation of operations) {
+        const height = operation.h || 32;
+        if (operation.y + height < top || operation.y >= top + rows) continue;
+        const localY = operation.y - top;
+        if (operation.logo) context.drawImage(operation.logo, operation.x, localY, operation.w, operation.h);
+        else if (operation.divider) context.fillRect(padding, localY, availableWidth, 1);
+        else {
+          context.textAlign = operation.align;
+          context.font = operation.font;
+          context.fillText(operation.line, operation.x, localY);
+        }
+      }
+      const pixels = context.getImageData(0, 0, width, rows).data;
+      const bytes = new Uint8Array(8 + rows * bytesPerRow);
+      bytes.set([0x1d, 0x76, 0x30, 0, bytesPerRow, 0, rows, 0]);
+      for (let pixel = 0; pixel < rows * width; pixel += 1) {
+        const channel = pixel * 4;
+        if (pixels[channel] + pixels[channel + 1] + pixels[channel + 2] < 480) {
+          bytes[8 + (pixel >> 3)] |= 0x80 >> (pixel & 7);
+        }
+      }
+      output.push(bytes);
+    }
+    return output;
+  }
+
+  async function sendThermal(target, bands, copies) {
+    const withResponse = target.properties.write;
+    const write = withResponse
+      ? target.writeValueWithResponse.bind(target)
+      : target.writeValueWithoutResponse.bind(target);
+    for (let copy = 0; copy < copies; copy += 1) {
+      await write(Uint8Array.of(0x1b, 0x40));
+      for (const band of bands) {
+        for (let offset = 0; offset < band.length; offset += 20) {
+          await write(band.subarray(offset, offset + 20));
+          if (!withResponse) await new Promise(resolve => setTimeout(resolve, 15));
+        }
+      }
+      await write(Uint8Array.of(0x0a, 0x0a, 0x0a));
+    }
+  }
+
+  testButton.addEventListener('click', () => {
+    if (busy) return;
+    void withPrinter(error => { status.textContent = error; }, async () => {
+      status.textContent = 'Preparing a sample receipt…';
+      const printer = await savedPrinter();
+      const sheet = await receiptSheet(dialog.dataset.testUrl, preferences.paper_size);
+      const bands = await rasterize(sheet, preferences.paper_size);
+      const target = await writableEndpoint(printer);
+      await sendThermal(target, bands, 1);
+      status.textContent = 'Test sent. Check for a receipt marked MINTY PRINTER TEST.';
+    });
+  });
+
+  async function printThermal(job, automatic, show = message => showReceiptStatus(job, message)) {
+    if (restoringConnection) await restoringConnection;
+    if (busy) {
+      show('Printer busy. Use Print via Bluetooth when it is available.');
+      return;
+    }
+    await withPrinter(error => {
+      const message = job.thermalAttempted
+        ? 'Check the printer before reprinting. Minty could not confirm whether paper came out.'
+        : error;
+      show(message);
+    }, async () => {
+      show('Sending receipt to Bluetooth printer…');
+      const printer = await savedPrinter();
+      const sheet = await receiptSheet(job.receipt_url, job.paper_size);
+      const bands = await rasterize(sheet, job.paper_size);
+      const target = await writableEndpoint(printer);
+      const url = new URL(job.receipt_url, location.href);
+      url.searchParams.set('output', 'bluetooth');
+      if (automatic) url.searchParams.set('auto', '1');
+      job.thermalAttempted = true;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {'X-CSRFToken': root.querySelector('[name="csrfmiddlewaretoken"]').value},
+        body: new URLSearchParams({paper_size: job.paper_size}),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        show(error.error || 'Minty could not authorise printing. Open the saved receipt to check its status.');
+        return;
+      }
+      const {copies, duplicate} = await response.json();
+      if (duplicate) {
+        const watermarkSheet = sheet.ownerDocument.createElement('article');
+        watermarkSheet.className = sheet.className;
+        const watermark = await rasterize(watermarkSheet, job.paper_size, true);
+        await sendThermal(target, [...watermark, ...bands], copies);
+      } else {
+        await sendThermal(target, bands, copies);
+      }
+      show('Receipt sent. Check the printer for your copy.');
+    });
+  }
+
+  function printInBrowser(job) {
+    if (browserJob) {
+      showReceiptStatus(job, 'A browser print request is already open. Use View / print receipt.');
+      return;
+    }
+    const url = new URL(job.receipt_url, location.href);
+    url.searchParams.set('auto', '1');
+    url.searchParams.set('embedded', '1');
+    const frame = document.createElement('iframe');
+    frame.className = 'pos-print-frame';
+    frame.title = 'Receipt printing';
+    frame.tabIndex = -1;
+    frame.src = url.href;
+    const cleanup = () => {
+      clearTimeout(timeout);
+      window.removeEventListener('message', receive);
+      frame.remove();
+      browserJob = null;
+    };
+    const receive = event => {
+      if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== 'minty-receipt-print') return;
+      if (event.data.state === 'opened') {
+        clearTimeout(timeout);
+        timeout = setTimeout(cleanup, 180000);
+        showReceiptStatus(job, 'Print requested. Check your printer or the browser print dialog.');
+      } else if (event.data.state === 'closed') {
+        cleanup();
+      } else if (event.data.state === 'skipped') {
+        showReceiptStatus(job, 'Automatic printing was skipped. Open the saved receipt to check its status.');
+        cleanup();
+      }
+    };
+    let timeout = setTimeout(() => {
+      showReceiptStatus(job, 'The browser did not open printing. Use View / print receipt.');
+      cleanup();
+    }, 20000);
+    browserJob = frame;
+    window.addEventListener('message', receive);
+    document.body.append(frame);
+  }
+
+  sendButton?.addEventListener('click', () => {
+    if (receipt && !busy && !receipt.thermalAttempted) void printThermal(receipt, false);
+  });
+
+  window.mintyPosPrinting = {
+    addCompletedSaleAction(job, row) {
+      if (!job.invoice_number || !isDirect(job) || !usesBluetooth()) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-light-soft';
+      button.textContent = 'Print via Bluetooth';
+      const message = document.createElement('small');
+      message.setAttribute('role', 'status');
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        await printThermal(job, false, value => { message.textContent = value; });
+        button.disabled = Boolean(job.thermalAttempted);
+      });
+      row.append(button, message);
+    },
+    afterCheckout(result) {
+      receipt = result;
+      Object.assign(preferences, {paper_size: result.paper_size, print_method: result.print_method});
+      showReceiptStatus(result, '');
+      updateControls();
+      if (!result.auto_print || result.replayed) return;
+      if (isDirect(result) && usesBluetooth()) void printThermal(result, true);
+      else printInBrowser(result);
+    },
+  };
+  updateControls();
+  if (rememberedId) {
+    restoringConnection = loadPreferences().then(restoreConnection).catch(() => {})
+      .finally(() => { restoringConnection = null; });
+  }
+})();

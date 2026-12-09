@@ -349,10 +349,11 @@
                                 <div>
                                     <span class="pt-label">Your logo</span>
                                     <label for="billLogoInput" class="pt-upload" id="logoDrop">
-                                        <img id="billLogoPreview" src="{% if print_values.logo %}{{ print_values.logo.url }}{% endif %}" alt="Logo preview" style="{% if print_values.logo %}display:block;{% else %}display:none;{% endif %}">
-                                        <i class="bi bi-cloud-arrow-up" id="logoUploadIcon"{% if print_values.logo %} style="display:none;"{% endif %}></i>
+                                        <img id="billLogoPreview" src="{{ logo_preview_src }}" alt="Logo preview" style="{% if logo_preview_src %}display:block;{% else %}display:none;{% endif %}">
+                                        <i class="bi bi-cloud-arrow-up" id="logoUploadIcon"{% if logo_preview_src %} style="display:none;"{% endif %}></i>
                                         <b id="logoUploadText">{% if print_values.logo %}Change logo{% else %}Upload logo{% endif %}</b>
                                         <small>PNG or JPG, up to 2MB</small>
+                                        {% if print_values.logo and not logo_preview_src %}<small>Saved logo is unavailable. Upload it again.</small>{% endif %}
                                     </label>
                                     <input type="file" id="billLogoInput" name="logo" class="pt-file" accept="image/png,image/jpeg">
                                     <button type="button" class="btn btn-light-soft pt-remove-logo{% if print_values.logo %} show{% endif %}" id="removeLogo">
@@ -425,9 +426,9 @@
                                     <!-- Business logo -->
                                     <img
                                         id="receiptLogo"
-                                        src="{% if print_values.logo %}{{ print_values.logo.url }}{% endif %}"
+                                        src="{{ logo_preview_src }}"
                                         alt="Business logo"
-                                        style="{% if print_values.logo %}display:inline-block;{% else %}display:none;{% endif %}"
+                                        style="{% if logo_preview_src %}display:inline-block;{% else %}display:none;{% endif %}"
                                     >
 
                                     <!-- Organisation name: same across all outlets -->
@@ -532,6 +533,11 @@
                                 <div class="r-row r-total">
                                     <span>TOTAL</span>
                                     <span>₹763.35</span>
+                                </div>
+
+                                <div class="r-row">
+                                    <span>Payment method</span>
+                                    <b>Cash</b>
                                 </div>
 
                                 <div class="r-divider"></div>

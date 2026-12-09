@@ -35,16 +35,16 @@ def catalogue(organisation, outlet):
 def allowed_modes(organisation, outlet):
     org = OrganisationPOSSettingsMaster.objects.filter(organisation=organisation).first()
     local = OutletPOSSettingsMaster.objects.filter(outlet=outlet).first()
-    # Conservative default, until the exact registration category mapping is available.
-    restaurant = any(word in organisation.business_category.lower() for word in ('restaurant', 'cafe', 'café', 'food'))
     result = ['walk_in']
-    for mode in ('dine_in', 'takeaway', 'delivery'):
+    for mode in ('dine_in', 'takeaway'):
         field = 'enable_' + mode
-        value = getattr(local, field, None)
-        if value is None:
-            value = getattr(org, field, restaurant)
-        if value:
+        outlet_enabled = getattr(local, field, None)
+        effective = getattr(org, field, True) if outlet_enabled is None else outlet_enabled
+        if effective:
             result.append(mode)
+    # An outlet can opt out, but the organisation must enable delivery first.
+    if org and org.enable_delivery and getattr(local, 'enable_delivery', None) is not False:
+        result.append('delivery')
     return result
 
 
@@ -125,6 +125,8 @@ def quote_cart(*, organisation, outlet, entries, code='', customer='', mode='wal
     if outlet.organisation_id != organisation.pk or not outlet.is_active:
         raise ValidationError('Invalid outlet.')
     if mode not in allowed_modes(organisation, outlet):
+        if mode == 'delivery':
+            raise ValidationError('Delivery is disabled for this outlet. Reload POS or choose another order type.')
         raise ValidationError('Order mode is not enabled for this outlet.')
     quantities = parse_cart(entries) if parsed_cart is None else parsed_cart
     items = list(catalogue(organisation, outlet).filter(pk__in=quantities).order_by('pk'))

@@ -8,6 +8,10 @@ def enabled(org):
     return any(s in org.business_category.lower() for s in ('restaurant','cafe','café','food'))
 
 
+def uses_dining_tables(organisation, outlet):
+    return enabled(organisation) or DiningTableMaster.objects.filter(outlet=outlet, is_active=True).exists()
+
+
 def active_orders(qs):
     return qs.filter(Q(status__in=['draft','held']) | Q(status='completed', kitchen_tickets__status__in=['new','preparing','ready'])).distinct()
 
@@ -15,15 +19,18 @@ def active_orders(qs):
 def assign_table(order, data, mode):
     # Checkout and draft writes lock the outlet before assigning a table.
     value = data.get('table_id') or None
-    if not enabled(order.organisation):
-        if value: raise ValidationError('Dining tables unavailable.')
-        return
     if mode != 'dine_in':
-        if order.pk and order.kitchen_tickets.exists() and order.dining_table_id:
+        if value and not enabled(order.organisation):
+            raise ValidationError('Dining tables unavailable.')
+        if order.dining_table_id and order.pk and order.kitchen_tickets.exists():
             raise ValidationError('Cannot change a sent dining order to another mode.')
         order.dining_table = None
         return
-    if not value: raise ValidationError('Select a dining table.')
+    if not value:
+        if uses_dining_tables(order.organisation, order.outlet):
+            raise ValidationError('Select a dining table.')
+        order.dining_table = None
+        return
     table = DiningTableMaster.objects.select_for_update().filter(pk=value,outlet=order.outlet,is_active=True).first()
     if not table: raise ValidationError('Table unavailable.')
     if order.pk and order.kitchen_tickets.exists() and order.dining_table_id != table.pk:

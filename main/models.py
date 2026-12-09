@@ -23,6 +23,8 @@ from django.utils.text import slugify
 from .platform_email_templates import (
     DEFAULT_HOT_LEAD_BODY,
     DEFAULT_HOT_LEAD_SUBJECT,
+    DEFAULT_MEMBER_WELCOME_BODY,
+    DEFAULT_MEMBER_WELCOME_SUBJECT,
     DEFAULT_REMINDER_BODY,
     DEFAULT_REMINDER_SUBJECT,
     DEFAULT_WELCOME_BODY,
@@ -325,6 +327,21 @@ class UserOutletAssignmentMaster(models.Model):
         return f"{self.membership.user} - {self.outlet.name}"
 
 
+class MemberWelcomeEmail(models.Model):
+    membership = models.ForeignKey(OrganisationMembershipMaster, on_delete=models.CASCADE)
+    recipient = models.EmailField()
+    invitation_expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["membership", "invitation_expires_at"],
+                name="unique_member_welcome_invite",
+            ),
+        ]
+
+
 class PlatformSettingMaster(models.Model):
     """
     One platform-wide configuration row.
@@ -338,6 +355,9 @@ class PlatformSettingMaster(models.Model):
     welcome_email_enabled = models.BooleanField(default=True)
     welcome_email_subject = models.CharField(max_length=200, default=DEFAULT_WELCOME_SUBJECT)
     welcome_email_body = models.TextField(default=DEFAULT_WELCOME_BODY)
+    member_welcome_email_enabled = models.BooleanField(default=True)
+    member_welcome_email_subject = models.CharField(max_length=200, default=DEFAULT_MEMBER_WELCOME_SUBJECT)
+    member_welcome_email_body = models.TextField(default=DEFAULT_MEMBER_WELCOME_BODY)
     hot_lead_confirmation_enabled = models.BooleanField(default=True)
     hot_lead_confirmation_subject = models.CharField(max_length=200, default=DEFAULT_HOT_LEAD_SUBJECT)
     hot_lead_confirmation_body = models.TextField(default=DEFAULT_HOT_LEAD_BODY)

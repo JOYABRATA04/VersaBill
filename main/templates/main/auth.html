@@ -1,129 +1,131 @@
 <!doctype html>
-<html lang="en">
 {% load static %}
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,follow">
   <meta name="theme-color" content="#f3f1e9">
-  <meta name="description" content="Minty | Fresh bill everytime">
-  <title>Sign in — Minty | Signature Edition</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="{% static 'assets/css/auth.css' %}" rel="stylesheet" />
-  <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap"
-    rel="stylesheet">
+  <meta name="description" content="Minty | Fresh bill every time">
+  <title>Sign in to Minty</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  {# Load order matters: vendor CSS first, then our CSS so ours wins. #}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link rel="icon" type="image/jpeg" href="{% static 'assets/img/minty-logo.jpeg' %}">
+  <link href="{% static 'assets/css/auth.css' %}" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'assets/css/minty-brand.css' %}">
+  <link rel="icon" type="image/svg+xml" sizes="48x48" href="{% static 'assets/img/versabill-mark.svg' %}">
 </head>
 
 <body>
   <div id="authApp">
     <div class="site">
-      <!-- <header class="topbar">
-        <a class="brand" href="#" aria-label="Minty home" onclick="return false;">
-          {% include 'public/brand_logo.html' %}
-        </a>
-        <div class="topbar-right">
-          <span class="availability"><span class="live-dot me-2"></span>All systems looking good</span>
-          <a href="mailto:support@versabill.example" class="topbar-help"><i class="bi bi-chat-dots"></i><span>Need help?</span></a>
-        </div>
-      </header> -->
-
       <main class="stage" id="authStage">
         <section class="story" aria-label="About Minty">
           <div class="story-topline">
             <span class="minty-logo">
-                    <img src="{% static 'assets/img/minty-bg-remove.png' %}" alt="Minty" width="1376" height="768">
-                    </span>
+              <img src="{% static 'assets/img/minty-auth-logo.webp' %}" alt="Minty" width="384" height="214">
+            </span>
+          </div>
+          <div class="bill-backdrop" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
           </div>
           <div class="story-main">
-            <h1>Fresh bill<br><em>everytime</em></h1>
-            <p class="story-copy">The little things that keep your business moving, working together at last. Billing,
-              outlets and your people — all in one clear place.</p>
+            <h1>Fresh bill<br><em>every time</em></h1>
+            <p class="story-copy">Create invoices, record payments and print receipts from one counter.</p>
           </div>
-          <div class="story-visual" aria-hidden="true">
-            <div class="visual-orbit"></div>
-            <div class="receipt-card">
-              <div class="receipt-head">
-                <div class="receipt-brand"><span class="receipt-brand-mark"><i class="bi bi-receipt"></i></span>
-                  Minty</div>
-                <span class="receipt-date">SALE / 0284</span>
+          <div class="bill-demo" aria-hidden="true">
+            <div class="bill-invoice">
+              <div class="bill-invoice-head">
+                <span class="bill-invoice-icon"><i class="bi bi-file-earmark-text"></i></span>
+                <div>
+                  <div class="bill-kicker">Invoice</div>
+                  <strong data-bill-reference>INV-0284</strong>
+                </div>
+                <span class="bill-demo-label">Sample</span>
               </div>
-              <div class="receipt-title">Today's net sales</div>
-              <div class="receipt-amount"><span>₹</span>24,860</div>
-              <div class="receipt-items">
-                <div class="receipt-line"><span>Fresh Market · 18 items</span><strong>₹2,450</strong></div>
-                <div class="receipt-line"><span>Walk-in · 6 items</span><strong>₹1,290</strong></div>
-                <div class="receipt-line"><span>Counter sale · 3 items</span><strong>₹840</strong></div>
+              <div class="bill-lines">
+                <div><span data-bill-item>Flat white × 2</span><strong data-bill-price>₹360</strong></div>
+                <div><span data-bill-item>Butter croissant × 2</span><strong data-bill-price>₹280</strong></div>
               </div>
-              <div class="receipt-bottom"><span>YOU'RE RIGHT ON TRACK</span><span class="paid-stamp">PAID IN FULL</span>
+              <div class="bill-total"><span>Amount paid</span><strong data-bill-total>₹640.00</strong></div>
+            </div>
+            <div class="bill-output">
+              <div class="bill-printer"><i class="bi bi-printer"></i><span>Receipt printer</span></div>
+              <div class="bill-paper-feed">
+                <div class="bill-receipt">
+                  <div class="bill-kicker">Money receipt</div>
+                  <strong class="bill-paid-amount" data-bill-total>₹640.00</strong>
+                  <div class="bill-receipt-detail"><span data-bill-method>UPI</span><span class="bill-paid"><i class="bi bi-check2"></i> Paid</span></div>
+                  <span class="bill-barcode"></span>
+                </div>
               </div>
             </div>
-            <div class="float-note note-sales"><span class="float-icon"><i
-                  class="bi bi-graph-up-arrow"></i></span><span><span class="float-label">SALES TODAY</span><br><span
-                  class="float-value">Looking good <span>↗ 18.4%</span></span></span></div>
-            <div class="float-note note-stock"><span class="float-icon"><i class="bi bi-box-seam"></i></span><span><span
-                  class="float-label">STOCK STATUS</span><br><span class="float-value">You're all stocked
-                  up</span></span></div>
-          </div>
-          <div class="story-footer">
-            <div class="story-footer-quote">“A little more room to focus on <em>what matters.</em>”</div>
-            <div class="story-footer-meta">BUILT FOR EVERYDAY BUSINESS<br>MADE TO FEEL SIMPLE</div>
           </div>
         </section>
 
         <section class="auth-side" aria-label="Sign in to Minty">
           <div class="auth-inner">
             <div class="mobile-mark">
-              {% include 'public/brand_logo.html' %}
-              <small>Fresh bill everytime</small>
+              <span class="minty-logo">
+                <img src="{% static 'assets/img/minty-marketing-logo.webp' %}" alt="Minty" width="384" height="214">
+              </span>
+              <small>Fresh bill every time</small>
             </div>
 
-            <div id="emailScreen" class="form-screen">
-              <div class="form-overline">Your workspace awaits</div>
+            <div id="emailScreen" class="form-screen" data-mode="admin">
               <div class="form-heading">
-                <h2>Good to have<br>you back.</h2>
+                <h2>Sign in to Minty</h2>
                 <p>Sign in with a one-time code sent to your email.</p>
               </div>
 
-              <span class="mode-label">Choose how you'll sign in</span>
-              <div class="auth-tabs" role="tablist" aria-label="Sign in type">
-                <button type="button" class="auth-tab active" id="adminTab" role="tab" aria-selected="true"
+              <span class="mode-label" id="modeLabel">Choose how you'll sign in</span>
+              <div class="auth-tabs" role="group" aria-labelledby="modeLabel">
+                <button type="button" class="auth-tab active" id="adminTab" aria-pressed="true"
                   onclick="setMode('admin')"><i class="bi bi-shop-window"></i> I'm an admin</button>
-                <button type="button" class="auth-tab" id="staffTab" role="tab" aria-selected="false"
+                <button type="button" class="auth-tab" id="staffTab" aria-pressed="false"
                   onclick="setMode('staff')"><i class="bi bi-person-workspace"></i> I'm staff</button>
               </div>
+              <p class="mode-help">
+                <span class="mode-help-admin">New here? Enter your email and we'll set up your workspace.</span>
+                <span class="mode-help-staff">Use the Organisation ID your admin shared with you.</span>
+              </p>
 
               <form id="emailForm" novalidate>
                 {% csrf_token %}
-                <div class="field-group hidden" id="orgField">
-                  <label for="orgId" class="field-label">Organisation ID <span class="field-hint">Ask your
-                      admin</span></label>
-                  <div class="input-shell">
-                    <span class="input-icon"><i class="bi bi-fingerprint"></i></span>
-                    <input id="orgId" name="orgId" type="text" placeholder="e.g. VB-48219" autocomplete="organization"
-                      maxlength="40">
+                <div class="org-field" id="orgField" inert>
+                  <div class="org-field-clip">
+                    <div class="field-group">
+                      <label for="orgId" class="field-label">Organisation ID <span class="field-hint">Ask your
+                          admin</span></label>
+                      <div class="input-shell">
+                        <span class="input-icon"><i class="bi bi-fingerprint"></i></span>
+                        <input id="orgId" name="orgId" type="text" placeholder="e.g. MN-48219" autocomplete="off" disabled
+                          autocapitalize="characters" spellcheck="false" maxlength="40" aria-describedby="orgError">
+                      </div>
+                      <p class="field-error" id="orgError" role="alert" hidden></p>
+                    </div>
                   </div>
                 </div>
                 <div class="field-group">
                   <label for="signInEmail" class="field-label">Email address</label>
                   <div class="input-shell">
                     <span class="input-icon"><i class="bi bi-envelope"></i></span>
-                    <input id="signInEmail" name="email" type="email" autocomplete="email"
-                      autocapitalize="none" maxlength="254" placeholder="you@example.com" required>
+                    <input id="signInEmail" name="email" type="email" inputmode="email" autocomplete="email"
+                      autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@example.com"
+                      required aria-describedby="emailError">
                   </div>
+                  <p class="field-error" id="emailError" role="alert" hidden></p>
                 </div>
 
                 <div class="consent-row">
-                  <input type="checkbox" id="consent" name="consent">
-                  <div><span>I agree to the</span> <button type="button" class="text-link"
+                  <input type="checkbox" id="consent" name="consent" aria-describedby="consentError">
+                  <div><label for="consent">I agree to the</label> <button type="button" class="text-link"
                       onclick="openLegal('terms')">Terms of Service</button> <span>and acknowledge the</span> <button
                       type="button" class="text-link" onclick="openLegal('privacy')">Privacy Policy</button>.</div>
                 </div>
+                <p class="field-error" id="consentError" role="alert" hidden></p>
+
                 <button type="submit" class="primary-btn" id="sendOtpBtn">
                   <span id="sendOtpLabel">Send sign-in code</span>
                   <span class="btn-arrow" id="sendOtpArrow" aria-hidden="true">
@@ -133,50 +135,48 @@
                         id="sendOtpSpinner" aria-hidden="true"></span>
                 </button>
                 <span id="sendOtpStatus" class="visually-hidden" role="status"></span>
-
-                <div class="security-note"><i class="bi bi-shield-lock-fill"></i> The sign-in code expires in 5 minutes.</div>
               </form>
             </div>
 
             <div id="otpScreen" class="form-screen hidden">
               <div class="form-overline">One small security check</div>
               <div class="form-heading">
-                <h2>It's really<br><span style="font-family:var(--serif);font-weight:400;font-style:italic">you.</span>
-                </h2>
+                <h2>It's really<br><span class="serif-accent">you.</span></h2>
                 <p>Enter the six-digit code and we'll get you right in.</p>
               </div>
               <div class="otp-intro">
-                <span class="otp-symbol"><i class="bi bi-chat-square-dots"></i></span>
-                <div><strong>Check your messages</strong>
+                <span class="otp-symbol"><i class="bi bi-envelope-check"></i></span>
+                <div><strong>Check your email</strong>
                   <p>We sent a code to <span class="otp-destination" id="otpEmailDisplay"></span></p>
+                  <p class="otp-help"><i class="bi bi-shield-lock-fill"></i> The code expires in 5 minutes. Can't find it? Check your spam folder.</p>
                 </div>
               </div>
               <form id="otpForm" novalidate>
                 {% csrf_token %}
-                <label class="field-label" for="otp1">Your 6-digit verification code</label>
-                <div class="otp-grid" aria-label="Six-digit one-time password">
-                  <input class="otp-digit" id="otp1" data-otp="0" type="text" inputmode="numeric"
-                    autocomplete="one-time-code" maxlength="1" aria-label="Digit 1">
-                  <input class="otp-digit" id="otp2" data-otp="1" type="text" inputmode="numeric" maxlength="1"
-                    aria-label="Digit 2">
-                  <input class="otp-digit" id="otp3" data-otp="2" type="text" inputmode="numeric" maxlength="1"
-                    aria-label="Digit 3">
-                  <input class="otp-digit" id="otp4" data-otp="3" type="text" inputmode="numeric" maxlength="1"
-                    aria-label="Digit 4">
-                  <input class="otp-digit" id="otp5" data-otp="4" type="text" inputmode="numeric" maxlength="1"
-                    aria-label="Digit 5">
-                  <input class="otp-digit" id="otp6" data-otp="5" type="text" inputmode="numeric" maxlength="1"
-                    aria-label="Digit 6">
+                <label class="field-label" id="otpLabel" for="otp1">Your 6-digit verification code</label>
+                <div class="otp-grid" role="group" aria-labelledby="otpLabel">
+                  <input class="otp-digit" id="otp1" data-otp="0" type="text" inputmode="numeric" pattern="[0-9]*"
+                    autocomplete="one-time-code" maxlength="6" aria-label="Digit 1">
+                  <input class="otp-digit" id="otp2" data-otp="1" type="text" inputmode="numeric" pattern="[0-9]*"
+                    autocomplete="off" maxlength="1" aria-label="Digit 2">
+                  <input class="otp-digit" id="otp3" data-otp="2" type="text" inputmode="numeric" pattern="[0-9]*"
+                    autocomplete="off" maxlength="1" aria-label="Digit 3">
+                  <input class="otp-digit" id="otp4" data-otp="3" type="text" inputmode="numeric" pattern="[0-9]*"
+                    autocomplete="off" maxlength="1" aria-label="Digit 4">
+                  <input class="otp-digit" id="otp5" data-otp="4" type="text" inputmode="numeric" pattern="[0-9]*"
+                    autocomplete="off" maxlength="1" aria-label="Digit 5">
+                  <input class="otp-digit" id="otp6" data-otp="5" type="text" inputmode="numeric" pattern="[0-9]*"
+                    autocomplete="off" maxlength="1" aria-label="Digit 6">
                 </div>
                 <div class="otp-meta"><span>Didn't get it? <span id="resendTimer">Resend in 01:00</span></span><button
                     id="resendBtn" type="button" disabled onclick="resendOtp()">Resend code</button></div>
                 <button type="submit" class="primary-btn" id="verifyOtpBtn">
-                  <span id="verifyOtpLabel">Verify & continue</span>
-                  <span class="btn-arrow" id="verifyOtpArrow"><i class="bi bi-arrow-up-right"></i></span>
+                  <span id="verifyOtpLabel">Verify &amp; continue</span>
+                  <span class="btn-arrow" id="verifyOtpArrow" aria-hidden="true"><i class="bi bi-arrow-up-right"></i></span>
                   <span class="spinner-border spinner-border-sm d-none" id="verifyOtpSpinner" aria-hidden="true"></span>
                 </button>
-                <p class="text-muted small mt-2 mb-0 visually-hidden" id="verifyOtpStatus" role="status" aria-atomic="true"></p>
-                
+                <p class="field-status visually-hidden" id="verifyOtpStatus" role="status" aria-atomic="true"></p>
+
                 <button type="button" class="back-link" id="otpBackBtn" onclick="backToEmail()"><i class="bi bi-arrow-left"></i> Change
                   email address</button>
               </form>
@@ -192,9 +192,7 @@
     </div>
   </div>
 
-  
-
-  <!-- Optional organisation onboarding: premium workspace setup -->
+  <!-- Organisation onboarding -->
   <div class="modal fade onboard-modal" id="onboardModal" tabindex="-1" aria-labelledby="onboardTitle"
     aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered modal-xl">
@@ -202,7 +200,9 @@
         <div class="onboard-layout">
           <aside class="onboard-visual" aria-label="Workspace preview">
             <div class="onboard-visual-top">
-              {% include 'public/brand_logo.html' %}
+              <span class="minty-logo">
+                <img src="{% static 'assets/img/minty-marketing-logo.webp' %}" alt="Minty" width="384" height="214">
+              </span>
               <span class="setup-badge"><span class="live-dot"></span> QUICK SETUP</span>
             </div>
             <div class="onboard-visual-copy">
@@ -231,11 +231,6 @@
               <div class="setup-progress-top"><span>YOUR SETUP</span><strong id="setupProgressText">0 of 3 details
                   added</strong></div>
               <div class="setup-progress-track"><span id="setupProgressBar"></span></div>
-              <div class="setup-steps">
-                <div class="setup-step" id="setupOrgStep"><span>01</span><small>Workspace</small></div>
-                <div class="setup-step" id="setupTypeStep"><span>02</span><small>Business type</small></div>
-                <div class="setup-step" id="setupOutletStep"><span>03</span><small>First outlet</small></div>
-              </div>
             </div>
             <p class="setup-aside-footer"><i class="bi bi-lock-fill"></i> You can change these details any time in
               settings.</p>
@@ -248,65 +243,53 @@
               <div>
                 <div class="onboard-form-kicker">WELCOME TO MINTY <span>✳</span></div>
                 <h2 id="onboardTitle" class="onboard-form-title">Make it yours.</h2>
-                <p class="onboard-form-subtitle">Start with what you know. You can always complete the rest later.</p>
+                <p class="onboard-form-subtitle">Add your business name to get started. Everything else can wait.</p>
               </div>
-              <button class="onboard-close" id="setupCloseBtn" type="button" aria-label="Skip setup and close"
-                onclick="skipOnboarding()"><i class="bi bi-x-lg"></i></button>
             </div>
 
             <form id="onboardForm" class="onboard-form-stack" novalidate>
               {% csrf_token %}
               <div class="onboard-form-body">
-                <div class="onboard-section-label"><span class="onboard-section-number">01</span><span>THE
-                    BASICS</span><span class="optional-pill"><i class="bi bi-stars"></i> All optional</span></div>
+                <div class="onboard-section-label"><span>THE BASICS</span></div>
                 <div class="field-group onboard-name-field">
-                  <label class="field-label" for="orgName">Organisation name <span class="field-hint">What should we
-                      call your business?</span></label>
+                  <label class="field-label" for="orgName">Organisation name <span class="field-hint">Required</span></label>
                   <div class="input-shell onboard-input-shell"><span class="input-icon"><i
                         class="bi bi-buildings"></i></span><input type="text" id="orgName" name="orgName"
                       placeholder="e.g. The Corner Store" autocomplete="organization" maxlength="80"></div>
                 </div>
 
-                <div class="category-heading"><label class="field-label" for="businessType">What kind of business is
-                    it?</label><span class="field-hint">Choose one, or skip</span></div>
+                <div class="category-heading"><label class="field-label" id="businessTypeLabel">What kind of business is
+                    it?</label><span class="field-hint">Optional · tap again to unselect</span></div>
                 <input type="hidden" id="businessType" name="businessType" value="">
-                <div class="category-grid" role="group" aria-label="Business categories">
-                  <button type="button" class="category-card" data-category="Retail & Grocery" aria-pressed="false"
-                    onclick="chooseBusinessType('Retail &amp; Grocery', this)"><span class="category-icon"><i
+                <div class="category-grid" role="group" aria-labelledby="businessTypeLabel">
+                  <button type="button" class="category-card" data-category="Retail &amp; Grocery" aria-pressed="false"><span class="category-icon"><i
                         class="bi bi-basket2"></i></span><span class="category-name">Retail</span><span
-                      class="category-desc">Shops & grocery</span></button>
-                  <button type="button" class="category-card" data-category="Café / Restaurant" aria-pressed="false"
-                    onclick="chooseBusinessType('Café / Restaurant', this)"><span class="category-icon"><i
-                        class="bi bi-cup-hot"></i></span><span class="category-name">Café & dining</span><span
-                      class="category-desc">Food & beverage</span></button>
-                  <button type="button" class="category-card" data-category="Fashion & Apparel" aria-pressed="false"
-                    onclick="chooseBusinessType('Fashion &amp; Apparel', this)"><span class="category-icon"><i
+                      class="category-desc">Shops &amp; grocery</span></button>
+                  <button type="button" class="category-card" data-category="Café / Restaurant" aria-pressed="false"><span class="category-icon"><i
+                        class="bi bi-cup-hot"></i></span><span class="category-name">Café &amp; dining</span><span
+                      class="category-desc">Food &amp; beverage</span></button>
+                  <button type="button" class="category-card" data-category="Fashion &amp; Apparel" aria-pressed="false"><span class="category-icon"><i
                         class="bi bi-handbag"></i></span><span class="category-name">Fashion</span><span
-                      class="category-desc">Style & apparel</span></button>
-                  <button type="button" class="category-card" data-category="Electronics" aria-pressed="false"
-                    onclick="chooseBusinessType('Electronics', this)"><span class="category-icon"><i
+                      class="category-desc">Style &amp; apparel</span></button>
+                  <button type="button" class="category-card" data-category="Electronics" aria-pressed="false"><span class="category-icon"><i
                         class="bi bi-headphones"></i></span><span class="category-name">Electronics</span><span
-                      class="category-desc">Devices & tech</span></button>
-                  {% comment %} <button type="button" class="category-card" data-category="Pharmacy" aria-pressed="false"
-                    onclick="chooseBusinessType('Pharmacy', this)"><span class="category-icon"><i
+                      class="category-desc">Devices &amp; tech</span></button>
+                  {% comment %} <button type="button" class="category-card" data-category="Pharmacy" aria-pressed="false"><span class="category-icon"><i
                         class="bi bi-heart-pulse"></i></span><span class="category-name">Pharmacy</span><span
                       class="category-desc">Health & care</span></button> {% endcomment %}
-                  <button type="button" class="category-card" data-category="Salon & Wellness" aria-pressed="false"
-                    onclick="chooseBusinessType('Salon &amp; Wellness', this)"><span class="category-icon"><i
+                  <button type="button" class="category-card" data-category="Salon &amp; Wellness" aria-pressed="false"><span class="category-icon"><i
                         class="bi bi-flower1"></i></span><span class="category-name">Wellness</span><span
-                      class="category-desc">Salon & spa</span></button>
-                  <button type="button" class="category-card" data-category="Wholesale & Distribution"
-                    aria-pressed="false" onclick="chooseBusinessType('Wholesale &amp; Distribution', this)"><span
+                      class="category-desc">Salon &amp; spa</span></button>
+                  <button type="button" class="category-card" data-category="Wholesale &amp; Distribution"
+                    aria-pressed="false"><span
                       class="category-icon"><i class="bi bi-box-seam"></i></span><span
-                      class="category-name">Wholesale</span><span class="category-desc">Bulk & supply</span></button>
-                  <button type="button" class="category-card" data-category="Services" aria-pressed="false"
-                    onclick="chooseBusinessType('Services', this)"><span class="category-icon"><i
+                      class="category-name">Wholesale</span><span class="category-desc">Bulk &amp; supply</span></button>
+                  <button type="button" class="category-card" data-category="Services" aria-pressed="false"><span class="category-icon"><i
                         class="bi bi-grid-1x2"></i></span><span class="category-name">Services / Other</span><span
                       class="category-desc">Something else</span></button>
                 </div>
 
-                <div class="onboard-section-label outlet-section-label"><span
-                    class="onboard-section-number">02</span><span>YOUR FIRST LOCATION</span><span
+                <div class="onboard-section-label outlet-section-label"><span>YOUR FIRST LOCATION</span><span
                     class="field-hint">Optional</span></div>
                 <div class="onboard-grid">
                   <div class="field-group">
@@ -314,19 +297,20 @@
                         counter</span></label>
                     <div class="input-shell onboard-input-shell"><span class="input-icon"><i
                           class="bi bi-shop-window"></i></span><input type="text" id="outletName" name="outletName"
-                        placeholder="e.g. Main Store" autocomplete="organization-title" maxlength="80"></div>
+                        placeholder="e.g. Main Store" autocomplete="off" maxlength="80"></div>
                   </div>
                 </div>
                 <div class="onboard-reassurance"><span class="reassurance-icon"><i
                       class="bi bi-lightbulb"></i></span><span><strong>Your sign-in email is verified.</strong> We’ll use it for your welcome email and plan reminders. You can add a separate business inbox later in Organisation settings.</span></div>
               </div>
-              <p class="text-muted small mx-3 mb-1 visually-hidden" id="setupStatus" role="status" aria-atomic="true"></p>
+              <p class="field-status mx-3 mb-1 visually-hidden" id="setupStatus" role="status" aria-atomic="true"></p>
+              <p class="onboard-skip-note mx-3">Skipping starts you with “My Organisation” and “Main Outlet”. Rename them any time in settings.</p>
               <div class="onboard-form-footer">
-                <button type="button" class="secondary-btn" onclick="skipOnboarding()">Skip for now <i
+                <button type="button" class="secondary-btn" id="skipSetupBtn" onclick="skipOnboarding()">Skip for now <i
                     class="bi bi-arrow-right-short"></i></button>
                 <button type="submit" class="primary-btn" id="setupBtn">
-                  <span id="setupLabel">Save & open workspace</span>
-                  <span class="btn-arrow" id="setupArrow"><i class="bi bi-arrow-up-right"></i></span>
+                  <span id="setupLabel">Save &amp; open workspace</span>
+                  <span class="btn-arrow" id="setupArrow" aria-hidden="true"><i class="bi bi-arrow-up-right"></i></span>
                   <span class="spinner-border spinner-border-sm d-none" id="setupSpinner" aria-hidden="true"></span>
                 </button>
               </div>
@@ -338,6 +322,7 @@
   </div>
 
   <!-- Privacy / Terms modal -->
+  {# TODO before launch: replace placeholder legal copy below, then remove .legal-disclaimer and the "prototype draft" footer. #}
   <div class="modal fade legal-modal" id="legalModal" tabindex="-1" aria-labelledby="legalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -349,9 +334,9 @@
               class="bi bi-x-lg"></i></button>
         </div>
         <div class="legal-body">
-          <div class="legal-tabs" role="tablist" aria-label="Legal documents"><button type="button"
-              class="legal-tab active" id="privacyTab" onclick="setLegalTab('privacy')">Privacy Policy</button><button
-              type="button" class="legal-tab" id="termsTab" onclick="setLegalTab('terms')">Terms of Service</button>
+          <div class="legal-tabs" role="group" aria-label="Legal documents"><button type="button"
+              class="legal-tab active" id="privacyTab" aria-pressed="true" onclick="setLegalTab('privacy')">Privacy Policy</button><button
+              type="button" class="legal-tab" id="termsTab" aria-pressed="false" onclick="setLegalTab('terms')">Terms of Service</button>
           </div>
           <div class="legal-scroll" id="legalContent" tabindex="0"></div>
           <div class="legal-disclaimer"><i class="bi bi-info-circle"></i><span>This is placeholder copy for the UI
@@ -365,22 +350,68 @@
     </div>
   </div>
 
-  <div class="toast-container position-fixed bottom-0 end-0 p-3">
-    <div id="appToast" class="toast custom-toast" role="status" aria-live="polite" aria-atomic="true"
-      data-bs-delay="3500">
-      <div class="toast-body"><span class="toast-icon" id="toastIcon"><i class="bi bi-check2"></i></span><span
-          id="toastMessage">You're all set.</span></div>
-    </div>
-  </div>
+  <script>
+    {
+      const demo = document.querySelector('.bill-demo');
+      const reference = demo.querySelector('[data-bill-reference]');
+      const items = demo.querySelectorAll('[data-bill-item]');
+      const prices = demo.querySelectorAll('[data-bill-price]');
+      const totals = demo.querySelectorAll('[data-bill-total]');
+      const method = demo.querySelector('[data-bill-method]');
+      const sampleBills = [
+        { reference: 'INV-0284', method: 'UPI', items: [
+          { name: 'Flat white', quantity: 2, unitPrice: 180 },
+          { name: 'Butter croissant', quantity: 2, unitPrice: 140 }
+        ] },
+        { reference: 'INV-0285', method: 'Cash', items: [
+          { name: 'Masala chai', quantity: 3, unitPrice: 70 },
+          { name: 'Veg puff', quantity: 2, unitPrice: 80 }
+        ] },
+        { reference: 'INV-0286', method: 'Card', items: [
+          { name: 'Cold coffee', quantity: 2, unitPrice: 180 },
+          { name: 'Veg sandwich', quantity: 1, unitPrice: 190 }
+        ] }
+      ];
+      const lineFormat = new Intl.NumberFormat('en-IN', {
+        style: 'currency', currency: 'INR', maximumFractionDigits: 0
+      });
+      const totalFormat = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+      let sampleIndex = 0;
 
+      // Update at the loop boundary, while the invoice values and receipt are out of view.
+      items[0].parentElement.addEventListener('animationiteration', event => {
+        if (event.animationName !== 'bill-item-one') return;
+
+        sampleIndex = (sampleIndex + 1) % sampleBills.length;
+        const bill = sampleBills[sampleIndex];
+        reference.textContent = bill.reference;
+        method.textContent = bill.method;
+        let total = 0;
+        bill.items.forEach((item, index) => {
+          const amount = item.quantity * item.unitPrice;
+          items[index].textContent = `${item.name} × ${item.quantity}`;
+          prices[index].textContent = lineFormat.format(amount);
+          total += amount;
+        });
+        const formattedTotal = totalFormat.format(total);
+        totals.forEach(element => { element.textContent = formattedTotal; });
+      });
+    }
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     const state = { mode: 'admin', email: '', orgId: '', legalTab: 'privacy', resendSeconds: 60, timer: null, verifying: false, resending: false, settingUp: false };
     const byId = id => document.getElementById(id);
     const onboardModal = new bootstrap.Modal(byId('onboardModal'));
     const legalModal = new bootstrap.Modal(byId('legalModal'));
-    const appToast = new bootstrap.Toast(byId('appToast'));
     byId('year').textContent = new Date().getFullYear();
+
+    const API = {
+      requestOtp: "{% url 'main:request_otp' %}",
+      verifyOtp: "{% url 'main:verify_otp' %}",
+      setup: "{% url 'main:complete_organisation_setup' %}"
+    };
+    const DASHBOARD_URL = "{% url 'main:dashboard' %}";
 
     const legalCopy = {
       privacy: `
@@ -411,28 +442,62 @@
         <p>Before launch, add the correct legal entity, governing law, dispute process, effective date and official contact details. Obtain qualified legal review for your jurisdiction.</p>`
     };
 
+    /* ---------- Sign-in mode ---------- */
     function setMode(mode) {
       state.mode = mode;
       const staff = mode === 'staff';
-      byId('adminTab').classList.toggle('active', !staff);
-      byId('staffTab').classList.toggle('active', staff);
-      byId('adminTab').setAttribute('aria-selected', String(!staff));
-      byId('staffTab').setAttribute('aria-selected', String(staff));
-      byId('orgField').classList.toggle('hidden', !staff);
-      byId('orgId').required = staff;
-      byId('signInEmail').value = '';
-      byId('orgId').value = '';
-      byId('consent').checked = false;
-      byId('signInEmail').focus({ preventScroll: true });
+      ['admin', 'staff'].forEach(m => {
+        const tab = byId(m + 'Tab'), on = m === mode;
+        tab.classList.toggle('active', on);
+        tab.setAttribute('aria-pressed', String(on));
+      });
+      const orgId = byId('orgId');
+      byId('emailScreen').dataset.mode = mode;
+      byId('orgField').inert = !staff;
+      orgId.required = staff;
+      orgId.disabled = !staff;
+      if (!staff) orgId.value = '';
+      clearErrors();
+      const focusTarget = window.matchMedia('(pointer: coarse)').matches
+        ? byId(mode + 'Tab')
+        : (staff ? orgId : byId('signInEmail'));
+      focusTarget.focus({ preventScroll: true });
     }
 
-    function showToast(message, type = 'success') {
-      byId('toastMessage').textContent = message;
-      byId('toastIcon').classList.toggle('warn', type === 'warn');
-      byId('toastIcon').innerHTML = type === 'warn' ? '<i class="bi bi-info-lg"></i>' : '<i class="bi bi-check2"></i>';
-      appToast.show();
+    /* ---------- Inline field errors ---------- */
+    const FIELD_ERRORS = [['orgId', 'orgError'], ['signInEmail', 'emailError'], ['consent', 'consentError']];
+
+    function setFieldError(inputId, errorId, message) {
+      const input = byId(inputId), err = byId(errorId);
+      err.textContent = message;
+      err.hidden = !message;
+      input.setAttribute('aria-invalid', String(Boolean(message)));
+      if (message) {
+        input.focus();
+        shake(input.closest('.input-shell') || input);
+      }
     }
 
+    function clearErrors() {
+      FIELD_ERRORS.forEach(([inputId, errorId]) => {
+        byId(errorId).hidden = true;
+        byId(inputId).removeAttribute('aria-invalid');
+      });
+    }
+
+    FIELD_ERRORS.forEach(([inputId]) => {
+      byId(inputId).addEventListener('input', clearErrors);
+      byId(inputId).addEventListener('change', clearErrors);
+    });
+
+    function shake(el) {
+      if (!el) return;
+      el.classList.remove('shake');
+      void el.offsetWidth;
+      el.classList.add('shake');
+    }
+
+    /* ---------- Legal modal ---------- */
     function openLegal(tab) {
       setLegalTab(tab);
       legalModal.show();
@@ -443,18 +508,14 @@
       const privacy = tab === 'privacy';
       byId('privacyTab').classList.toggle('active', privacy);
       byId('termsTab').classList.toggle('active', !privacy);
+      byId('privacyTab').setAttribute('aria-pressed', String(privacy));
+      byId('termsTab').setAttribute('aria-pressed', String(!privacy));
       byId('legalTitle').textContent = privacy ? 'Your trust matters.' : 'Good business starts clear.';
       byId('legalSubtitle').textContent = privacy ? 'What happens to the information you share with Minty.' : 'The shared expectations for using your Minty workspace.';
       byId('legalContent').innerHTML = legalCopy[tab];
     }
 
-    function shake(el) {
-      el.classList.remove('shake');
-      void el.offsetWidth;
-      el.classList.add('shake');
-    }
-
-
+    /* ---------- Step 1: request code ---------- */
     byId("emailForm").addEventListener("submit", async event => {
       event.preventDefault();
 
@@ -462,22 +523,16 @@
       const email = emailInput.value.trim();
       const orgId = byId("orgId").value.trim();
 
+      clearErrors();
       if (state.mode === "staff" && !orgId) {
-        showToast("Enter your organisation ID.", "warn");
-        return;
+        return setFieldError('orgId', 'orgError', 'Enter the Organisation ID your admin gave you.');
       }
-
       if (!email || !emailInput.validity.valid) {
-        showToast("Enter a valid email address.", "warn");
-        emailInput.focus();
-        return;
+        return setFieldError('signInEmail', 'emailError', 'Enter a valid email address, like you@example.com.');
       }
-
       if (!byId("consent").checked) {
-        showToast("Please accept the Terms and acknowledge the Privacy Policy.", "warn");
-        return;
+        return setFieldError('consent', 'consentError', 'Tick the box to agree to the Terms and Privacy Policy.');
       }
-
 
       const button = byId("sendOtpBtn");
       if (button.disabled) return;
@@ -505,45 +560,64 @@
         byId("emailScreen").classList.add("hidden");
         byId("otpScreen").classList.remove("hidden");
 
-        byId("otpForm").reset();
+        otpInputs.forEach(input => { input.value = ""; input.classList.remove("is-invalid"); });
+        setAuthAction('verifyOtp', 'Verify & continue', '');
         startResendTimer(result.resend_after);
 
         setTimeout(() => byId("otp1").focus(), 120);
-        showToast("Verification code sent.");
       } catch (error) {
-        showRequestError(error);
+        setFieldError('signInEmail', 'emailError', error.message || 'Something went wrong. Please try again.');
       } finally {
-          button.disabled = false;
-          byId("adminTab").disabled = false;
-          byId("staffTab").disabled = false;
-          byId("sendOtpLabel").textContent = "Send sign-in code";
-          byId("sendOtpArrow").classList.remove("d-none");
-          byId("sendOtpSpinner").classList.add("d-none");
-          byId("sendOtpStatus").textContent = "";
-        }
+        button.disabled = false;
+        byId("adminTab").disabled = false;
+        byId("staffTab").disabled = false;
+        byId("sendOtpLabel").textContent = "Send sign-in code";
+        byId("sendOtpArrow").classList.remove("d-none");
+        byId("sendOtpSpinner").classList.add("d-none");
+        byId("sendOtpStatus").textContent = "";
+      }
     });
 
+    /* ---------- OTP inputs ---------- */
     const otpInputs = Array.from(document.querySelectorAll('.otp-digit'));
+
+    function fillOtp(digits, start = 0) {
+      digits.slice(0, otpInputs.length - start).split('').forEach((d, i) => { otpInputs[start + i].value = d; });
+      otpInputs[Math.min(start + digits.length, otpInputs.length - 1)].focus();
+      maybeSubmitOtp();
+    }
+
+    function maybeSubmitOtp() {
+      if (otpInputs.every(i => i.value) && !state.verifying && !state.resending) {
+        byId('otpForm').requestSubmit();
+      }
+    }
+
     otpInputs.forEach((input, index) => {
       input.addEventListener('input', () => {
-        input.value = input.value.replace(/\D/g, '').slice(-1);
+        otpInputs.forEach(i => i.classList.remove('is-invalid'));
+        const digits = input.value.replace(/\D/g, '');
+        if (digits.length >= otpInputs.length) return fillOtp(digits.slice(0, otpInputs.length), 0); // SMS autofill
+        input.value = digits.slice(-1);
         if (input.value && index < otpInputs.length - 1) otpInputs[index + 1].focus();
+        maybeSubmitOtp();
       });
       input.addEventListener('keydown', event => {
-        if (event.key === 'Backspace' && !input.value && index > 0) otpInputs[index - 1].focus();
+        if (event.key === 'Backspace' && !input.value && index > 0) {
+          otpInputs[index - 1].value = '';
+          otpInputs[index - 1].focus();
+        }
         if (event.key === 'ArrowLeft' && index > 0) otpInputs[index - 1].focus();
         if (event.key === 'ArrowRight' && index < otpInputs.length - 1) otpInputs[index + 1].focus();
       });
       input.addEventListener('paste', event => {
-        const pasted = (event.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
-        if (pasted.length) {
+        const pasted = (event.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, otpInputs.length);
+        if (pasted) {
           event.preventDefault();
-          pasted.split('').forEach((digit, i) => { if (otpInputs[i]) otpInputs[i].value = digit; });
-          otpInputs[Math.min(pasted.length, 5)].focus();
+          fillOtp(pasted, 0);
         }
       });
     });
-
 
     function setAuthAction(prefix, label, message, { busy = false, error = false } = {}) {
       byId(prefix + 'Label').textContent = label;
@@ -551,6 +625,7 @@
       byId(prefix + 'Arrow').classList.toggle('d-none', busy);
       const status = byId(prefix + 'Status');
       status.textContent = message;
+      status.setAttribute('role', error ? 'alert' : 'status');
       status.classList.toggle('visually-hidden', !message);
       status.classList.toggle('text-danger', error);
       status.classList.toggle('text-muted', !error);
@@ -565,9 +640,10 @@
 
     function openMintyDashboard(prefix) {
       setAuthAction(prefix, 'Opening dashboard…', 'Your dashboard is loading.', { busy: true });
-      window.location.replace("{% url 'main:dashboard' %}");
+      window.location.replace(DASHBOARD_URL);
     }
 
+    /* ---------- Step 2: verify code ---------- */
     byId("otpForm").addEventListener("submit", async event => {
       event.preventDefault();
       if (state.verifying || state.resending) return;
@@ -575,6 +651,7 @@
       const code = otpInputs.map(input => input.value).join("");
       if (!/^\d{6}$/.test(code)) {
         setAuthAction('verifyOtp', 'Verify & continue', 'Enter the complete 6-digit verification code.', { error: true });
+        otpInputs.find(i => !i.value)?.focus();
         return;
       }
 
@@ -596,6 +673,10 @@
       } catch (error) {
         verificationError = error;
         setAuthAction('verifyOtp', 'Verify & continue', error.message, { error: true });
+        if (error.status === 400) {
+          otpInputs.forEach(i => { i.classList.add('is-invalid'); i.value = ''; });
+          shake(document.querySelector('.otp-grid'));
+        }
       } finally {
         if (!openingDashboard) {
           state.verifying = false;
@@ -605,7 +686,7 @@
       }
     });
 
-
+    /* ---------- Resend ---------- */
     function startResendTimer(seconds) {
       clearInterval(state.timer);
       state.resendSeconds = Number.isInteger(seconds) && seconds > 0 ? seconds : 60;
@@ -614,7 +695,11 @@
       state.timer = setInterval(() => {
         state.resendSeconds -= 1;
         updateResendText();
-        if (state.resendSeconds <= 0) { clearInterval(state.timer); refreshOtpActions(); byId('resendTimer').textContent = 'You can try again'; }
+        if (state.resendSeconds <= 0) {
+          clearInterval(state.timer);
+          refreshOtpActions();
+          byId('resendTimer').textContent = 'You can try again';
+        }
       }, 1000);
     }
 
@@ -622,7 +707,6 @@
       const s = Math.max(0, state.resendSeconds);
       byId('resendTimer').textContent = 'Resend in ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     }
-
 
     async function resendOtp() {
       if (state.verifying || state.resending || state.resendSeconds > 0) return;
@@ -637,11 +721,7 @@
           consent: true
         });
 
-        otpInputs.forEach(input => {
-          input.value = "";
-          input.classList.remove("is-invalid");
-        });
-
+        otpInputs.forEach(input => { input.value = ""; input.classList.remove("is-invalid"); });
         otpInputs[0].focus();
         startResendTimer(result.resend_after);
         setAuthAction('verifyOtp', 'Verify & continue', 'We sent you a new sign-in code.');
@@ -653,7 +733,6 @@
       }
     }
 
-
     function backToEmail() {
       if (state.verifying || state.resending) return;
       setAuthAction('verifyOtp', 'Verify & continue', '');
@@ -663,45 +742,52 @@
       setTimeout(() => byId('signInEmail').focus(), 80);
     }
 
-    function chooseBusinessType(value, button) {
-      byId('businessType').value = value;
-      document.querySelectorAll('.category-card').forEach(card => {
-        const selected = card === button;
-        card.classList.toggle('selected', selected);
-        card.setAttribute('aria-pressed', String(selected));
+    /* ---------- Onboarding ---------- */
+    const categoryCards = Array.from(document.querySelectorAll('.category-card'));
+
+    categoryCards.forEach((card, index) => {
+      card.addEventListener('click', () => {
+        const turningOn = card.getAttribute('aria-pressed') !== 'true';   // tap again to unselect
+        byId('businessType').value = turningOn ? card.dataset.category : '';
+        updateOrgPreview();
       });
-      updateOrgPreview();
-    }
+      card.addEventListener('keydown', event => {
+        if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        event.preventDefault();
+        const delta = (event.key === 'ArrowRight' || event.key === 'ArrowDown') ? 1 : -1;
+        categoryCards[(index + delta + categoryCards.length) % categoryCards.length].focus();
+      });
+    });
 
     function updateOrgPreview() {
       const name = byId('orgName').value.trim();
       const type = byId('businessType').value.trim();
       const outlet = byId('outletName').value.trim();
+      let typeLabel = '';
+      categoryCards.forEach(card => {
+        const on = type !== '' && card.dataset.category === type;
+        card.classList.toggle('selected', on);
+        card.setAttribute('aria-pressed', String(on));
+        if (on) typeLabel = card.querySelector('.category-name').textContent;   // preview matches the card label
+      });
       byId('orgPreviewName').textContent = name || 'Your business name';
-      byId('orgPreviewType').textContent = type || 'Choose a business type';
+      byId('orgPreviewType').textContent = typeLabel || 'Choose a business type';
       byId('orgPreviewOutlet').textContent = outlet || 'Main outlet';
-      const filled = [Boolean(name), Boolean(type), Boolean(outlet)];
-      const count = filled.filter(Boolean).length;
+      const count = [name, type, outlet].filter(Boolean).length;
       byId('setupProgressText').textContent = count + ' of 3 details added';
       byId('setupProgressBar').style.width = (count / 3 * 100) + '%';
-      [['setupOrgStep', filled[0]], ['setupTypeStep', filled[1]], ['setupOutletStep', filled[2]]].forEach(([id, done]) => {
-        byId(id).classList.toggle('is-done', done);
-      });
-      document.querySelectorAll('.category-card').forEach(card => {
-        const selected = card.dataset.category === type;
-        card.classList.toggle('selected', selected);
-        card.setAttribute('aria-pressed', String(selected));
-      });
     }
 
     ['orgName', 'outletName'].forEach(id => {
       byId(id).addEventListener('input', updateOrgPreview);
     });
+    byId('orgName').addEventListener('input', () => {
+      if (!state.settingUp) setAuthAction('setup', 'Save & open workspace', '');
+    });
     byId('onboardModal').addEventListener('shown.bs.modal', () => {
       updateOrgPreview();
       if (window.matchMedia('(min-width: 701px)').matches) byId('orgName').focus({ preventScroll: true });
     });
-
 
     byId("onboardForm").addEventListener("submit", event => {
       event.preventDefault();
@@ -717,12 +803,12 @@
       const name = byId("orgName").value.trim();
       const defaultLabel = 'Save & open workspace';
       if (!name && !useDefaults) {
-        setAuthAction('setup', defaultLabel, 'Enter your organisation name or select Skip for now.', { error: true });
+        setAuthAction('setup', defaultLabel, 'Enter your organisation name, or choose Skip for now.', { error: true });
         byId("orgName").focus();
         return;
       }
 
-      const controls = [...byId('onboardForm').querySelectorAll('button, input:not([type="hidden"])'), byId('setupCloseBtn')];
+      const controls = [...byId('onboardForm').querySelectorAll('button, input:not([type="hidden"])')];
       const payload = {
         org_name: name || 'My Organisation',
         outlet_name: byId('outletName').value.trim() || 'Main Outlet',
@@ -751,68 +837,17 @@
       }
     }
 
-
-    // async function signOut() {
-    //   try {
-    //     const result = await postJSON(API.logout);
-    //     window.location.href = result.redirect_url || "{% url 'main:auth' %}";
-    //   } catch (error) {
-    //     showRequestError(error);
-    //   }
-    // }
-    async function signOut() {
-      const logoutButton = document.querySelector('[data-logout-button]');
-
-      if (logoutButton) {
-          logoutButton.disabled = true;
-      }
-
-      try {
-          const result = await postJSON(API.logout);
-
-          if (result.ok && result.redirect_url) {
-              window.location.assign(result.redirect_url);
-              return;
-          }
-
-          throw new Error("Logout failed. Please try again.");
-
-      } catch (error) {
-          showRequestError(error);
-
-          if (logoutButton) {
-              logoutButton.disabled = false;
-          }
-      }
-    }
-
-
-    byId('orgId').addEventListener('input', event => { event.target.value = event.target.value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase(); });
-    document.querySelectorAll('.category-card').forEach((card, index, cards) => {
-      card.addEventListener('keydown', event => {
-        if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
-        event.preventDefault();
-        const delta = (event.key === 'ArrowRight' || event.key === 'ArrowDown') ? 1 : -1;
-        cards[(index + delta + cards.length) % cards.length].focus();
-      });
+    byId('orgId').addEventListener('input', event => {
+      event.target.value = event.target.value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase();
     });
 
-
-    function getCookie(name) {
-      const value = `; ${document.cookie}`;
-      const parts = value.split(`; ${name}=`);
-      if (parts.length === 2) {
-        return parts.pop().split(";").shift();
-      }
-      return "";
+    /* ---------- Network ---------- */
+    function getCsrfToken() {
+      const field = document.querySelector('[name=csrfmiddlewaretoken]');
+      if (field && field.value) return field.value;
+      const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+      return match ? decodeURIComponent(match[1]) : "";
     }
-
-    const API = {
-      requestOtp: "{% url 'main:request_otp' %}",
-      verifyOtp: "{% url 'main:verify_otp' %}",
-      setup: "{% url 'main:complete_organisation_setup' %}",
-      logout: "{% url 'main:logout' %}"
-    };
 
     async function postJSON(url, payload = {}) {
       const response = await fetch(url, {
@@ -820,7 +855,7 @@
         credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          "X-CSRFToken": getCookie("csrftoken")
+          "X-CSRFToken": getCsrfToken()
         },
         body: JSON.stringify(payload)
       }).catch(() => {
@@ -837,11 +872,6 @@
 
       return data;
     }
-
-    function showRequestError(error) {
-      showToast(error.message || "Please try again.", "warn");
-    }
-    
   </script>
 </body>
 

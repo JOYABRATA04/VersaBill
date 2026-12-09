@@ -21,6 +21,16 @@ DEFAULT_WELCOME_BODY = (
 )
 
 
+DEFAULT_MEMBER_WELCOME_SUBJECT = "Welcome to ${organisation_name} on Minty"
+DEFAULT_MEMBER_WELCOME_BODY = (
+    "Hi ${member_name},\n\n"
+    "The ${organisation_name} team has invited you to its Minty workspace. "
+    "Your access is set up for the ${role_name} role. Follow the steps below to get started.\n\n"
+    "If you don’t recognise this invitation, you can ignore this email.\n\n"
+    "See you at the counter,\nThe Minty Team"
+)
+
+
 DEFAULT_HOT_LEAD_SUBJECT = "We received your Minty enquiry"
 DEFAULT_HOT_LEAD_BODY = (
     "Thanks for getting in touch with Minty. Our team will review your enquiry "

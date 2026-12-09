@@ -12,9 +12,11 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import ensure_csrf_cookie
 from .access_control import workspace_required
 from .models import MenuCategoryMaster, OrganisationPaymentTypeMaster, MenuItemMaster, InventoryStockBalanceMaster
+from .services.restaurant import enabled as restaurant_enabled, uses_dining_tables
 from .services.stock import check_stock
 from .services.coupon_recommendation import best_coupon
 from .payment_confirmation import checkout_payment_types
+from .pos_invoices import outlet_print_settings
 from .services.pricing import catalogue, quote_cart, allowed_modes, currency_for, MODES, quote_fingerprint
 
 
@@ -26,14 +28,16 @@ def pos_page(request):
     categories = MenuCategoryMaster.objects.filter(organisation=organisation, is_active=True,
         items__in=items).distinct()
     modes = allowed_modes(organisation, outlet)
+    has_dine_in = 'dine_in' in modes
     return render(request, 'main/pos.html', {
-        'restaurant_enabled': __import__('main.services.restaurant',fromlist=['enabled']).enabled(organisation),
+        'pos_uses_tables': has_dine_in and uses_dining_tables(organisation, outlet),
         'page_name': 'pos', 'pos_categories': categories,
         'pos_item_count': items.count(),
         'pos_can_manage_items': has_permission(request.workspace_membership, 'products.manage'),
-        'pos_default_layout': 'grid' if 'dine_in' in modes else 'list',
+        'pos_default_layout': 'grid' if has_dine_in and restaurant_enabled(organisation) else 'list',
         'pos_outlet': outlet, 'pos_currency': currency_for(outlet),
         'pos_modes': modes,
+        'pos_print': outlet_print_settings(organisation.pk, outlet.pk),
         'payment_types': checkout_payment_types(organisation),
     })
 

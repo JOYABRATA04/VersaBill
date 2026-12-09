@@ -693,12 +693,71 @@ button {
    position: sticky;
    top: var(--topbar-height);
    z-index: 1010;
-   overflow-x: auto;
-   scrollbar-width: none
 }
 
-.quickbar::-webkit-scrollbar {
-   display: none
+.quickbar-links {
+   min-width: 0;
+   display: flex;
+   align-items: center;
+   gap: inherit;
+   overflow-x: auto;
+   scrollbar-width: none;
+}
+
+.quickbar-links::-webkit-scrollbar {
+   display: none;
+}
+
+.workspace-printer-dialog {
+   width: min(480px, calc(100% - 32px));
+   max-height: calc(100% - 32px);
+   padding: 0;
+   border: 1px solid var(--line);
+   border-radius: 18px;
+   color: var(--pine-900);
+   box-shadow: 0 24px 60px #18392f33;
+}
+
+.workspace-printer-dialog::backdrop {
+   background: #0e211db3;
+}
+
+.workspace-printer-head {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 16px;
+   padding: 18px 20px;
+   border-bottom: 1px solid var(--line);
+}
+
+.workspace-printer-head h2 {
+   font-size: 18px;
+   font-weight: 800;
+   margin: 0;
+}
+
+.workspace-printer-body {
+   padding: 18px 20px;
+}
+
+.workspace-printer-preferences {
+   font-weight: 700;
+}
+
+.workspace-printer-actions {
+   display: flex;
+   flex-wrap: wrap;
+   gap: 8px;
+}
+
+.workspace-printer-dialog [hidden],
+.workspace-printer-body p:empty {
+   display: none;
+}
+
+#posPrinterStatus {
+   margin: 12px 0 0;
 }
 
 .quickbar-label {
@@ -741,6 +800,34 @@ button {
 
 .quick-link.active i {
    color: var(--citron)
+}
+
+.quick-printer {
+   flex: 0 0 auto;
+   margin-inline-start: auto;
+   border: 1px solid var(--line-strong);
+   background: transparent;
+   color: var(--ink-soft);
+}
+
+.quick-printer:hover {
+   color: var(--pine-900);
+   background: var(--pine-50);
+}
+
+.quick-printer[data-state="connected"] {
+   color: var(--pine-900);
+   background: var(--pine-100);
+   border-color: var(--pine-100);
+}
+
+.quick-printer[data-state="connected"]:hover {
+   border-color: var(--pine-700);
+}
+
+.quick-printer:focus-visible {
+   outline: 2px solid var(--pine-700);
+   outline-offset: 2px;
 }
 
 /* Headings, buttons and page spacing */

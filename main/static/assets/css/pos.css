@@ -90,7 +90,7 @@
 }
 .pos-page .pos-product-quantity {
   position: absolute; top: 7px; left: 7px; z-index: 2; padding: 3px 6px; border-radius: 6px;
-  background: var(--pine-950); color: white; font-size: 10px; font-weight: 800;
+  background: var(--pine-950); color: var(--citron); font-size: 10px; font-weight: 800;
 }
 .pos-page .product-info { display: grid; align-content: start; gap: 4px; flex: 1; width: 100%; min-width: 0; padding: 10px; }
 .pos-page .product-info b { font-size: 14px; color: var(--ink); white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
@@ -127,6 +127,13 @@
 }
 
 /* Bill */
+.pos-page .pos-table-picker { margin-bottom: 8px; }
+.pos-page .pos-table-picker select { min-width: 0; }
+.pos-page .pos-table-picker #posTableStatus:not(:empty) {
+  display: block; margin-top: 4px; color: var(--ink-soft); font-size: 12px;
+}
+.pos-page .pos-table-picker #posTableStatus:empty { display: none; }
+.pos-page .cart-list:focus-visible { outline: 2px solid var(--pine-700); outline-offset: -2px; }
 .pos-page .pos-order-panel {
   position: sticky; top: var(--pos-top); display: flex; flex-direction: column; min-width: 0;
   max-height: calc(100dvh - var(--pos-top) - 12px); overflow: hidden;
@@ -308,9 +315,38 @@
   outline: 2px solid var(--pine-700); outline-offset: 2px;
 }
 
+@media (min-width: 901px) {
+  .pos-page .pos-order-panel {
+    /* Leave room for the page heading above the bill before it becomes sticky. */
+    max-height: max(408px, calc(100dvh - var(--pos-top) - 80px));
+  }
+  .pos-page .order-mode-switch button {
+    display: flex; align-items: center; justify-content: center;
+    flex: 1 1 0; min-width: 0; gap: 4px;
+  }
+  .pos-page .order-scroll { display: flex; flex-direction: column; }
+  .pos-page .order-scroll > :not(.cart-list) { flex: none; }
+  .pos-page .cart-list {
+    flex: 1 1 auto; min-height: 80px; overflow: auto;
+    overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable;
+  }
+}
+
 @media (min-width: 901px) and (max-height: 760px) {
-  .pos-page .pos-order-panel { position: relative; top: auto; max-height: none; }
-  .pos-page .order-scroll { overflow: visible; }
+  .pos-page .order-panel-head, .pos-page .bill-summary { padding-block: 8px; }
+  .pos-page .order-mode-switch { margin-top: 6px; }
+  .pos-page .order-mode-switch button { min-height: 36px; }
+  .pos-page .pos-table-picker { margin-bottom: 5px; }
+  .pos-page .pos-table-picker label { margin-bottom: 2px; }
+  .pos-page .pos-table-picker :is(.form-select, .icon-btn),
+  .pos-page .pos-customer-row :is(.form-control, .icon-btn) { min-height: 38px; }
+  .pos-page .order-scroll { padding-block: 8px; }
+  .pos-page .bill-summary .pos-bill-due {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; padding: 8px; gap: 8px;
+  }
+  .pos-page .bill-summary .bill-total { display: grid; gap: 2px; }
+  .pos-page .bill-total strong { font-size: clamp(18px, 2vw, 24px); text-align: start; }
+  .pos-page #checkoutButton { font-size: 12px; }
 }
 @media (max-width: 900px) {
   .pos-page { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
@@ -365,4 +401,13 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pos-page *, .pos-page *::before, .pos-page *::after { animation: none !important; transition: none !important; }
+}
+
+.pos-print-frame {
+    position: fixed;
+    inset: auto auto 0 -10000px;
+    width: 900px;
+    height: 650px;
+    border: 0;
+    pointer-events: none;
 }

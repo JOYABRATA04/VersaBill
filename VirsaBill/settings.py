@@ -162,6 +162,24 @@ STORAGES = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 
+media_bucket = env("MINTY_MEDIA_BUCKET", default="").strip()
+
+if media_bucket:
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": media_bucket,
+            "endpoint_url": env("MINTY_MEDIA_ENDPOINT"),
+            "region_name": env("MINTY_MEDIA_REGION"),
+            "access_key": env("MINTY_MEDIA_ACCESS_KEY_ID"),
+            "secret_key": env("MINTY_MEDIA_SECRET_ACCESS_KEY"),
+            "addressing_style": env("MINTY_MEDIA_URL_STYLE", default="virtual"),
+            "signature_version": "s3v4",
+            "default_acl": None,
+            "file_overwrite": False,
+        },
+    }
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

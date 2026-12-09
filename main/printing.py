@@ -1,6 +1,11 @@
 
 # main/printing.py
 
+from base64 import b64encode
+from io import BytesIO
+
+from PIL import Image, ImageOps
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -12,6 +17,10 @@ from .models import (
     OutletPrintSettingsMaster,
 )
 
+
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+MAX_LOGO_PIXELS = 12_000_000
+RECEIPT_LOGO_SIZE = (256, 176)
 
 PRINT_SETTING_FIELDS = (
     "bill_type",
@@ -122,8 +131,37 @@ def validate_logo_upload(logo):
     if content_type not in {"image/jpeg", "image/png"}:
         raise ValidationError("Please upload a PNG or JPG logo.")
 
-    if logo.size > 2 * 1024 * 1024:
+    if logo.size > MAX_LOGO_BYTES:
         raise ValidationError("Logo size cannot exceed 2 MB.")
+
+
+def receipt_logo_source(logo):
+    """Embed a bounded PNG so browser and Bluetooth receipts can load it privately."""
+    if not logo:
+        return ""
+
+    try:
+        with logo.storage.open(logo.name, "rb") as stored:
+            data = stored.read(MAX_LOGO_BYTES + 1)
+        if len(data) > MAX_LOGO_BYTES:
+            return ""
+
+        with Image.open(BytesIO(data), formats=("PNG", "JPEG")) as image:
+            if image.width * image.height > MAX_LOGO_PIXELS:
+                return ""
+            logo_image = ImageOps.exif_transpose(image)
+            logo_image.thumbnail(RECEIPT_LOGO_SIZE, Image.Resampling.LANCZOS)
+
+        # Copy pixels to a fresh image so uploaded metadata is never embedded.
+        output = BytesIO()
+        pixels = logo_image.convert("RGBA")
+        clean = Image.new("RGBA", pixels.size)
+        clean.paste(pixels)
+        clean.save(output, format="PNG")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return ""
+
+    return "data:image/png;base64," + b64encode(output.getvalue()).decode("ascii")
 
 
 def _delete_old_file_after_commit(field_file, old_name):
@@ -516,6 +554,7 @@ def print_settings_page(request):
         "organisation_print_settings": organisation_settings,
         "print_settings": organisation_settings,
         "print_values": print_values,
+        "logo_preview_src": receipt_logo_source(print_values["logo"]),
         "setting_scope": setting_scope,
         "is_owner": is_owner,
         "workspace_outlets": request.workspace_outlets,

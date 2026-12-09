@@ -3,7 +3,7 @@
 {% block title %}POS | Minty{% endblock %}
 {% block content %}
 
-<div class="page-container pos-page" data-upi-qr-url="{% url 'main:pos_upi_qr' %}" data-checkout-url="{% url 'main:pos_checkout' %}" data-checkout-status-url="{% url 'main:pos_checkout_status' %}" data-completed-url="{% url 'main:pos_completed' %}" data-cashier-id="{{ request.user.pk }}" data-organisation-id="{{ pos_outlet.organisation_id }}" data-customers-url="{% url 'main:pos_customers' %}" data-create-customer-url="{% url 'main:pos_create_customer' %}" data-drafts-url="{% url 'main:pos_drafts' %}" data-save-draft-url="{% url 'main:pos_save_draft' %}" data-recover-url="{% url 'main:pos_recover' %}" data-cancel-draft-url="{% url 'main:pos_cancel_draft' %}" data-products-url="{% url 'main:pos_products' %}" data-identifiers-url="{% url 'main:pos_product_identifiers' %}" data-default-layout="{{ pos_default_layout }}" data-outlet-id="{{ pos_outlet.pk }}" data-currency="{{ pos_currency }}" data-quote-url="{% url 'main:pos_quote' %}">
+<div class="page-container pos-page" data-upi-qr-url="{% url 'main:pos_upi_qr' %}" data-checkout-url="{% url 'main:pos_checkout' %}" data-checkout-status-url="{% url 'main:pos_checkout_status' %}" data-completed-url="{% url 'main:pos_completed' %}" data-cashier-id="{{ request.user.pk }}" data-organisation-id="{{ pos_outlet.organisation_id }}" data-customers-url="{% url 'main:pos_customers' %}" data-create-customer-url="{% url 'main:pos_create_customer' %}" data-drafts-url="{% url 'main:pos_drafts' %}" data-save-draft-url="{% url 'main:pos_save_draft' %}" data-recover-url="{% url 'main:pos_recover' %}" data-cancel-draft-url="{% url 'main:pos_cancel_draft' %}" data-products-url="{% url 'main:pos_products' %}" data-identifiers-url="{% url 'main:pos_product_identifiers' %}" data-default-layout="{{ pos_default_layout }}" data-uses-tables="{{ pos_uses_tables|yesno:'true,false' }}" data-outlet-id="{{ pos_outlet.pk }}" data-currency="{{ pos_currency }}" data-quote-url="{% url 'main:pos_quote' %}">
 
     {% csrf_token %}
     <link rel="stylesheet" href="{% static 'assets/css/pos.css' %}">
@@ -76,7 +76,7 @@
                 </button>
             </div>
 
-            <div class="order-mode-switch" role="group" aria-label="Order type" {% if pos_modes|length == 1 %}hidden{% endif %}>
+            <div class="order-mode-switch" role="group" aria-label="Order type">
                 <button class="active" type="button" data-order-mode="Walk-in" aria-pressed="true"><i class="bi bi-person"></i> Walk-in</button>
                 {% if "dine_in" in pos_modes %}
                 <button type="button" data-order-mode="Dine in" aria-pressed="false"><i class="bi bi-shop"></i> Dine in</button>
@@ -92,12 +92,18 @@
             <div class="order-scroll">
 
                 <div class="order-context">
-                    <label id="tableLabel" for="posTable" hidden>Dining table</label>
-
-                    <div class="context-row" id="posTableRow" data-picker-url="{% url 'main:restaurant_table_picker' %}" hidden>
-                        <select class="form-select" id="posTable" hidden>
-                            <option value="">Select a table</option>
-                        </select>
+                    <div class="pos-table-picker" id="posTableRow" data-picker-url="{% url 'main:restaurant_table_picker' %}" hidden>
+                        <label for="posTable">Dining table</label>
+                        <div class="context-row">
+                            <select class="form-select" id="posTable" aria-describedby="posTableStatus" disabled>
+                                <option value="">Select a table</option>
+                            </select>
+                            <button class="icon-btn" type="button" id="posRefreshTables"
+                                    aria-label="Refresh dining tables" title="Refresh dining tables">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <small id="posTableStatus" role="status"></small>
                     </div>
 
                     <div class="pos-customer-row">
@@ -114,7 +120,7 @@
                     </div>
                 </div>
 
-                <div class="cart-list" id="cartList">
+                <div class="cart-list" id="cartList" role="region" aria-label="Items in current bill" tabindex="0">
                     <div class="empty-cart">
                         <span><i class="bi bi-basket2"></i></span>
                         <b>Your bill is empty</b>
@@ -125,7 +131,7 @@
                 <div class="pos-bill-tools">
                     <button type="button" class="btn btn-light-soft" data-pos-hold disabled><i class="bi bi-pause-circle" aria-hidden="true"></i> Hold bill</button>
                     <details class="pos-more-options">
-                        <summary><i class="bi bi-three-dots" aria-hidden="true"></i> More</summary>
+                        <summary>More</summary>
                         <div class="pos-extra-fields">
                             <button type="button" class="text-button" data-demo-action="order-note">Add note</button>
                             <div class="order-note-editor" hidden id="orderNoteEditor">
@@ -311,8 +317,10 @@
             <span class="pos-success-icon"><i class="bi bi-check-lg"></i></span>
             <h3 id="saleSuccessTitle">Sale recorded</h3>
             <p id="saleSuccessText"></p>
+            <p id="posReceiptPrintStatus" role="status" hidden></p>
             <div class="pos-success-actions">
                 <a id="saleReceiptLink" class="btn btn-light-soft" target="_blank" rel="noopener"><i class="bi bi-printer"></i> View / print receipt</a>
+                <button class="btn btn-light-soft" type="button" id="posSendReceipt" hidden>Print via Bluetooth</button>
                 <button class="btn btn-primary-soft" type="button" data-close-dialog>New sale</button>
             </div>
         </div>

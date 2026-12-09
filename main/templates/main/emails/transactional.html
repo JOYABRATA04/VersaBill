@@ -3,48 +3,90 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
   <title>{{ heading }}</title>
+  <style>
+    @media only screen and (max-width: 480px) {
+      .email-gutter { padding: 20px 10px !important; }
+      .card-header { padding: 22px 20px 24px !important; }
+      .card-body { padding: 22px 20px !important; }
+      .card-title { font-size: 27px !important; line-height: 33px !important; }
+      .receipt-inset { padding-right: 12px !important; padding-left: 12px !important; }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f6f7f1;color:#17251f;font-family:Arial,Helvetica,sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f7f1">
+<body style="margin:0;padding:0;background:#eef2e9;color:#172b23;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#eef2e9">
     <tr>
-      <td align="center" style="padding:36px 16px;">
-        <!--[if mso]><table role="presentation" align="center" width="560"><tr><td><![endif]-->
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;">
+      <td align="center" class="email-gutter" style="padding:36px 16px;">
+        <!--[if mso]><table role="presentation" width="580" align="center"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px;">
           <tr>
-            <td align="center" style="padding:0 0 20px;font-size:27px;line-height:34px;font-weight:bold;color:#18392f;">Minty</td>
+            <td class="card-header" align="left" bgcolor="#172e25" style="text-align:left;background-color:#172e25;padding:30px 32px 28px;border-top:5px solid #d7f56e;border-radius:16px 16px 0 0;color:#ffffff;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td width="32" height="32" align="center" valign="middle" bgcolor="#d7f56e" aria-hidden="true" style="background-color:#d7f56e;border-radius:8px;color:#172e25;font-size:19px;line-height:32px;font-weight:bold;">M</td>
+                  <td style="padding-left:9px;color:#ffffff;font-size:23px;line-height:30px;font-weight:bold;letter-spacing:-.5px;">Minty</td>
+                </tr>
+              </table>
+              {% if card_label %}
+                <p style="margin:23px 0 8px;color:#d7f56e;font-size:11px;line-height:17px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;">{{ card_label }}</p>
+              {% endif %}
+              <h1 class="card-title" style="margin:{% if card_label %}0{% else %}20px 0 0{% endif %};color:#ffffff;font-size:32px;line-height:39px;letter-spacing:-.5px;overflow-wrap:anywhere;">{{ heading }}</h1>
+            </td>
           </tr>
           <tr>
-            <td bgcolor="#ffffff" style="padding:26px 24px;border:1px solid #dce5dc;border-top:4px solid #d9f477;border-radius:12px;">
-              <h1 style="margin:0 0 18px;color:#18392f;font-size:26px;line-height:32px;">{{ heading }}</h1>
+            <td class="card-body" align="left" bgcolor="#ffffff" style="text-align:left;background-color:#ffffff;padding:28px 32px 30px;border:1px solid #dce5d9;border-top:0;border-radius:0 0 16px 16px;">
               {% if otp_code %}
-                <p style="margin:0 0 16px;font-size:16px;line-height:25px;">Enter this code to finish signing in to Minty.</p>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px;">
+                <p style="margin:0 0 14px;color:#31463a;font-size:16px;line-height:24px;">Enter this code to finish signing in to Minty.</p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
                   <tr>
-                    <td align="center" bgcolor="#eef2eb" style="padding:18px 12px;border-radius:8px;color:#18392f;font-family:Consolas,Menlo,monospace;font-size:34px;line-height:42px;font-weight:bold;letter-spacing:5px;">{{ otp_code }}</td>
+                    <td align="center" bgcolor="#edf4e2" style="background-color:#edf4e2;padding:15px 12px 17px;border:1px solid #d6e2ca;border-radius:10px;">
+                      <p style="margin:0 0 7px;color:#425b47;font-size:11px;line-height:16px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">Verification code</p>
+                      <p style="margin:0;color:#172e25;font-family:Consolas,Menlo,'Courier New',monospace;font-size:36px;line-height:44px;font-weight:bold;letter-spacing:5px;">{{ otp_code }}</p>
+                    </td>
                   </tr>
                 </table>
               {% elif detail_rows %}
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="{% if kind == 'plan_expiry' %}#fff8e7{% else %}#f1f5ea{% endif %}" style="background-color:{% if kind == 'plan_expiry' %}#fff8e7{% else %}#f1f5ea{% endif %};margin:0 0 20px;border:1px solid {% if kind == 'plan_expiry' %}#ead8b0{% else %}#dce6d8{% endif %};border-radius:10px;">
+                  {% if details_heading %}
+                    <tr>
+                      <td class="receipt-inset" style="padding:12px 16px;border-bottom:1px dashed {% if kind == 'plan_expiry' %}#cbb581{% else %}#b8c9b8{% endif %};color:{% if kind == 'plan_expiry' %}#694b22{% else %}#365642{% endif %};font-size:11px;line-height:17px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">{{ details_heading }}</td>
+                    </tr>
+                  {% endif %}
                   <tr>
-                    <td bgcolor="#eef2eb" style="padding:14px 16px;border-radius:8px;">
-                      {% for label, value in detail_rows %}
-                        <div style="margin:{% if forloop.first %}0{% else %}8px 0 0{% endif %};font-size:15px;line-height:22px;color:#18392f;overflow-wrap:anywhere;">{{ label }}<br><strong>{{ value }}</strong></div>
-                      {% endfor %}
+                    <td class="receipt-inset" style="padding:5px 16px;">
+                      <table width="100%" cellspacing="0" cellpadding="0" border="0" aria-label="{{ details_heading|default:'Details' }}">
+                        {% for label, value in detail_rows %}
+                          <tr>
+                            <th scope="row" align="left" valign="top" width="42%" style="padding:9px 8px 9px 0;{% if not forloop.last %}border-bottom:1px solid {% if kind == 'plan_expiry' %}#f0e2c5{% else %}#dce6d8{% endif %};{% endif %}color:#43574c;font-size:13px;line-height:20px;font-weight:normal;">{{ label }}</th>
+                            <td align="right" valign="top" style="padding:9px 0;{% if not forloop.last %}border-bottom:1px solid {% if kind == 'plan_expiry' %}#f0e2c5{% else %}#dce6d8{% endif %};{% endif %}color:#172e25;font-size:{% if forloop.first and kind == 'plan_expiry' %}16{% else %}14{% endif %}px;line-height:20px;font-weight:bold;overflow-wrap:anywhere;word-wrap:break-word;">{{ value }}</td>
+                          </tr>
+                        {% endfor %}
+                      </table>
                     </td>
                   </tr>
                 </table>
               {% endif %}
               {% for paragraph in paragraphs %}
                 {% if paragraph %}
-                  <p style="margin:0 0 14px;font-size:16px;line-height:25px;overflow-wrap:anywhere;">{{ paragraph|linebreaksbr }}</p>
+                  <p style="margin:0 0 14px;color:#31463a;font-size:15px;line-height:24px;overflow-wrap:anywhere;">{{ paragraph|linebreaksbr }}</p>
                 {% endif %}
               {% endfor %}
+              {% if sign_in_steps %}
+                <h2 style="margin:20px 0 8px;color:#172e25;font-size:17px;line-height:23px;">How to sign in</h2>
+                <ol style="margin:0 0 18px;padding-left:23px;color:#31463a;font-size:14px;line-height:22px;">
+                  {% for step in sign_in_steps %}
+                    <li style="padding:0 0 6px 2px;">{{ step }}</li>
+                  {% endfor %}
+                </ol>
+              {% endif %}
               {% if action_url %}
-                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 0;">
                   <tr>
-                    <td bgcolor="#18392f" style="border-radius:8px;mso-padding-alt:12px 18px;">
-                      <a href="{{ action_url }}" style="display:inline-block;padding:12px 18px;color:#ffffff;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;">{{ action_label }}</a>
+                    <td align="center" bgcolor="#d7f56e" style="background-color:#d7f56e;border:1px solid #c1dd60;border-radius:8px;mso-padding-alt:12px 18px;">
+                      <a href="{{ action_url }}" style="display:inline-block;padding:12px 18px;color:#172e25;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;mso-padding-alt:0;">{{ action_label }}</a>
                     </td>
                   </tr>
                 </table>
@@ -52,7 +94,7 @@
             </td>
           </tr>
           <tr>
-            <td align="center" style="padding:18px 8px 0;font-size:13px;line-height:20px;color:#52665b;">Minty &middot; Fresh bill everytime</td>
+            <td align="center" style="padding:17px 8px 0;color:#4c6355;font-size:12px;line-height:18px;"><strong style="color:#213c2e;">Minty</strong> &middot; Fresh bill everytime</td>
           </tr>
         </table>
         <!--[if mso]></td></tr></table><![endif]-->

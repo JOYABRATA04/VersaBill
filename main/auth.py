@@ -210,6 +210,7 @@ def request_otp(request):
         message = transactional_email(
             subject="Your Minty sign-in code",
             heading="Verify your sign-in",
+            kind="otp",
             body=(
                 f"This code expires in {OTP_SESSION_SECONDS // 60} minutes and can be used once. "
                 "Keep it private and enter it only on the Minty sign-in page.\n\n"

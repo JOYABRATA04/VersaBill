@@ -110,7 +110,8 @@ class Command(BaseCommand):
                         body=body,
                         recipient=address,
                         heading="Your Minty plan is ending soon",
-                        detail_rows=(("Current plan", plan_name), ("Expires on", expiry)),
+                        kind="plan_expiry",
+                        detail_rows=(("Expires on", expiry), ("Current plan", plan_name)),
                         action_label="Sign in to Minty",
                     )
                     delivered = mailers.default.send_messages([message])

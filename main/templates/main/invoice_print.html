@@ -50,6 +50,9 @@
 </head>
 <body>
     <div class="tools">
+        {% if printer_test %}
+        <button type="button" id="testPrint">Print test page</button>
+        {% else %}
         <form method="post" id="printForm">
             {% csrf_token %}
             <button type="submit" {% if blocked or invoice.print_requests and not settings.allow_reprint %}disabled{% endif %}>
@@ -58,10 +61,9 @@
         </form>
         {% if blocked or invoice.print_requests and not settings.allow_reprint %}
             <p>Reprinting is disabled by outlet policy.</p>
-        {% elif settings.print_method == 'automatic' %}
-            <p>Browser printing is used until a local printer bridge is connected.</p>
         {% else %}
             <p>{{ settings.paper_size }} · Select matching printer paper.</p>
+        {% endif %}
         {% endif %}
     </div>
 
@@ -71,8 +73,8 @@
             <p class="notice"><strong>DUPLICATE COPY</strong></p>
         {% endif %}
         <header class="r-brand">
-            {% if settings.logo_url %}
-                <img src="{{ settings.logo_url }}" alt="Business logo">
+            {% if receipt_logo_src %}
+                <img src="{{ receipt_logo_src }}" alt="Business logo">
             {% endif %}
             <h1>{% firstof data.seller.organisation data.seller.legal_name %}</h1>
             {% if gst == 'gst' and not legacy and data.seller.legal_name and data.seller.legal_name != data.seller.organisation %}
@@ -90,7 +92,9 @@
             {% if gst == 'gst' and not legacy %}<p><strong>TAX INVOICE</strong></p>{% endif %}
         </header>
         <div class="r-divider"></div>
-        {% if legacy %}
+        {% if printer_test %}
+            <p class="notice">MINTY PRINTER TEST</p>
+        {% elif legacy %}
             <p class="notice">Historical receipt — not a tax invoice.</p>
             <div class="r-row"><span>Order: {{ data.order_number|default:order.pk }}</span><span>{{ order.completed_at|date:'d/m/Y' }}</span></div>
         {% else %}
@@ -142,6 +146,9 @@
             {% if data.price_mode == 'inclusive' and gst == 'gst' %}<div class="tax-detail">Taxes included in prices.</div>{% endif %}
             <div class="r-row r-total"><span>TOTAL</span><span class="amount">{% if currency == 'INR' %}₹{% else %}{{ currency }} {% endif %}{{ data.total|floatformat:2 }}</span></div>
         {% endwith %}
+        {% if payment_methods %}
+            <div class="r-row"><span>Payment method</span><strong>{{ payment_methods|join:" + " }}</strong></div>
+        {% endif %}
         <!-- <div class="r-divider"></div> -->
         {% if gst == 'gst' and not legacy %}
             
@@ -157,24 +164,37 @@
     <script>
         (() => {
             const form = document.getElementById('printForm');
-            form.addEventListener('submit', () => {
+            form?.addEventListener('submit', () => {
                 form.querySelector('button').disabled = true;
             });
-            {% if printing and not blocked %}
-                window.addEventListener('load', () => {
-                    const sheet = document.getElementById('receiptSheet');
-                    const copies = Math.max(1, Math.min(5, Number('{{ settings.number_of_copies|unlocalize }}') || 1));
-                    for (let i = 1; i < copies; i++) {
-                        const copy = sheet.cloneNode(true);
-                        copy.removeAttribute('id');
-                        copy.classList.add('copy');
-                        document.body.append(copy);
-                    }
-                    window.print();
-                }, { once: true });
+            const sendPrintStatus = state => {
+                {% if embedded %}
+                    window.parent.postMessage({type: 'minty-receipt-print', state}, window.location.origin);
+                {% endif %}
+            };
+            {% if printer_test %}
+                document.getElementById('testPrint').addEventListener('click', printReceipt);
+            {% elif printing and not blocked %}
+                window.addEventListener('load', printReceipt, { once: true });
             {% elif auto and not blocked %}
                 window.addEventListener('load', () => form.requestSubmit(), { once: true });
+            {% else %}
+                sendPrintStatus('skipped');
             {% endif %}
+
+            function printReceipt() {
+                const sheet = document.getElementById('receiptSheet');
+                const copies = Math.max(1, Math.min(5, Number('{{ settings.number_of_copies|unlocalize }}') || 1));
+                for (let i = 1; i < copies; i++) {
+                    const copy = sheet.cloneNode(true);
+                    copy.removeAttribute('id');
+                    copy.classList.add('copy');
+                    document.body.append(copy);
+                }
+                window.addEventListener('afterprint', () => sendPrintStatus('closed'), { once: true });
+                sendPrintStatus('opened');
+                window.print();
+            }
         })();
     </script>
 </body>

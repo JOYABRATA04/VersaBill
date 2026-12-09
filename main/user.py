@@ -22,6 +22,8 @@ from .models import (
     RoleMaster,
     OrganisationMembershipMaster,
     UserOutletAssignmentMaster,
+    MemberWelcomeEmail,
+    PlatformSettingMaster,
 )
 
 # ---------------------------------------------------------
@@ -374,9 +376,12 @@ def create_staff(request):
                 or existing_membership.outlet_assignments.exclude(outlet=selected_outlet).exists()
             ):
                 return _json_error("An organisation owner must renew this invitation.", 403)
+            now = timezone.now()
+            # Re-submitting a still-valid invitation must not send repeated email.
+            fresh_invitation = existing_membership is None or existing_membership.invitation_expires_at <= now
             staff_membership.role = role
             staff_membership.is_active = False
-            staff_membership.invitation_expires_at = timezone.now() + timedelta(days=7)
+            staff_membership.invitation_expires_at = now + timedelta(days=7)
             staff_membership.display_name = full_name
             staff_membership.contact_email = email
             staff_membership.save()
@@ -393,15 +398,28 @@ def create_staff(request):
                 )
             record_audit("staff.invited", membership.organisation_id, request.user.pk, staff_membership.pk)
 
+            email_queued = fresh_invitation and PlatformSettingMaster.get_settings().member_welcome_email_enabled
+            if email_queued:
+                MemberWelcomeEmail.objects.create(
+                    membership=staff_membership,
+                    recipient=email,
+                    invitation_expires_at=staff_membership.invitation_expires_at,
+                )
+
     except IntegrityError:
         return _json_error("The invitation could not be saved. Please try again.")
 
     if request.content_type != "application/json":
         return redirect("main:users")
 
+    message = (
+        "Invitation created. Minty will email the member their sign-in details."
+        if email_queued
+        else "Invitation created. Share the Organisation ID with the member. They can sign in with their email within seven days."
+    )
     return JsonResponse({
         "ok": True,
-        "message": "Invitation created. Share the Organisation ID with the member. They can sign in with their email within seven days.",
+        "message": message,
         "member": {
             "name": full_name,
             "email": email,

@@ -38,9 +38,10 @@ def send_hot_lead_confirmations(platform):
                     body=body,
                     recipient=lead.email,
                     heading="We received your enquiry",
+                    kind="contact_enquiry",
                     detail_rows=(
-                        ("Enquiry", lead.get_subject_display()),
                         ("Reference", lead.reference),
+                        ("Enquiry", lead.get_subject_display()),
                     ),
                 )
                 delivered = mailers.default.send_messages([message]) == 1

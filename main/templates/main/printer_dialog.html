@@ -1,0 +1,32 @@
+<dialog id="workspacePrinterDialog" class="workspace-printer-dialog" aria-labelledby="workspacePrinterTitle"
+        {% if workspace_nav.pos %}
+        data-organisation-id="{{ workspace_organisation.pk }}" data-outlet-id="{{ workspace_selected_outlet.pk }}"
+        data-method="{{ pos_print.print_method }}" data-paper="{{ pos_print.paper_size }}"
+        data-test-url="{% url 'main:pos_printer_test' %}?outlet_id={{ workspace_selected_outlet.pk }}"
+        {% endif %}>
+    <div class="workspace-printer-head">
+        <h2 id="workspacePrinterTitle">Printer connection</h2>
+        <form method="dialog">
+            <button type="submit" class="icon-btn small" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </form>
+    </div>
+    <div class="workspace-printer-body">
+        {% if workspace_nav.pos %}
+        <p id="workspacePrinterPreferences" class="workspace-printer-preferences"></p>
+        <p>Use <strong>Test system printer</strong> to open a sample and choose your printer in the browser's print dialog.</p>
+        <p id="workspaceBluetoothPrinterHelp" hidden></p>
+        <div class="workspace-printer-actions">
+            <button type="button" class="btn btn-primary-soft" id="posBluetoothPrinter" hidden>Connect Bluetooth</button>
+            <button type="button" class="btn btn-light-soft" id="posBluetoothTest" hidden>Test Bluetooth printer</button>
+            <button type="button" class="btn btn-light-soft" id="posUseSystemPrinter">Use system printer</button>
+            <a class="btn btn-light-soft" href="{% url 'main:pos_printer_test' %}?outlet_id={{ workspace_selected_outlet.pk }}"
+               target="_blank" rel="noopener">Test system printer</a>
+        </div>
+        <p id="posPrinterStatus" role="status"></p>
+        {% elif workspace_organisation_scope or not workspace_selected_outlet %}
+        <p>Select a single outlet to connect its POS printer.</p>
+        {% else %}
+        <p>POS access is required to connect a printer for this outlet.</p>
+        {% endif %}
+    </div>
+</dialog>

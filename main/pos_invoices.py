@@ -3,14 +3,16 @@ from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.http import require_GET, require_http_methods
 from .access_control import workspace_required
 from .models import (InvoiceMaster, InvoiceSequenceMaster, OrderMaster,
-                     OrganisationPrintSettingsMaster, OutletPrintSettingsMaster)
+                     OrganisationPaymentTypeMaster, OrganisationPrintSettingsMaster, OutletPrintSettingsMaster)
+from .printing import receipt_logo_source
 
 CENT = Decimal('0.01')
 ZERO = Decimal('0.00')
@@ -23,16 +25,36 @@ def financial_year(instant):
 
 
 def print_settings(order):
-    base = OrganisationPrintSettingsMaster.objects.filter(organisation_id=order.organisation_id).first() or OrganisationPrintSettingsMaster()
-    override = OutletPrintSettingsMaster.objects.filter(outlet_id=order.outlet_id).first()
+    return outlet_print_settings(order.organisation_id, order.outlet_id)
+
+
+def outlet_print_settings(organisation_id, outlet_id):
+    base = OrganisationPrintSettingsMaster.objects.filter(organisation_id=organisation_id).first() or OrganisationPrintSettingsMaster()
+    override = OutletPrintSettingsMaster.objects.filter(outlet_id=outlet_id).first()
     fields = ('bill_type','paper_size','template_style','header_message','footer_message','show_address','show_gstin','show_customer','show_tax','print_method','printer_name','auto_print_bill','number_of_copies','allow_reprint','duplicate_watermark')
     result = {f: getattr(override,f) if override and getattr(override,f) is not None else getattr(base,f) for f in fields}
     logo = override.logo if override and override.logo else (None if override and override.remove_organisation_logo else base.logo)
-    result['logo_url'] = logo.url if logo else ''
+    result['logo'] = logo
     if result['paper_size'] not in ('58mm','80mm','A4','A5'):
         result['paper_size']='80mm'
     result['number_of_copies']=max(1,min(5,result['number_of_copies']))
     return result
+
+
+def receipt_payment_methods(data, order=None):
+    payments = data.get('payments')
+    if payments is None and order is not None:
+        # Some older invoices have no payment section in their snapshot.
+        payments = order.payments.order_by('pk').values('method_name', 'method_category')
+
+    categories = dict(OrganisationPaymentTypeMaster.CATEGORY_CHOICES)
+    names = []
+    for payment in payments or ():
+        category = payment.get('method_category') or ''
+        name = (payment.get('method_name') or '').strip() or categories.get(category, category)
+        if name and name not in names:
+            names.append(name)
+    return names
 
 
 def tax_components(gst, local):
@@ -117,41 +139,105 @@ def receipt_info(order, *, settings=None, invoice=None):
         invoice = getattr(order, "invoice", None)
     if settings is None:
         settings = print_settings(order)
-    return {'order_number':display_number(order), 'business_date':order.business_date, 'invoice_number':invoice.number if invoice else '', 'receipt_url':reverse('main:pos_receipt',kwargs={'order_id':order.public_id})+'?outlet_id='+str(order.outlet_id), 'auto_print':settings['auto_print_bill'], 'allow_reprint':settings['allow_reprint']}
+    return {
+        'order_number': display_number(order),
+        'business_date': order.business_date,
+        'invoice_number': invoice.number if invoice else '',
+        'receipt_url': reverse('main:pos_receipt', kwargs={'order_id': order.public_id}) + '?outlet_id=' + str(order.outlet_id),
+        'auto_print': settings['auto_print_bill'],
+        'allow_reprint': settings['allow_reprint'],
+        'print_method': settings['print_method'],
+        'paper_size': settings['paper_size'],
+    }
 
 
-@workspace_required(permission='pos.use',require_outlet=True)
+@workspace_required(permission='pos.use', require_outlet=True)
+@require_GET
+def printer_test(request):
+    organisation = request.workspace_organisation
+    outlet = request.workspace_outlet
+    if request.GET.get('outlet_id') != str(outlet.pk):
+        raise Http404('Outlet changed.')
+    settings = outlet_print_settings(organisation.pk, outlet.pk)
+    if request.GET.get('format') == 'preferences':
+        response = JsonResponse({key: settings[key] for key in ('print_method', 'paper_size')})
+        response['Cache-Control'] = 'private, no-store'
+        return response
+    return render(request, 'main/invoice_print.html', {
+        'printer_test': True,
+        'settings': settings,
+        'receipt_logo_src': receipt_logo_source(settings['logo']),
+        'payment_methods': ('Cash',),
+        'data': {
+            'document_type': 'Printer test',
+            'seller': {'organisation': organisation.name},
+            'currency': 'INR',
+            'lines': [{'item_name': 'Sample item', 'quantity': 1, 'subtotal': 100}],
+            'subtotal': 100, 'total': 100, 'packaging': 0, 'discount': 0,
+            'gst_amount': 0, 'cess_amount': 0,
+        },
+    })
+
+
+@workspace_required(permission='pos.use', require_outlet=True)
 @require_http_methods(["GET", "POST"])
-def receipt_page(request,order_id):
+@xframe_options_sameorigin
+def receipt_page(request, order_id):
     from .pos_drafts import cashier_orders
 
-    if request.GET.get('outlet_id')!=str(request.workspace_outlet.pk):
+    if request.GET.get('outlet_id') != str(request.workspace_outlet.pk):
         raise Http404('Outlet changed.')
     order = cashier_orders(request).filter(public_id=order_id, status=OrderMaster.Status.COMPLETED).first()
     if not order:
         raise Http404('Sale unavailable.')
-    invoice=InvoiceMaster.objects.filter(order=order).first()
-    # Historical Step 05 sales are receipts only. Never silently backdate tax invoices.
-    data=invoice.snapshot if invoice else snapshot(order)
-    settings=print_settings(order)
-    printing=False
-    duplicate=False
-    blocked=False
-    if request.method=='POST':
+    invoice = InvoiceMaster.objects.filter(order=order).first()
+    settings = print_settings(order)
+    automatic = request.GET.get('auto') == '1'
+    embedded = automatic and request.GET.get('embedded') == '1'
+    bluetooth = request.method == 'POST' and request.GET.get('output') == 'bluetooth'
+    if bluetooth and (
+        not invoice or settings['print_method'] != 'automatic'
+        or settings['paper_size'] not in ('58mm', '80mm')
+        or request.POST.get('paper_size') != settings['paper_size']
+    ):
+        return JsonResponse({'error': 'Print preferences changed or this is a historical receipt. Open the receipt to print.'}, status=409)
+
+    printing = duplicate = blocked = False
+    if request.method == 'POST':
         if invoice:
             with transaction.atomic():
-                invoice=InvoiceMaster.objects.select_for_update().get(pk=invoice.pk)
-                duplicate=invoice.print_requests>0
-                if duplicate and not settings['allow_reprint']:
-                    blocked=True
-                else:
-                    invoice.print_requests+=1
+                invoice = InvoiceMaster.objects.select_for_update().get(pk=invoice.pk)
+                duplicate = invoice.print_requests > 0
+                # Automatic requests are original-only, including simultaneous tabs.
+                blocked = (
+                    duplicate and (automatic or not settings['allow_reprint'])
+                    or automatic and not settings['auto_print_bill']
+                )
+                if not blocked:
+                    invoice.print_requests += 1
                     invoice.save(update_fields=['print_requests'])
-                    printing=True
+                    printing = True
         else:
-            # Legacy receipts have no print ledger; restrict to outlets permitting reprints.
-            printing=settings['allow_reprint']
-            blocked=not printing
-    response=render(request,'main/invoice_print.html',{'order':order,'invoice':invoice,'data':data,'settings':settings,'legacy':not invoice,'printing':printing,'duplicate':duplicate,'blocked':blocked,'auto':request.method=='GET' and request.GET.get('auto')=='1' and settings['auto_print_bill'] and invoice and not invoice.print_requests})
-    response['Cache-Control']='private, no-store'
+            # Historical orders have no invoice print ledger.
+            printing = settings['allow_reprint'] and not automatic
+            blocked = not printing
+    if bluetooth:
+        if blocked:
+            return JsonResponse({'error': 'This print request was skipped. It may already have been sent, or outlet rules prevent it.'}, status=409)
+        return JsonResponse({
+            'copies': settings['number_of_copies'],
+            'duplicate': duplicate and settings['duplicate_watermark'],
+        })
+
+    # Historical sales stay receipts instead of acquiring new tax invoices.
+    data = invoice.snapshot if invoice else snapshot(order)
+    auto = request.method == 'GET' and automatic and settings['auto_print_bill'] and invoice and not invoice.print_requests
+    response = render(request, 'main/invoice_print.html', {
+        'order': order, 'invoice': invoice, 'data': data, 'settings': settings,
+        'receipt_logo_src': receipt_logo_source(settings['logo']),
+        'payment_methods': receipt_payment_methods(data, order),
+        'legacy': not invoice, 'printing': printing, 'duplicate': duplicate,
+        'blocked': blocked, 'auto': auto, 'embedded': embedded,
+    })
+    response['Cache-Control'] = 'private, no-store'
     return response

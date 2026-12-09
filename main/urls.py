@@ -83,6 +83,7 @@ urlpatterns = [
     path("pos/quote/", pos_module.quote, name="pos_quote"),
     path("pos/checkout/", pos_checkout.checkout, name="pos_checkout"),
     path("pos/checkout/status/", pos_checkout.checkout_status, name="pos_checkout_status"),
+    path("pos/printer-test/", pos_invoices.printer_test, name="pos_printer_test"),
     path("pos/completed/", pos_checkout.completed, name="pos_completed"),
     path("pos/receipt/<uuid:order_id>/", pos_invoices.receipt_page, name="pos_receipt"),
     path("pos/customers/", pos_drafts.customers, name="pos_customers"),

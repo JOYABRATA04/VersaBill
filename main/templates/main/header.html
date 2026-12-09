@@ -441,56 +441,53 @@
                     </div>
                 </div>
             </header>
-            {% if not workspace_organisation_scope %}
-            {% if workspace_nav.pos or workspace_nav.orders %}
-            <nav class="quickbar">
-                <span class="quickbar-label">
-                    QUICK ACCESS
-                </span>
-                {% if workspace_nav.pos %}<a class="quick-link{% if request.resolver_match.url_name == 'pos' %} active{% endif %}"
-                    href="{% url 'main:pos' %}" {% if request.resolver_match.url_name == 'pos' %} aria-current="page"{% endif %}>
-                    <i class="bi bi-basket2">
-                    </i>
-                    <span>
-                        POS
+            {% if workspace_membership %}
+            <nav class="quickbar" aria-label="Quick Access">
+                <div class="quickbar-links">
+                    <span class="quickbar-label">
+                        QUICK ACCESS
                     </span>
-                </a>{% endif %}
-                {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'orders' %} active{% endif %}"
-                    href="{% url 'main:orders' %}" {% if request.resolver_match.url_name == 'orders' %}
-                    aria-current="page" {% endif %}">
-                    <i class="bi bi-receipt">
-                    </i>
-                    <span>
-                        Orders
-                    </span>
-                </a>{% endif %}
-                {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
-                    href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
-                    aria-current="page" {% endif %}>
-                    <i class="bi bi-fire">
-                    </i>
-                    <span>
-                        Kitchen
-                    </span>
-                </a>{% endif %}
-                {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'tables' %} active{% endif %}"
-                    href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
-                    aria-current="page" {% endif %}>
-                    <i class="bi bi-calendar2-check">
-                    </i>
-                    <span>
-                        Tables
-                    </span>
-                </a>{% endif %}
-                <!-- {% if workspace_nav.orders %}<a class="side-link{% if request.resolver_match.url_name == 'tables' %} active{% endif %}"
+                    {% if workspace_nav.pos %}<a class="quick-link{% if request.resolver_match.url_name == 'pos' %} active{% endif %}"
+                        href="{% url 'main:pos' %}" {% if request.resolver_match.url_name == 'pos' %} aria-current="page"{% endif %}>
+                        <i class="bi bi-basket2">
+                        </i>
+                        <span>
+                            POS
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'orders' %} active{% endif %}"
+                        href="{% url 'main:orders' %}" {% if request.resolver_match.url_name == 'orders' %}
+                        aria-current="page" {% endif %}">
+                        <i class="bi bi-receipt">
+                        </i>
+                        <span>
+                            Orders
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
+                        href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
+                        aria-current="page" {% endif %}>
+                        <i class="bi bi-fire">
+                        </i>
+                        <span>
+                            Kitchen
+                        </span>
+                    </a>{% endif %}
+                    {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'tables' %} active{% endif %}"
                         href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
                         aria-current="page" {% endif %}>
-                        <i class="bi bi-layout-three-columns">
+                        <i class="bi bi-calendar2-check">
                         </i>
                         <span>
                             Tables
                         </span>
-                    </a>{% endif %} -->
+                    </a>{% endif %}
+                </div>
+                <button type="button" class="quick-link quick-printer" id="posConnectPrinter"
+                        aria-haspopup="dialog" aria-controls="workspacePrinterDialog" data-state="disconnected"
+                        title="Printer not connected">
+                    <i class="bi bi-printer" data-printer-icon aria-hidden="true"></i>
+                    <span data-printer-label>Connect printer</span>
+                </button>
             </nav>
-            {% endif %}
             {% endif %}

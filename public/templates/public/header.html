@@ -19,13 +19,13 @@
           <li><a{% if seo.page == 'about' %} class="active" aria-current="page"{% endif %} href="{% url 'about' %}">About us</a></li>
           <li><a{% if seo.page == 'pricing' %} class="active" aria-current="page"{% endif %} href="{% url 'pricing' %}">Pricing</a></li>
           <li><a{% if seo.page == 'contact' %} class="active" aria-current="page"{% endif %} href="{% url 'contact' %}">Contact</a></li>
-          <li class="mobile-menu-login"><a  href="{% url 'main:auth' %}">Sign in to your workspace <i
+          <li class="mobile-menu-login"><a  href="{% url 'main:auth' %}" target="_blank">Sign in to your workspace <i
                 class="bi bi-arrow-up-right"></i></a></li>
         </ul>
       </nav>
       <div class="nav-actions">
-        <a class="nav-login"  href="{% url 'main:auth' %}">Sign in</a>
-        <a class="btn-vb nav-trial" href="{% url 'main:auth' %}">Try 10 days <i
+        <a class="nav-login" target="_blank"  href="{% url 'main:auth' %}">Sign in</a>
+        <a class="btn-vb nav-trial" target="_blank" href="{% url 'main:auth' %}">Try 10 days <i
             class="bi bi-arrow-up-right"></i></a>
       </div>
     </div>

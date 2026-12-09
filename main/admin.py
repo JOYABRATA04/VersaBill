@@ -309,6 +309,23 @@ class PlatformSettingAdmin(
             },
         ),
         (
+            "Member welcome email",
+            {
+                "description": (
+                    "Sent to newly invited organisation members. Enter plain text. "
+                    "Available placeholders: ${member_name}, ${organisation_name}, "
+                    "${organisation_id}, ${role_name}, ${member_email}. "
+                    "Minty adds the invitation details and sign-in steps automatically. "
+                    "Turning this off pauses queued emails and skips new invitations while disabled."
+                ),
+                "fields": (
+                    "member_welcome_email_enabled",
+                    "member_welcome_email_subject",
+                    "member_welcome_email_body",
+                ),
+            },
+        ),
+        (
             "Hot lead confirmation",
             {
                 "description": (

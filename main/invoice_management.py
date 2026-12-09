@@ -14,7 +14,8 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .csv_exports import MAX_EXPORT_ROWS, export_limit_response, export_window, stream_csv
 from .access_control import workspace_required, has_permission
 from .models import InvoiceMaster, OrderMaster, OrderPaymentMaster
-from .pos_invoices import print_settings
+from .pos_invoices import print_settings, receipt_payment_methods
+from .printing import receipt_logo_source
 from .services.order_numbering import display_number
 
 ZERO = Decimal('0.00')
@@ -170,4 +171,9 @@ def invoice_print(request, invoice_id):
                 invoice.print_requests += 1
                 invoice.save(update_fields=['print_requests'])
                 printing = True
-    return render(request,'main/invoice_print.html',dict(order=order,invoice=invoice,data=invoice.snapshot,settings=settings,legacy=False,printing=printing,duplicate=duplicate,blocked=blocked,auto=False))
+    return render(request, 'main/invoice_print.html', {
+        'order': order, 'invoice': invoice, 'data': invoice.snapshot, 'settings': settings,
+        'receipt_logo_src': receipt_logo_source(settings['logo']),
+        'payment_methods': receipt_payment_methods(invoice.snapshot, order),
+        'legacy': False, 'printing': printing, 'duplicate': duplicate, 'blocked': blocked, 'auto': False,
+    })

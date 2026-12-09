@@ -15,6 +15,9 @@
   let quoteVersion = 0;
   let quoteTimer, quoteController, autoTimer, lastSaved='', autoBlocked=false, paymentOpen=false;
   const quoteStatus = $('#quoteStatus');
+  const modeButtons = $$('[data-order-mode]', root);
+  const requiresDiningTable = () => root.dataset.usesTables === 'true' && state.mode === 'Dine in';
+  const orderModeAvailable = () => modeButtons.some(button => button.dataset.orderMode === state.mode);
 
   const nodes = {
     cart: $('#cartList'), subtotal: $('#cartSubtotal'), tax: $('#cartTax'), discount: $('#cartDiscount'),
@@ -35,8 +38,10 @@
     $('#smartOffer').hidden=true;
     $('#appliedOffer').hidden=true;
     clearTimeout(autoTimer);
-    quoteStatus.textContent = '';
+    const modeAvailable = orderModeAvailable();
+    quoteStatus.textContent = modeAvailable ? '' : 'The saved order type is disabled. Choose an available order type to continue.';
     render();
+    if (!modeAvailable) return;
     const started = performance.now();
     if (cart.size) quoteTimer = setTimeout(() => fetchQuote(version, started), 120);
     else if(state.draftId) { $('#draftStatus').textContent='Previous saved order kept in Saved orders.'; }
@@ -127,6 +132,7 @@
     nodes.mobileTotal.textContent = pending ? '—' : money(totals.total);
     nodes.checkout.disabled = !pendingPayment && (totals.qty === 0 || saving || pending || autoBlocked);
     nodes.checkout.innerHTML = pendingPayment ? 'Resume payment <i class="bi bi-arrow-right" aria-hidden="true"></i>' :
+      !orderModeAvailable() ? 'Select an order type' :
       pending ? 'Calculating total…' :
       totals.qty ? 'Take payment <i class="bi bi-arrow-right" aria-hidden="true"></i>' : 'Add items to continue';
     nodes.mobileCount?.setAttribute('aria-live', 'polite');
@@ -331,47 +337,70 @@
     item.qty=value;refreshQuote();
   });
   // Dine-in, takeaway and delivery context.
+  const tableRow = $('#posTableRow');
+  const tableStatus = $('#posTableStatus');
+  const refreshTables = $('#posRefreshTables');
   let tableRequest = 0;
   async function loadTables() {
     const sequence = ++tableRequest;
-    const tableRow = $('#posTableRow');
-    const dineIn = state.mode === 'Dine in';
+    const dineIn = requiresDiningTable() && orderModeAvailable();
+    tableRow.hidden = !dineIn;
     nodes.table.disabled = true;
-    nodes.table.hidden = tableRow.hidden = $('#tableLabel').hidden = !dineIn;
+    refreshTables.disabled = dineIn;
     if (!dineIn) return;
+
+    tableStatus.textContent = 'Loading dining tables…';
     try {
       const {tables} = await request(tableRow.dataset.pickerUrl);
       if (sequence !== tableRequest) return;
-      nodes.table.replaceChildren(new Option('Select a table', ''));
-      for (const table of tables) {
-        const option = new Option(`${table.floor} · ${table.name}`, table.id);
-        option.disabled = table.status === 'occupied' && table.order_id !== state.draftId;
-        nodes.table.append(option);
-      }
+      const preferred = state.tableId;
+      const options = tables.map(table => {
+        const occupied = table.status === 'occupied' && table.order_id !== state.draftId;
+        const label = `${table.floor} · ${table.name}${occupied ? ' (occupied)' : ''}`;
+        const option = new Option(label, String(table.id));
+        option.disabled = occupied;
+        return option;
+      });
+      const available = options.some(option => !option.disabled);
+      nodes.table.replaceChildren(new Option('Select a table', ''), ...options);
+      state.tableId = options.some(option => !option.disabled && option.value === preferred) ? preferred : '';
       nodes.table.value = state.tableId;
-      if (nodes.table.selectedOptions[0]?.disabled) nodes.table.value = '';
-      state.tableId = nodes.table.value;
-      nodes.table.disabled = false;
-      render();
+      nodes.table.disabled = !available;
+      if (!tables.length) tableStatus.textContent = 'No active tables at this outlet. Add a table in Tables.';
+      else if (!available) tableStatus.textContent = 'All tables are occupied. Refresh to check again.';
+      else if (preferred && !state.tableId) tableStatus.textContent = 'That table is unavailable. Select another table.';
+      else tableStatus.textContent = '';
+      if (state.tableId !== preferred) refreshQuote();
+      else if (state.tableId) scheduleAutoSave();
     } catch (error) {
-      if (sequence === tableRequest) notify(error.message);
+      if (sequence === tableRequest) {
+        tableStatus.textContent = 'Could not load dining tables. Use Refresh to try again.';
+      }
+    } finally {
+      if (sequence === tableRequest) {
+        refreshTables.disabled = false;
+        render();
+      }
     }
   }
+  refreshTables.addEventListener('click', loadTables);
   nodes.table?.addEventListener('change', () => {
     state.tableId = nodes.table.value;
     refreshQuote();
   });
-  $$('[data-order-mode]').forEach(button => button.addEventListener('click', () => {
-    state.mode = button.dataset.orderMode;
-    $$('[data-order-mode]').forEach(item => {
-      item.classList.toggle('active', item === button);
-      item.setAttribute('aria-pressed', String(item === button));
+  function setOrderMode(mode) {
+    state.mode = mode;
+    modeButtons.forEach(button => {
+      const selected = button.dataset.orderMode === mode;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
     });
-    if (nodes.table) loadTables();
-    if (nodes.deliveryWrap) nodes.deliveryWrap.hidden = state.mode !== 'Delivery';
+    loadTables();
+    nodes.deliveryWrap.hidden = mode !== 'Delivery' || !orderModeAvailable();
     refreshQuote();
+  }
 
-  }));
+  modeButtons.forEach(button => button.addEventListener('click', () => setOrderMode(button.dataset.orderMode)));
 
   // Open the mobile cart as a bottom sheet. Clicking its backdrop closes it.
   const sheetScrim = document.createElement('button');
@@ -485,7 +514,7 @@
   $('#walkInCustomer').onclick=()=>{selectCustomer(null);customerDialog.close();};
   function newId(){if(globalThis.crypto?.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;}
   function draftPayload(status='draft') {
-    return {id:state.draftId,version:state.draftVersion,status,items:[...cart].map(([id,item])=>({id,quantity:item.qty})),customer_id:state.customer?.id||'',code:state.couponCode,mode:state.mode,note:state.orderNote,address:nodes.deliveryAddress.value,table_id:state.mode === 'Dine in' ? state.tableId : null};
+    return {id:state.draftId,version:state.draftVersion,status,items:[...cart].map(([id,item])=>({id,quantity:item.qty})),customer_id:state.customer?.id||'',code:state.couponCode,mode:state.mode,note:state.orderNote,address:state.mode === 'Delivery' ? nodes.deliveryAddress.value : '',table_id:requiresDiningTable() ? state.tableId : null};
   }
   function draftSignature(payload=draftPayload()){
     const {id,version,status,...fields}=payload;
@@ -510,7 +539,7 @@
     if(saving||paymentOpen||pendingPayment||submitting||autoBlocked)return;
     if(scanBusy||scanQueue.length){if(automatic)scheduleAutoSave();else notify('Wait for barcode scans to finish.');return;}
     if(!cart.size)return;
-    if(state.mode === 'Dine in' && !state.tableId) {
+    if(requiresDiningTable() && (nodes.table.disabled || !state.tableId)) {
       if (!automatic) notify('Select a dining table.');
       return;
     }
@@ -565,10 +594,8 @@
     nodes.deliveryAddress.value=t.address;
     for(const i of t.items)cart.set(i.id,{...i,price:Number(i.price),qty:Number(i.qty)});
     const mode={walk_in:'Walk-in',dine_in:'Dine in',takeaway:'Takeaway',delivery:'Delivery'}[t.mode];
-    const modeButton=$$('[data-order-mode]').find(b=>b.dataset.orderMode===mode);
-    if(modeButton)modeButton.click();else notify('Saved mode is no longer enabled; review before saving.');
+    setOrderMode(mode);
     lastSaved=draftSignature();
-    refreshQuote();
     if(t.customer_unavailable)notify('Saved customer is inactive. Select another customer.');
     if(t.items.some(i=>!i.available))notify('Some saved items are unavailable. Remove them before saving.');
   }
@@ -612,8 +639,7 @@
     scanQueue.length=0; ticketEpoch++;
     cart.clear(); state.couponCode=''; state.orderNote='';state.customer=null;state.draftId=null;state.draftVersion='';state.tableId='';
     [nodes.customer,nodes.coupon,nodes.orderNote,nodes.deliveryAddress,nodes.table].forEach(n=>{if(n)n.value='';});
-    $$('[data-order-mode]').find(b=>b.dataset.orderMode==='Walk-in')?.click();
-    refreshQuote();
+    setOrderMode('Walk-in');
   }
 
   // Counter checkout: keep the exact submitted payload for safe retry after an uncertain response.
@@ -660,7 +686,7 @@
     if (scanBusy || scanQueue.length) return 'Wait for the barcode scans to finish.';
     if (!state.quote) return quoteStatus.textContent || 'Wait for the bill to finish calculating.';
     if (state.quote.stock_error || state.quote.invoice_error) return state.quote.stock_error || state.quote.invoice_error;
-    if (state.mode === 'Dine in' && !state.tableId) return 'Select a dining table before taking payment.';
+    if (requiresDiningTable() && (nodes.table.disabled || !state.tableId)) return 'Select a dining table before taking payment.';
     if (state.quote.billing_mode === 'gst' && state.quote.mode === 'delivery') return 'GST delivery checkout is unavailable.';
     if (!Number.isSafeInteger(cents(state.quote.total))) return 'Bill amount exceeds the supported range.';
     if (cents(state.quote.total) > 0 && !availablePayButtons.length) return 'No payment method is available for this sale.';
@@ -861,7 +887,7 @@
     state.draftId=p.id;state.draftVersion=p.version;state.tableId=String(p.table_id || '');state.customer=record.customer||null;
     nodes.customer.value=state.customer?`${state.customer.name||'Customer'} · ${state.customer.phone}`:'';
     state.couponCode=p.code;nodes.coupon.value=p.code;state.orderNote=p.note;nodes.orderNote.value=p.note;nodes.deliveryAddress.value=p.address;
-    $$('[data-order-mode]').find(b=>b.dataset.orderMode===p.mode)?.click();
+    setOrderMode(p.mode);
   }
   function checkoutRequest(url, payload) {
     return fetchJSON(url,{method:'POST',headers:{Accept:'application/json',
@@ -876,10 +902,10 @@
     resetTicket();
     loadProducts();
     $('#saleReceiptLink').href=result.receipt_url;
-    if(result.auto_print&&!result.replayed) window.open(result.receipt_url+'&auto=1','_blank','noopener');
     $('#saleSuccessText').textContent=`Order ${result.order_number} · Total ${money(Number(result.total))} · Change ${money(Number(result.change))}`;
     closeCheckout();
     $('#posSaleSuccess').showModal();
+    window.mintyPosPrinting?.afterCheckout(result);
     notify('Sale recorded successfully.','success');
   }
   function reviewCheckout(result) {
@@ -931,8 +957,8 @@
       if(checkoutIssue()||!totalsForPayments().valid||(state.quote.billing_mode==='gst'&&!$('#localSupplyConfirmed').checked))return;
       state.draftId ||= newId();
       const payload={id:state.draftId,version:state.draftVersion,outlet_id:root.dataset.outletId,mode:state.mode,
-        customer_id:state.customer?.id||'',code:state.couponCode,note:state.orderNote,address:nodes.deliveryAddress.value,
-        table_id:state.mode === 'Dine in' ? state.tableId : null,
+        customer_id:state.customer?.id||'',code:state.couponCode,note:state.orderNote,address:state.mode === 'Delivery' ? nodes.deliveryAddress.value : '',
+        table_id:requiresDiningTable() ? state.tableId : null,
         items:[...cart].map(([id,item])=>({id,quantity:item.qty})),quote_fingerprint:state.quote.quote_fingerprint,confirmed:rows.some(row => row.category === 'cash'),local_supply_confirmed:$('#localSupplyConfirmed').checked,
         payments:rows.map(r=>({method_id:r.method_id,category:r.category,name:r.name,amount:decimal(cents(r.amount)),received:r.category==='cash'?decimal(cents(r.received)):'',reference:r.reference,...(r.manualUpi ? {upi_received:true} : {})}))};
       const record={payload,due,rows,cart:[...cart],customer:state.customer};
@@ -995,13 +1021,19 @@
       showCheckout();
       checkRecoveredPayment();}
   }catch(e){notify('Unable to read the pending checkout record. Check completed sales before collecting again.');}
-  $('#completedSales').onclick=async()=>{const dialog=$('#posCompletedDialog'),host=$('#completedResults');dialog.showModal();host.textContent='Loading…';try{const data=await request(root.dataset.completedUrl);host.replaceChildren();for(const order of data.orders){const row=document.createElement('div');row.className='pos-recovery-row';const label=document.createElement('span');label.textContent=`${order.order_number} · ${order.currency} ${order.total} · ${new Date(order.completed_at).toLocaleString()} · ${order.payments.map(p=>`${p.method} ${p.amount}`).join(', ')} · Change ${order.change}`;const link=document.createElement('a');link.href=order.receipt_url;link.target='_blank';link.rel='noopener';link.className='btn btn-light-soft';link.textContent=order.invoice_number||'Legacy receipt';row.append(label,link);host.append(row);}if(!data.orders.length)host.textContent='No completed sales.';}catch(e){host.textContent=e.message;}};
+  $('#completedSales').onclick=async()=>{const dialog=$('#posCompletedDialog'),host=$('#completedResults');dialog.showModal();host.textContent='Loading…';try{const data=await request(root.dataset.completedUrl);host.replaceChildren();for(const order of data.orders){const row=document.createElement('div');row.className='pos-recovery-row';const label=document.createElement('span');label.textContent=`${order.order_number} · ${order.currency} ${order.total} · ${new Date(order.completed_at).toLocaleString()} · ${order.payments.map(p=>`${p.method} ${p.amount}`).join(', ')} · Change ${order.change}`;const link=document.createElement('a');link.href=order.receipt_url;link.target='_blank';link.rel='noopener';link.className='btn btn-light-soft';link.textContent=order.invoice_number||'Legacy receipt';row.append(label,link);window.mintyPosPrinting?.addCompletedSaleAction(order, row);host.append(row);}if(!data.orders.length)host.textContent='No completed sales.';}catch(e){host.textContent=e.message;}};
 
   // A modal can be opened from the clear / customer / hold note controls. The demo app
   // keeps these as informative prompts rather than silently pretending to save data.
   window.matchMedia('(max-width: 900px)').addEventListener('change', e=>{if(!e.matches)closeMobileCart();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paymentOpen&&!saving)loadProducts();});
   window.addEventListener('beforeunload',event=>{if(cart.size||pendingPayment){event.preventDefault();event.returnValue='';}});
+  const openedTable = new URLSearchParams(location.search).get('table');
+  if (!pendingPayment && openedTable && root.dataset.usesTables === 'true' &&
+      modeButtons.some(button => button.dataset.orderMode === 'Dine in')) {
+    state.tableId = openedTable;
+    setOrderMode('Dine in');
+  }
   render();
   updatePayments();
 })();
