@@ -85,7 +85,20 @@ def quote(request):
         if not code.strip() and not stock_error:
             recommendation = best_coupon(organisation=request.workspace_organisation, outlet=outlet,
                 entries=data.get('items', []), customer=customer.strip(), mode=result['mode'], baseline=result)
-        return JsonResponse({'ok': True, **result, 'quote_fingerprint': quote_fingerprint(result), 'invoice_error':invoice_error, 'stock_error':stock_error, 'recommendation':recommendation})
+        fingerprint = quote_fingerprint(result)
+        if data.get('compact') is True:
+            # The counter displays totals and unit prices. Checkout still uses the
+            # fingerprint of the full server quote, including every priced field.
+            quote_fields = ('subtotal', 'discount', 'tax', 'total', 'packaging', 'billing_mode', 'inclusive', 'mode')
+            payload = {field: result[field] for field in quote_fields}
+            payload['lines'] = [
+                {'item_id': line['item_id'], 'unit_price': line['unit_price']}
+                for line in result['lines']
+            ]
+        else:
+            payload = result
+        return JsonResponse({'ok': True, **payload, 'quote_fingerprint': fingerprint,
+            'invoice_error': invoice_error, 'stock_error': stock_error, 'recommendation': recommendation})
     except (ValueError, TypeError, KeyError, OverflowError):
         return JsonResponse({'ok': False, 'error': 'Invalid cart request.'}, status=400)
     except ValidationError as exc:

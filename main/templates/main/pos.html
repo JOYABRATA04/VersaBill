@@ -34,8 +34,8 @@
                     <input id="productSearch" placeholder="Search items" type="search" autocomplete="off"
                         aria-label="Search items">
                 </div>
-                <button class="btn btn-light-soft" type="button" id="scanProduct" title="Enter barcode or SKU">
-                    <i class="bi bi-upc-scan" aria-hidden="true"></i> Scan
+                <button class="btn btn-light-soft" type="button" id="scanProduct" title="Enter barcode or SKU" aria-label="Enter barcode or SKU">
+                    <i class="bi bi-upc-scan" aria-hidden="true"></i><span class="pos-view-label">Scan</span>
                 </button>
                 <button class="btn btn-light-soft" type="button" id="layoutToggle" aria-label="Change product layout">
                     <i class="bi bi-list" aria-hidden="true"></i>
@@ -54,10 +54,15 @@
                 <div class="pos-items">
                     <div class="catalog-heading">
                         <h2 id="posItemsTitle">All items</h2>
-                        <span id="productCount" class="live-label"></span>
+                        <span id="productCount" class="live-label" role="status">Loading items…</span>
                     </div>
                     <div id="productStatus" role="status" aria-live="polite"></div>
-                    <div class="product-grid" id="productGrid" aria-busy="true"></div>
+                    <button type="button" class="btn btn-light-soft pos-retry-products" id="retryProducts" hidden>Retry loading items</button>
+                    <div class="product-grid{% if pos_default_layout == 'list' %} pos-list-view{% endif %}" id="productGrid" aria-busy="true">
+                        {% for slot in "123456" %}
+                            <div class="pos-product-placeholder" aria-hidden="true"><span></span><span></span></div>
+                        {% endfor %}
+                    </div>
                     <button class="btn btn-light-soft pos-load-more" type="button" id="loadMoreProducts" hidden>Load more items</button>
                 </div>
             </div>
@@ -69,7 +74,13 @@
                 <span class="pos-bill-icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
                 <div>
                     <h2 id="posBillTitle">Current bill</h2>
-                    <span class="pos-bill-meta"><span id="billItemCount">0 items</span><span class="ticket-id" id="shortOrder">New</span></span>
+                    <span class="pos-bill-meta">
+                        <span id="billItemCount">0 items</span><span class="ticket-id" id="shortOrder">New</span>
+                        <span id="draftIndicator" class="pos-draft-indicator" data-state="idle" title="New bill">
+                            <i class="bi bi-cloud" aria-hidden="true"></i>
+                            <span id="draftIndicatorText" class="visually-hidden">New bill</span>
+                        </span>
+                    </span>
                 </div>
                 <button class="icon-btn small" type="button" data-demo-action="clear-cart" aria-label="Clear bill" title="Clear bill" disabled>
                     <i class="bi bi-trash3" aria-hidden="true"></i>
@@ -89,98 +100,87 @@
                 {% endif %}
             </div>
 
-            <div class="order-scroll">
+            <div class="order-context">
+                <div class="pos-customer-row">
+                    <span class="pos-customer-icon"><i class="bi bi-person-circle"></i></span>
+                    <input aria-label="Customer" class="form-control" id="posCustomer" placeholder="Walk-in customer" type="text" readonly>
+                    <button type="button" class="icon-btn" data-demo-action="customer" aria-label="Select customer" title="Select customer">
+                        <i class="bi bi-person-plus"></i>
+                    </button>
+                </div>
 
-                <div class="order-context">
-                    <div class="pos-table-picker" id="posTableRow" data-picker-url="{% url 'main:restaurant_table_picker' %}" hidden>
-                        <label for="posTable">Dining table</label>
-                        <div class="context-row">
-                            <select class="form-select" id="posTable" aria-describedby="posTableStatus" disabled>
-                                <option value="">Select a table</option>
-                            </select>
-                            <button class="icon-btn" type="button" id="posRefreshTables"
-                                    aria-label="Refresh dining tables" title="Refresh dining tables">
-                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                        <small id="posTableStatus" role="status"></small>
-                    </div>
-
-                    <div class="pos-customer-row">
-                        <span class="pos-customer-icon"><i class="bi bi-person-circle"></i></span>
-                        <input aria-label="Customer" class="form-control" id="posCustomer" placeholder="Walk-in customer" type="text" readonly>
-                        <button type="button" class="icon-btn" data-demo-action="customer" aria-label="Select customer" title="Select customer">
-                            <i class="bi bi-person-plus"></i>
+                <div class="pos-table-picker" id="posTableRow" data-picker-url="{% url 'main:restaurant_table_picker' %}" hidden>
+                    <div class="pos-table-controls">
+                        <button class="btn btn-light-soft pos-table-trigger" type="button" id="posTable" disabled
+                                aria-haspopup="dialog" aria-controls="posTableDialog" aria-describedby="posTableStatus">
+                            <i class="bi bi-grid-1x2 pos-table-icon" aria-hidden="true"></i>
+                            <span class="pos-table-label">
+                                <small>Dining table</small>
+                                <strong id="posTableSelection">Choose a table</strong>
+                            </span>
+                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                        </button>
+                        <button class="icon-btn" type="button" id="posRefreshTables"
+                                aria-label="Refresh dining tables" title="Refresh dining tables">
+                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
                         </button>
                     </div>
-
-                    <div class="delivery-address-wrap" hidden id="deliveryAddressWrap">
-                        <label for="deliveryAddress">Delivery address</label>
-                        <input class="form-control" id="deliveryAddress" placeholder="Enter delivery address" type="text">
-                    </div>
+                    <small id="posTableStatus" role="status"></small>
                 </div>
 
-                <div class="cart-list" id="cartList" role="region" aria-label="Items in current bill" tabindex="0">
-                    <div class="empty-cart">
-                        <span><i class="bi bi-basket2"></i></span>
-                        <b>Your bill is empty</b>
-                        <small>Tap an item to add it to the bill.</small>
-                    </div>
+                <div class="delivery-address-wrap" hidden id="deliveryAddressWrap">
+                    <label for="deliveryAddress">Delivery address</label>
+                    <input class="form-control" id="deliveryAddress" placeholder="Enter delivery address" type="text">
                 </div>
+            </div>
 
-                <div class="pos-bill-tools">
-                    <button type="button" class="btn btn-light-soft" data-pos-hold disabled><i class="bi bi-pause-circle" aria-hidden="true"></i> Hold bill</button>
-                    <details class="pos-more-options">
-                        <summary>More</summary>
-                        <div class="pos-extra-fields">
-                            <button type="button" class="text-button" data-demo-action="order-note">Add note</button>
-                            <div class="order-note-editor" hidden id="orderNoteEditor">
-                                <label class="form-label" for="posOrderNote">Kitchen / order note</label>
-                                <textarea class="form-control" id="posOrderNote" placeholder="Add instructions" rows="2"></textarea>
-                            </div>
-                            <div class="coupon-entry">
-                                <div class="input-group">
-                                    <input aria-label="Promo code" class="form-control" id="posCoupon" placeholder="Promo code" type="text" autocomplete="off">
-                                    <button class="btn btn-light-soft" id="removeCoupon" type="button">Remove</button>
-                                    <button class="btn btn-light-soft" id="applyCoupon" type="button">Apply</button>
-                                </div>
-                                <small class="coupon-hint" id="couponHint">Enter a private coupon code if provided.</small>
-                            </div>
-                        </div>
-                    </details>
+            <div class="cart-list" id="cartList" role="region" aria-label="Items in current bill" tabindex="0">
+                <div class="empty-cart">
+                    <span><i class="bi bi-basket2"></i></span>
+                    <b>Your bill is empty</b>
+                    <small>Tap an item to add it to the bill.</small>
                 </div>
-                <small id="draftStatus" role="status" aria-live="polite"></small>
-                <button type="button" class="text-button" id="recoverCurrentDraft" hidden>Recover latest draft</button>
-
             </div>
 
             <div class="bill-summary">
-                <small id="quoteStatus" role="status" aria-live="polite"></small>
-                <div id="smartOffer" class="smart-offer" hidden>
-                    <span class="offer-icon"><i class="bi bi-ticket-perforated" aria-hidden="true"></i></span>
-                    <div class="offer-copy"><b>Best available offer</b><span id="smartOfferText" aria-live="polite"></span></div>
-                    <button type="button" id="smartApply" class="btn btn-primary-soft">Apply</button>
+                <div class="pos-bill-tools">
+                    <button type="button" class="btn btn-light-soft" data-pos-hold disabled><i class="bi bi-pause-circle" aria-hidden="true"></i> Hold bill</button>
+                    <button type="button" id="billOffer" class="btn btn-light-soft pos-offer-action" data-action="code"
+                            aria-haspopup="dialog" aria-controls="billOptions" aria-label="Enter a promo code">
+                        <b><i class="bi bi-ticket-perforated" aria-hidden="true"></i> Offers</b>
+                        <span id="billOfferDetail">Promo code</span>
+                    </button>
+                    <button type="button" class="btn btn-light-soft" id="openBillOptions" aria-haspopup="dialog" aria-controls="billOptions">
+                         More
+                    </button>
                 </div>
-                <div id="appliedOffer" class="smart-offer applied-offer" hidden>
-                    <span class="offer-icon"><i class="bi bi-check-circle" aria-hidden="true"></i></span>
-                    <div class="offer-copy"><b>Coupon applied</b><span id="appliedOfferText" aria-live="polite"></span></div>
-                    <button type="button" id="appliedOfferRemove" class="btn btn-light-soft">Remove</button>
+                <div class="pos-draft-feedback">
+                    <small id="draftStatus" role="status" aria-live="polite"></small>
+                    <button type="button" class="text-button" id="recoverCurrentDraft" hidden>Recover latest draft</button>
                 </div>
-
-
-                <div><span>Subtotal</span><b id="cartSubtotal">₹0.00</b></div>
-                <div id="billTaxRow" hidden><span>Tax <small id="taxMode"></small></span><b id="cartTax">₹0.00</b></div>
-                <div id="billDiscountRow" hidden><span>Discount</span><b id="cartDiscount">₹0.00</b></div>
-                <div id="billPackagingRow" hidden><span>Packaging</span><b id="cartPackaging">0.00</b></div>
+                <div class="pos-quote-feedback">
+                    <small id="quoteStatus" role="status" aria-live="polite"></small>
+                    <button type="button" class="btn btn-light-soft" id="retryQuote" hidden>Retry total</button>
+                </div>
+                <small id="billActionStatus" role="status" aria-live="polite"></small>
+                <div class="pos-bill-breakdown" id="billBreakdown" role="group" aria-label="Bill breakdown">
+                    <div class="pos-breakdown-rows">
+                        <div><span>Subtotal</span><b id="cartSubtotal">₹0.00</b></div>
+                        <div id="billTaxRow" hidden><span>Tax <small id="taxMode"></small></span><b id="cartTax">₹0.00</b></div>
+                        <div id="billDiscountRow" hidden><span>Discount</span><b id="cartDiscount">₹0.00</b></div>
+                        <div id="billPackagingRow" hidden><span>Packaging</span><b id="cartPackaging">0.00</b></div>
+                    </div>
+                </div>
 
                 <div class="pos-bill-due">
                     <div class="bill-total">
-                        <span>Total payable</span>
-                        <strong id="cartTotal" aria-live="polite">₹0.00</strong>
+                        <span id="cartTotalLabel">Total payable</span>
+                        <strong id="cartTotal" aria-hidden="true">₹0.00</strong>
+                        <span class="visually-hidden" id="cartTotalAnnouncement" role="status" aria-atomic="true">₹0.00</span>
                     </div>
                     <button class="btn btn-primary-soft flex-grow-1" type="button" disabled id="checkoutButton">
-                        Take payment
-                        <i class="bi bi-arrow-right"></i>
+                        <span id="checkoutButtonLabel">Take payment</span>
+                        <i id="checkoutButtonIcon" class="bi bi-arrow-right" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
@@ -191,7 +191,7 @@
     <!-- ===================== MOBILE CART BAR ===================== -->
     <div class="mobile-cart-bar">
         <div>
-            <small id="mobileCartCount">0 items</small>
+            <small id="mobileCartCount" aria-live="polite">0 items</small>
             <b id="mobileCartTotal">₹0.00</b>
         </div>
         <button class="btn btn-primary-soft" type="button" id="mobileCartOpen" aria-controls="posOrderPanel" aria-expanded="false">
@@ -199,6 +199,39 @@
             <i class="bi bi-arrow-up-right"></i>
         </button>
     </div>
+
+    <dialog class="pos-recovery-dialog pos-table-dialog" id="posTableDialog" aria-labelledby="posTableDialogTitle">
+        <div class="pos-dialog-head">
+            <h3 id="posTableDialogTitle">Choose a dining table</h3>
+            <button type="button" class="icon-btn" data-close-dialog aria-label="Close dining tables"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <div class="pos-dialog-body pos-table-choices" id="posTableChoices"></div>
+    </dialog>
+
+    <dialog class="pos-recovery-dialog pos-bill-options" id="billOptions" aria-labelledby="billOptionsTitle">
+        <div class="pos-dialog-head">
+            <h3 id="billOptionsTitle">Bill options</h3>
+            <button type="button" class="icon-btn" data-close-dialog aria-label="Close bill options"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <div class="pos-dialog-body">
+            <form id="billCouponForm" class="pos-option-group">
+                <label for="posCoupon">Promo code</label>
+                <div class="pos-coupon-controls">
+                    <input class="form-control" id="posCoupon" placeholder="Enter code" type="text" maxlength="24" autocomplete="off" aria-describedby="couponHint">
+                    <button class="btn btn-primary-soft" id="applyCoupon" type="submit">Apply</button>
+                </div>
+                <p class="coupon-hint" id="couponHint" role="status"></p>
+                <button class="text-button" id="removeCoupon" type="button" hidden>Remove coupon</button>
+            </form>
+            <div class="pos-option-group">
+                <label for="posOrderNote">Order note</label>
+                <textarea class="form-control" id="posOrderNote" placeholder="Add an instruction for this order" rows="3" maxlength="2000"></textarea>
+            </div>
+        </div>
+        <div class="pos-bill-options-footer">
+            <button class="btn btn-primary-soft" type="button" data-close-dialog>Done</button>
+        </div>
+    </dialog>
 
     <!-- ===================== CHECKOUT MODAL ===================== -->
     <dialog class="pos-recovery-dialog pos-checkout-modal" id="checkoutModal" aria-labelledby="checkoutModalTitle">

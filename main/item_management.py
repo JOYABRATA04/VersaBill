@@ -443,6 +443,7 @@ def _remember_image_candidates(request, images):
 
     for image in images:
         stored[image["image_url"]] = {
+            "thumbnail_url": image.get("thumbnail_url", ""),
             "source_url": image.get("source_url", ""),
             "creator": image.get("creator", ""),
             "creator_url": image.get("creator_url", ""),
@@ -1160,6 +1161,12 @@ def _save_item(request, existing=None):
                 request,
                 "Please select an image from the search results, or remove the image.",
             )
+
+        # Product cards use the provider’s small image. Attribution still links
+        # to the original source, and saving an unchanged image keeps its URL.
+        thumbnail_url = candidate.get("thumbnail_url") or ""
+        if len(thumbnail_url) <= 1000 and _is_https_url(thumbnail_url):
+            image_url = thumbnail_url
 
         image_fields = {
             "image_source_url": candidate.get("source_url", ""),

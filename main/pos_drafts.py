@@ -266,13 +266,16 @@ def recover(request,data):
     lines=list(order.lines.all())
     available={i.pk:i for i in catalogue(request.workspace_organisation,request.workspace_outlet).filter(pk__in=[l.item_id for l in lines])}
     items=[{'id':str(l.item_id),'name':l.item_name,'price':str(l.unit_price),'unit':l.stock_unit,'qty':str(l.quantity),'image':available[l.item_id].image_url if l.item_id in available else '', 'available':l.item_id in available} for l in lines]
-    return JsonResponse({'ok':True,'order':{'id':str(order.public_id),'order_number':display_number(order),'version':version(order),'mode':order.mode,'table_id':order.dining_table_id,'customer':customer_data(order.customer) if order.customer and order.customer.is_active else None,'customer_unavailable':bool(order.customer and not order.customer.is_active),'code':order.coupon_code,'note':order.note,'address':order.delivery_address,'items':items}})
+    return JsonResponse({'ok':True,'order':{'id':str(order.public_id),'order_number':display_number(order),'version':version(order),'status':order.status,'mode':order.mode,'table_id':order.dining_table_id,'customer':customer_data(order.customer) if order.customer and order.customer.is_active else None,'customer_unavailable':bool(order.customer and not order.customer.is_active),'code':order.coupon_code,'note':order.note,'address':order.delivery_address,'items':items}})
 
 
 @endpoint(require_POST)
 def cancel_draft(request,data):
     with transaction.atomic():
-        order=order_scope(request).select_for_update().filter(public_id=uuid.UUID(text(data,'id',36))).first()
+        candidates = order_scope(request)
+        if data.get('empty_bill') is True:
+            candidates = candidates.filter(created_by=request.user, status=OrderMaster.Status.DRAFT)
+        order=candidates.select_for_update().filter(public_id=uuid.UUID(text(data,'id',36))).first()
         if not order or version(order)!=text(data,'version',64):
             return JsonResponse({'ok':False,'error':'Draft changed or unavailable.'},status=409)
         if order.kitchen_tickets.exists():
