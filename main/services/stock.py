@@ -9,19 +9,26 @@ from ..inventory_management import record_stock_movement
 def check_stock(organisation, outlet, lines, order_id=None):
     from django.db.models import Sum
     from ..models import KitchenTicketItemMaster
-    ids = [line["item_id"] for line in lines]
+    quantities = {line['item_id']: line['quantity'] for line in lines}
+    items = list(MenuItemMaster.objects.filter(organisation=organisation, pk__in=quantities, track_inventory=True)
+        .values_list('pk', 'name', 'stock_unit'))
+    if not items:
+        return {}
+    ids = [item_id for item_id, _, _ in items]
     committed = KitchenTicketItemMaster.objects.filter(item_id__in=ids,
         ticket__order__organisation=organisation,ticket__order__outlet=outlet,ticket__order__status__in=['draft','held'])
     if order_id: committed = committed.exclude(ticket__order__public_id=order_id)
     reserved = dict(committed.values('item_id').annotate(q=Sum('quantity')).values_list('item_id','q'))
-    items = MenuItemMaster.objects.filter(organisation=organisation, pk__in=ids, track_inventory=True)
-    balances = {b.item_id: b for b in InventoryStockBalanceMaster.objects.filter(outlet=outlet, item_id__in=ids)}
-    quantities = {l['item_id']: l['quantity'] for l in lines}
-    for item in items:
-        balance = balances.get(item.pk)
-        if balance is None or balance.quantity_on_hand - reserved.get(item.pk, Decimal(0)) < quantities[item.pk]:
-            raise ValidationError(f'{item.name}: only {max(Decimal(0), balance.quantity_on_hand - reserved.get(item.pk, Decimal(0))) if balance else 0} {item.stock_unit} available.')
-    return {item_id: balance.pk for item_id, balance in balances.items()}
+    balances = {item_id: (balance_id, on_hand) for item_id, balance_id, on_hand in
+        InventoryStockBalanceMaster.objects.filter(outlet=outlet, item_id__in=ids).values_list('item_id', 'pk', 'quantity_on_hand')}
+    checked_balances = {}
+    for item_id, name, unit in items:
+        balance_id, on_hand = balances.get(item_id, (None, Decimal(0)))
+        available = on_hand - reserved.get(item_id, Decimal(0))
+        if balance_id is None or available < quantities[item_id]:
+            raise ValidationError(f'{name}: only {max(Decimal(0), available)} {unit} available.')
+        checked_balances[item_id] = balance_id
+    return checked_balances
 
 
 def deduct_sale_stock(order, lines, *, checked_balances):

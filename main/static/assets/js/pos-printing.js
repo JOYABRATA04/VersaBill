@@ -16,6 +16,7 @@
   const preferenceLabel = byId('workspacePrinterPreferences');
   const bluetoothHelp = byId('workspaceBluetoothPrinterHelp');
   const status = byId('posPrinterStatus');
+  const receiptPanel = byId('posReceiptPrint');
   const receiptStatus = byId('posReceiptPrintStatus');
   const bluetoothButton = byId('posBluetoothPrinter');
   const testButton = byId('posBluetoothTest');
@@ -88,10 +89,11 @@
     }
   }
 
-  function showReceiptStatus(job, message) {
-    if (receipt !== job) return;
+  function showReceiptStatus(job, message, phase = 'idle') {
+    if (receipt !== job || !receiptPanel) return;
+    receiptPanel.dataset.phase = phase;
+    receiptPanel.hidden = !message;
     receiptStatus.textContent = message;
-    receiptStatus.hidden = !message;
   }
 
   async function writableEndpoint(printer) {
@@ -382,7 +384,7 @@
     });
   });
 
-  async function printThermal(job, automatic, show = message => showReceiptStatus(job, message)) {
+  async function printThermal(job, automatic, show = (message, phase) => showReceiptStatus(job, message, phase)) {
     if (restoringConnection) await restoringConnection;
     if (busy) {
       show('Printer busy. Use Print via Bluetooth when it is available.');
@@ -394,7 +396,7 @@
         : error;
       show(message);
     }, async () => {
-      show('Sending receipt to Bluetooth printer…');
+      show('Preparing receipt for Bluetooth printing…');
       const printer = await savedPrinter();
       const sheet = await receiptSheet(job.receipt_url, job.paper_size);
       const bands = await rasterize(sheet, job.paper_size);
@@ -414,15 +416,17 @@
         return;
       }
       const {copies, duplicate} = await response.json();
+      let output = bands;
       if (duplicate) {
         const watermarkSheet = sheet.ownerDocument.createElement('article');
         watermarkSheet.className = sheet.className;
         const watermark = await rasterize(watermarkSheet, job.paper_size, true);
-        await sendThermal(target, [...watermark, ...bands], copies);
-      } else {
-        await sendThermal(target, bands, copies);
+        output = [...watermark, ...bands];
       }
-      show('Receipt sent. Check the printer for your copy.');
+      if (!printer.gatt.connected) throw new Error('The Bluetooth printer disconnected.');
+      show('Bluetooth printer connected. Sending receipt…', 'sending');
+      await sendThermal(target, output, copies);
+      show('Receipt sent. Check the printer for your copy.', 'sent');
     });
   }
 
@@ -432,6 +436,7 @@
       return;
     }
     const url = new URL(job.receipt_url, location.href);
+    showReceiptStatus(job, 'Opening the system print dialog…');
     url.searchParams.set('auto', '1');
     url.searchParams.set('embedded', '1');
     const frame = document.createElement('iframe');

@@ -96,6 +96,7 @@ urlpatterns = [
     path("pos/products/identifiers/", pos_module.product_identifiers, name="pos_product_identifiers"),
 
     path("orders/", restaurant.orders, name="orders"),
+    path("orders/<uuid:order_id>/", restaurant.order_detail, name="order_detail"),
 
     path("kitchen/", restaurant.kitchen, name="kitchen"),
 

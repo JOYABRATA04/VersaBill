@@ -1,367 +1,93 @@
 {% extends 'main/base.html' %}
-{% block title %}Kitchen | Minty{% endblock title %}
 {% block content %}
-
-<style>
-    /* Kitchen display (kt-*) — Minty management design system. */
-    .kt-scope {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        margin-top: 10px;
-        padding: 5px 10px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #fff;
-        color: #64736a;
-        font-size: 10px;
-        font-weight: 700;
-    }
-    .kt-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-    .kt-stats .stat-card > strong { margin: 11px 0 8px; }
-    .kt-toolbar, .kt-live, .kt-controls {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-    }
-    .kt-toolbar { justify-content: space-between; margin: 0 0 16px; }
-    .kt-live { font-size: 12px; color: var(--pine-900); }
-    .kt-live small { color: var(--muted); font-size: 10px; }
-    .kt-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #629374; }
-    .kt-live-dot.is-paused { background: #d5a14e; }
-    .kt-board {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 14px;
-        align-items: start;
-    }
-    .kt-column { min-width: 0; padding: 14px; }
-    .kt-column-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding-bottom: 14px;
-        margin-bottom: 12px;
-        border-bottom: 1px solid var(--line);
-    }
-    .kt-column-head h3 { margin: 0; font: 800 14px Manrope, sans-serif; color: var(--pine-900); }
-    .kt-column-head p { margin: 4px 0 0; font-size: 10px; color: var(--muted); }
-    .kt-count {
-        display: grid;
-        place-items: center;
-        min-width: 30px;
-        height: 30px;
-        padding: 0 8px;
-        border-radius: 9px;
-        font-weight: 800;
-        background: var(--pine-50);
-        color: var(--pine-900);
-    }
-    .kt-column--prep .kt-count { background: #fff3df; color: #96631c; }
-    .kt-column--ready .kt-count { background: #e7eee8; color: #315b49; }
-    .kt-ticket {
-        background: #fff;
-        border: 1px solid var(--line);
-        border-left: 3px solid #7896b9;
-        border-radius: 13px;
-        padding: 14px;
-        margin-bottom: 12px;
-        overflow-wrap: anywhere;
-    }
-    .kt-ticket:last-child { margin-bottom: 0; }
-    .kt-column--prep .kt-ticket { border-left-color: #d5a14e; }
-    .kt-column--ready .kt-ticket { border-left-color: #6c9a79; }
-    .kt-ticket-top, .kt-meta, .kt-item, .kt-actions {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-    }
-    .kt-ticket-top { align-items: flex-start; flex-wrap: wrap; }
-    .kt-id {
-        color: var(--pine-900);
-        font: 800 13px Manrope, sans-serif;
-        min-width: 0;
-    }
-    .kt-timer {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 4px 7px;
-        border-radius: 7px;
-        background: #f1f5f0;
-        color: #64736a;
-        font-size: 10px;
-        font-weight: 700;
-    }
-    .kt-meta { margin: 10px 0 12px; font-size: 11px; color: #64736a; flex-wrap: wrap; }
-    .kt-items { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 5px 0; }
-    .kt-item { align-items: flex-start; padding: 10px 0; font-size: 13px; color: #25372d; }
-    .kt-item + .kt-item { border-top: 1px dashed #e8ede7; }
-    .kt-item b { white-space: nowrap; font-size: 14px; color: var(--pine-900); }
-    .kt-note {
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
-        margin: 12px 0 0;
-        padding: 10px 12px;
-        border: 1px solid #ebd9b8;
-        border-radius: 10px;
-        background: #fffaf0;
-        color: #79551f;
-        font-size: 12px;
-        white-space: pre-wrap;
-    }
-    .kt-actions { margin-top: 14px; }
-    .kt-actions form { flex: 1; margin: 0; min-width: 0; }
-    .kt-actions .btn { min-height: 40px; white-space: normal; }
-    .kt-actions form .btn { width: 100%; }
-    .kt-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 30px 10px; }
-    .kt-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--pine-50); color: var(--pine-700); font-size: 22px; }
-    .kt-empty h4 { margin: 0; font: 800 13px Manrope, sans-serif; color: var(--pine-900); }
-    .kt-empty p { margin: 0; color: var(--muted); font-size: 11px; }
-    @media (max-width: 991px) {
-        .kt-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 767px) {
-        .kt-board { grid-template-columns: minmax(0, 1fr); }
-        .kt-controls { width: 100%; }
-        .kt-controls .btn { flex: 1 1 0; }
-        .kt-item { font-size: 14px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .kt-page * { scroll-behavior: auto; }
-    }
-</style>
-
-<div class="page-container kt-page">
-    <!-- ===================== PAGE HEADING ===================== -->
-    <div class="page-heading">
+<div class="page-container kt-page" data-kitchen>
+    <header class="page-heading kt-heading">
         <div>
-            <div class="eyebrow">KITCHEN DISPLAY</div>
             <h1>Kitchen</h1>
-            <p>Prepare incoming tickets and keep service moving.</p>
-            <span class="kt-scope">
-                <i class="bi bi-shop" aria-hidden="true"></i>
-                {{ request.workspace_outlet.name }} · Outlet kitchen
-            </span>
-        </div>
-    </div>
-
-    <!-- ===================== LIVE STATISTICS ===================== -->
-    <div class="stats-grid kt-stats">
-        {% for col in columns %}
-            <article class="stat-card">
-                <div class="stat-top">
-                    <span>{{ col.title }}</span>
-                    {% if col.state == 'new' %}
-                        <i class="stat-icon blue bi bi-receipt" aria-hidden="true"></i>
-                    {% elif col.state == 'preparing' %}
-                        <i class="stat-icon amber bi bi-fire" aria-hidden="true"></i>
-                    {% else %}
-                        <i class="stat-icon mint bi bi-check-circle" aria-hidden="true"></i>
-                    {% endif %}
-                </div>
-                <strong>{{ col.tickets|length }}</strong>
-                <div class="stat-foot">
-                    {% if col.state == 'new' %}
-                        <span>Awaiting preparation</span>
-                    {% elif col.state == 'preparing' %}
-                        <span>Currently in preparation</span>
-                    {% else %}
-                        <span>Awaiting service</span>
-                    {% endif %}
-                </div>
-            </article>
-        {% endfor %}
-    </div>
-
-    <!-- ===================== BOARD CONTROLS ===================== -->
-    <div class="kt-toolbar">
-        <div class="kt-live">
-            <span class="kt-live-dot" id="ktLiveDot" aria-hidden="true"></span>
-            <b id="ktLiveLabel">Kitchen display</b>
-            <small id="ktRefreshStatus" role="status">Refreshes every 5 seconds</small>
+            <p>{{ outlet.name }}</p>
         </div>
         <div class="kt-controls">
-            <button type="button" class="btn btn-light-soft" id="ktPause" aria-pressed="false">
-                <i class="bi bi-pause-circle" aria-hidden="true"></i>
-                <span>Pause refresh</span>
-            </button>
-            <a class="btn btn-light-soft" href="{% url 'main:kitchen' %}">
-                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                Refresh board
+            <button type="button" class="btn btn-light-soft" data-kitchen-pause aria-pressed="false" hidden>Pause</button>
+            <a class="btn btn-light-soft" href="{{ queue_url }}" data-kitchen-refresh>
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
             </a>
         </div>
-    </div>
+    </header>
+    <p class="kt-feedback" data-kitchen-feedback role="status" hidden></p>
+    {% partial queue %}
+</div>
+{% endblock content %}
 
-    {% if not can_manage %}
-        <p class="text-muted small">View-only access. Ask a manager to update ticket status.</p>
+{% partialdef queue %}
+<section class="panel kt-queue kt-queue--{{ stage }}" data-kitchen-queue data-queue-url="{{ queue_url }}"
+         data-outlet="{{ outlet.pk }}" aria-label="Kitchen ticket queue">
+    <nav class="kt-stages" aria-label="Kitchen status">
+        {% for item in stages %}
+            <a href="{{ item.url }}"{% if item.key == stage %} aria-current="page"{% endif %}>
+                {{ item.label }} <strong>{{ item.count }}</strong>
+            </a>
+        {% endfor %}
+    </nav>
+
+    {% if not can_manage %}<p class="kt-view-only">View only</p>{% endif %}
+
+    {% if tickets %}
+        <div class="kt-column-head" aria-hidden="true">
+            <span>Ticket</span><span>Items</span><span>{% if can_manage %}Action{% else %}Print{% endif %}</span>
+        </div>
+        <ul class="kt-tickets">
+            {% for ticket in tickets %}
+                <li class="kt-ticket">
+                    <div class="kt-ticket-label">
+                        <strong>{{ ticket.label }}</strong>
+                        <small>KOT {{ ticket.number|stringformat:'02d' }} · {{ ticket.order.dining_table.name|default:ticket.order.get_mode_display }}</small>
+                        <time datetime="{{ ticket.created_at|date:'c' }}">{{ ticket.created_at|date:'g:i A' }}</time>
+                    </div>
+                    <details class="kt-items">
+                        <summary>
+                            {% with items=ticket.items.all %}
+                                {% if items %}
+                                    <span><b>{{ items.0.quantity|floatformat:'-3' }}×</b> {{ items.0.item_name }}{% if items|length > 1 %} <small>+{{ items|length|add:'-1' }}</small>{% endif %}</span>
+                                {% else %}
+                                    <span>No items</span>
+                                {% endif %}
+                            {% endwith %}
+                            {% if ticket.note %}<small class="kt-note-label">Note</small>{% endif %}
+                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                        </summary>
+                        <ul>
+                            {% for item in ticket.items.all %}<li><strong>{{ item.quantity|floatformat:'-3' }}×</strong> {{ item.item_name }}</li>{% endfor %}
+                        </ul>
+                        {% if ticket.note %}<p class="kt-note"><strong>Kitchen note</strong> {{ ticket.note }}</p>{% endif %}
+                    </details>
+                    <div class="kt-actions">
+                        {% if can_manage %}
+                            <form method="post" action="{% url 'main:restaurant_advance' ticket.pk %}" data-kitchen-advance>
+                                {% csrf_token %}
+                                <input type="hidden" name="outlet_id" value="{{ outlet.pk }}">
+                                <input type="hidden" name="expected" value="{{ stage }}">
+                                <input type="hidden" name="page" value="{{ page }}">
+                                <button type="submit" class="btn btn-primary-soft">{{ action }}</button>
+                            </form>
+                        {% endif %}
+                        <a class="btn btn-light-soft kt-print" href="{% url 'main:restaurant_kot_print' ticket.pk %}" target="_blank" rel="noopener"
+                           aria-label="Print {{ ticket.label }}, KOT {{ ticket.number }}">
+                            <i class="bi bi-printer" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="kt-empty">No tickets in this queue.</p>
     {% endif %}
 
-    <!-- ===================== KITCHEN BOARD ===================== -->
-    <div class="kt-board">
-        {% for col in columns %}
-            <section class="panel kt-column kt-column--{{ col.css }}" aria-labelledby="ktHeading{{ forloop.counter }}">
-                <div class="kt-column-head">
-                    <div>
-                        <h3 id="ktHeading{{ forloop.counter }}">{{ col.title }}</h3>
-                        {% if col.state == 'new' %}
-                            <p>Start the next ticket</p>
-                        {% elif col.state == 'preparing' %}
-                            <p>Finish preparing items</p>
-                        {% else %}
-                            <p>Hand orders to guests</p>
-                        {% endif %}
-                    </div>
-                    <span class="kt-count" aria-label="{{ col.tickets|length }} tickets">{{ col.tickets|length }}</span>
-                </div>
-
-                {% for t in col.tickets %}
-                    <article class="kt-ticket" aria-labelledby="ktTicket{{ t.pk }}">
-                        <div class="kt-ticket-top">
-                            <b class="kt-id" id="ktTicket{{ t.pk }}">{{ t.label }}</b>
-                            <span class="kt-timer" title="Time since ticket creation">
-                                <i class="bi bi-clock" aria-hidden="true"></i>
-                                {{ t.created_at|timesince }} ago
-                            </span>
-                        </div>
-
-                        <div class="kt-meta">
-                            <span>
-                                <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                                {{ t.order.dining_table.name|default:t.order.get_mode_display }}
-                            </span>
-                            <time datetime="{{ t.created_at|date:'c' }}">{{ t.created_at|date:'g:i A' }}</time>
-                        </div>
-
-                        <div class="kt-items">
-                            {% for i in t.items.all %}
-                                <div class="kt-item">
-                                    <span>{{ i.item_name }}</span>
-                                    <b>× {{ i.quantity|floatformat:'-3' }}</b>
-                                </div>
-                            {% empty %}
-                                <p class="text-muted small mb-0 py-2">No items recorded.</p>
-                            {% endfor %}
-                        </div>
-
-                        {% if t.note %}
-                            <div class="kt-note">
-                                <i class="bi bi-chat-left-text" aria-hidden="true"></i>
-                                <div><b>Kitchen note</b><div>{{ t.note }}</div></div>
-                            </div>
-                        {% endif %}
-
-                        <div class="kt-actions">
-                            <a class="btn btn-light-soft btn-sm" href="{% url 'main:restaurant_kot_print' t.pk %}" target="_blank" rel="noopener" aria-label="Print {{ t.label }} (opens new tab)">
-                                <i class="bi bi-printer" aria-hidden="true"></i>
-                                Print
-                            </a>
-                            {% if can_manage %}
-                                <form method="post" action="{% url 'main:restaurant_advance' t.pk %}" class="kt-advance-form">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="outlet_id" value="{{ request.workspace_outlet.pk }}">
-                                    <input type="hidden" name="expected" value="{{ t.status }}">
-                                    <button type="submit" class="btn btn-primary-soft btn-sm">
-                                        <i class="bi bi-check2" aria-hidden="true"></i>
-                                        {{ col.action }}
-                                    </button>
-                                </form>
-                            {% endif %}
-                        </div>
-                    </article>
-                {% empty %}
-                    <div class="kt-empty">
-                        <span class="kt-empty-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>
-                        <h4>No tickets</h4>
-                        {% if col.state == 'new' %}
-                            <p>New kitchen tickets will appear here.</p>
-                        {% elif col.state == 'preparing' %}
-                            <p>Tickets in preparation will appear here.</p>
-                        {% else %}
-                            <p>Ready tickets will appear here.</p>
-                        {% endif %}
-                    </div>
-                {% endfor %}
-            </section>
-        {% endfor %}
-    </div>
-
-    <footer class="app-footer">
-        <span>&copy; {% now 'Y' %} Minty</span>
-        <span>Fresh bill everytime <i class="bi bi-heart-fill" aria-hidden="true"></i></span>
-    </footer>
-</div>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const page = document.querySelector('.kt-page');
-        if (!page) return;
-
-        const pauseButton = document.getElementById('ktPause');
-        const status = document.getElementById('ktRefreshStatus');
-        const dot = document.getElementById('ktLiveDot');
-        let paused = false;
-        let submitting = false;
-        let timer;
-
-        function scheduleRefresh() {
-            window.clearTimeout(timer);
-            if (paused || submitting || document.hidden) return;
-            timer = window.setTimeout(function () {
-                if (paused || submitting || document.hidden) return;
-                if (document.querySelector('.modal.show, .offcanvas.show')) {
-                    scheduleRefresh();
-                    return;
-                }
-                // Do not interrupt a keyboard user interacting with a ticket.
-                if (document.activeElement && document.activeElement.closest('.kt-ticket')) {
-                    scheduleRefresh();
-                    return;
-                }
-                window.location.reload();
-            }, 5000);
-        }
-
-        pauseButton.addEventListener('click', function () {
-            paused = !paused;
-            pauseButton.setAttribute('aria-pressed', String(paused));
-            pauseButton.querySelector('span').textContent = paused ? 'Resume refresh' : 'Pause refresh';
-            pauseButton.querySelector('i').className = paused ? 'bi bi-play-circle' : 'bi bi-pause-circle';
-            status.textContent = paused ? 'Automatic refresh paused' : 'Refreshes every 5 seconds';
-            dot.classList.toggle('is-paused', paused);
-            scheduleRefresh();
-        });
-
-        document.addEventListener('visibilitychange', scheduleRefresh);
-        page.querySelectorAll('.kt-advance-form').forEach(function (form) {
-            form.addEventListener('submit', function (event) {
-                if (submitting) {
-                    event.preventDefault();
-                    return;
-                }
-                submitting = true;
-                window.clearTimeout(timer);
-                page.querySelectorAll('.kt-advance-form button').forEach(function (button) {
-                    button.disabled = true;
-                });
-                status.textContent = 'Updating ticket…';
-            });
-        });
-        window.addEventListener('pageshow', function (event) {
-            if (!event.persisted) return;
-            submitting = false;
-            page.querySelectorAll('.kt-advance-form button').forEach(function (button) {
-                button.disabled = false;
-            });
-            status.textContent = paused ? 'Automatic refresh paused' : 'Refreshes every 5 seconds';
-            scheduleRefresh();
-        });
-        scheduleRefresh();
-    });
-</script>
-
-{% endblock content %}
+    {% if pages > 1 %}
+        <nav class="kt-pager" aria-label="Kitchen queue pages">
+            {% if previous_url %}<a class="btn btn-light-soft" href="{{ previous_url }}" rel="prev">Previous</a>{% else %}<span></span>{% endif %}
+            <span>{{ page }} / {{ pages }}</span>
+            {% if next_url %}<a class="btn btn-light-soft" href="{{ next_url }}" rel="next">Next</a>{% else %}<span></span>{% endif %}
+        </nav>
+    {% endif %}
+</section>
+{% endpartialdef %}

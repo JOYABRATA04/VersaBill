@@ -1,257 +1,185 @@
 {% extends 'main/base.html' %}
-{% block title %}Orders | Minty{% endblock title %}
 {% block content %}
-<style>
-    .or-page .panel-head { flex-wrap: wrap; }
-    .or-scope { display: inline-flex; gap: 7px; align-items: center; margin-top: 10px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #64736a; font-size: 10px; font-weight: 700; }
-    .or-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-    .or-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-    .or-toolbar .input-icon { min-width: 220px; }
-    .or-toolbar .form-select { width: auto; }
-    .or-id { display: inline-block; padding: 4px 8px; border-radius: 6px; background: var(--pine-50); color: var(--pine-900); font: 700 10px ui-monospace, Menlo, monospace; }
-    .or-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
-    .or-amount { white-space: nowrap; font-weight: 700; }
-    .or-pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 16px; font-size: 10px; color: var(--muted); }
-    .or-pager-nav { display: flex; align-items: center; gap: 8px; }
-    .or-empty { display: grid; justify-items: center; gap: 8px; padding: 42px 16px; text-align: center; }
-    .or-empty-icon { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; background: var(--pine-50); color: var(--pine-700); font-size: 24px; }
-    .or-empty h4 { margin: 0; font: 800 14px Manrope, sans-serif; }
-    .or-empty p { color: var(--muted); font-size: 11px; margin: 0 0 8px; }
-    .or-drawer { width: min(720px, 100vw) !important; }
-    .or-drawer .offcanvas-header { padding: 20px; border-bottom: 1px solid var(--line); gap: 12px; }
-    .or-drawer .offcanvas-body { padding: 20px; }
-    .or-drawer h5 { font: 800 18px Manrope, sans-serif; color: var(--pine-900); }
-    .or-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; margin-bottom: 20px; }
-    .or-kpi { background: #f8faf7; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-    .or-kpi small { display: block; font-size: 10px; color: #64736a; font-weight: 700; margin-bottom: 8px; }
-    .or-kpi strong { font: 800 16px Manrope, sans-serif; color: var(--pine-900); }
-    .or-section-title { font: 800 13px Manrope, sans-serif; margin: 18px 0 10px; }
-    .or-detail { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-    .or-ticket { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
-    @media (max-width: 767px) {
-        .or-table thead { display: none; }
-        .or-table, .or-table tbody, .or-table tr, .or-table td { display: block; width: 100%; }
-        .or-table tbody tr { padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
-        .or-table tbody td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px dashed #eef1ec; white-space: normal; text-align: right; }
-        .or-table tbody td::before { content: attr(data-label); font-size: 9px; font-weight: 800; color: #64736a; text-align: left; }
-        .or-table tbody td.or-primary::before, .or-table tbody td.or-action-cell::before { display: none; }
-        .or-table tbody td.or-action-cell { border-bottom: 0; }
-        .or-actions { width: 100%; }
-        .or-actions .btn { flex: 1; }
-        .or-toolbar { width: 100%; }
-        .or-toolbar .input-icon { flex: 1 1 100%; min-width: 0; }
-        .or-toolbar .form-select { flex: 1; min-width: 0; }
-    }
-    @media (max-width: 575px) {
-        .or-pager { justify-content: center; text-align: center; }
-        .or-pager > span { flex: 1 1 100%; }
-        .or-ticket { flex-wrap: wrap; }
-    }
-</style>
-
+{% if detail_view %}
+<div class="page-container or-page or-detail-page">
+    <a class="or-back" href="{{ back_url }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Back to orders</a>
+    <header class="or-masthead or-detail-masthead">
+        <div class="or-title">
+            <div class="or-title-copy">
+                <h1>Order {{ order.label }}</h1>
+                <p>{{ order.created_at|date:'d M Y, g:i A' }} <span aria-hidden="true">·</span> {{ request.workspace_outlet.name }}</p>
+            </div>
+            {% if workspace_nav.pos and order.status == 'held' or workspace_nav.pos and order.status == 'draft' %}
+                <a class="btn or-cta" href="{% url 'main:pos' %}?order={{ order.public_id }}"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Open in POS</a>
+            {% endif %}
+        </div>
+        <dl class="or-summary or-detail-summary">
+            <div><dt>Bill total</dt><dd><small>{{ order.currency }}</small> {{ order.total|floatformat:2 }}</dd></div>
+            <div><dt>Order status</dt><dd>{{ order.get_status_display }}</dd></div>
+            <div><dt>Kitchen</dt><dd>{{ order.kitchen_status|title }}</dd></div>
+        </dl>
+    </header>
+    <div class="or-detail-grid">
+        <section class="panel or-detail-panel">
+            <h2>Order details</h2>
+            <dl class="or-breakdown">
+                <div><dt>Customer</dt><dd>{{ order.customer.name|default:'Walk-in' }}</dd></div>
+                <div><dt>Order type</dt><dd>{{ order.dining_table.name|default:order.get_mode_display }}</dd></div>
+                {% if order.note %}<div><dt>Note</dt><dd>{{ order.note }}</dd></div>{% endif %}
+            </dl>
+            <h2>Items</h2>
+            <ul class="or-line-list">
+                {% for item in lines %}
+                    <li><span>{{ item.item_name }} <small>× {{ item.quantity|floatformat:'-3' }}</small></span><strong>{{ order.currency }} {{ item.total|floatformat:2 }}</strong></li>
+                {% empty %}<li>No items recorded.</li>{% endfor %}
+            </ul>
+        </section>
+        <section class="panel or-detail-panel">
+            <h2>Bill breakdown</h2>
+            <dl class="or-breakdown">
+                <div><dt>Subtotal</dt><dd>{{ order.currency }} {{ order.subtotal|floatformat:2 }}</dd></div>
+                <div><dt>Packaging</dt><dd>{{ order.currency }} {{ order.packaging|floatformat:2 }}</dd></div>
+                <div><dt>Discount</dt><dd>{{ order.currency }} {{ order.discount|floatformat:2 }}</dd></div>
+                <div><dt>Recorded GST</dt><dd>{{ order.currency }} {{ order.gst_amount|floatformat:2 }}</dd></div>
+                <div><dt>Recorded cess</dt><dd>{{ order.currency }} {{ order.cess_amount|floatformat:2 }}</dd></div>
+                <div class="or-final-total"><dt>Final total</dt><dd>{{ order.currency }} {{ order.total|floatformat:2 }}</dd></div>
+            </dl>
+            {% if order.price_mode == 'inclusive' %}<p class="or-order-meta">The subtotal uses tax-inclusive prices.</p>{% endif %}
+            <h2>Kitchen tickets</h2>
+            <ul class="or-line-list">
+                {% for ticket in tickets %}
+                    <li><span><strong>KOT {{ ticket.number }}</strong> · {{ ticket.get_status_display }}<small>{{ ticket.created_at|date:'d M, g:i A' }}</small></span>
+                        <a class="btn btn-light-soft" href="{% url 'main:restaurant_kot_print' ticket.pk %}" target="_blank" rel="noopener">Print KOT</a>
+                    </li>
+                {% empty %}<li>No kitchen tickets recorded.</li>{% endfor %}
+            </ul>
+        </section>
+    </div>
+</div>
+{% else %}
 <div class="page-container or-page">
-    <!-- Page heading -->
-    <div class="page-heading">
-        <div>
-            <div class="eyebrow">ORDER MANAGEMENT</div>
-            <h1>Orders</h1>
-            <p>Track running orders, kitchen progress and billing status in one place.</p>
-            <span class="or-scope">
-                <i class="bi bi-shop"></i>
-                {{ workspace_selected_outlet.name|default:request.workspace_outlet.name }} · Outlet overview
-            </span>
-        </div>
-        {% if workspace_nav.pos %}
-            <div class="heading-actions">
-                <a class="btn btn-primary-soft" href="{% url 'main:pos' %}">
-                    <i class="bi bi-plus-lg"></i> Create order
+    <header class="or-masthead">
+        <div class="or-title">
+            <div class="or-title-copy">
+                <h1>Orders</h1>
+                <p><i class="bi bi-shop" aria-hidden="true"></i> {{ request.workspace_outlet.name }}</p>
+            </div>
+            {% if workspace_nav.pos %}
+                <a class="btn or-cta" href="{% url 'main:pos' %}">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> New order
                 </a>
-            </div>
-        {% endif %}
-    </div>
-
-    <!-- Outlet-wide statistics (independent of register filters) -->
-    <div class="stats-grid or-stats">
-        <article class="stat-card">
-            <div class="stat-top"><span>All orders</span><i class="stat-icon mint bi bi-receipt"></i></div>
-            <strong>{{ total|default:0 }}</strong>
-            <div class="stat-foot"><span>All recorded orders</span></div>
-        </article>
-        <article class="stat-card">
-            <div class="stat-top"><span>Preparing</span><i class="stat-icon amber bi bi-fire"></i></div>
-            <strong>{{ preparing|default:0 }}</strong>
-            <div class="stat-foot"><span>Orders with preparing tickets</span></div>
-        </article>
-        <article class="stat-card">
-            <div class="stat-top"><span>Ready</span><i class="stat-icon blue bi bi-check2-circle"></i></div>
-            <strong>{{ ready|default:0 }}</strong>
-            <div class="stat-foot"><span>Orders with ready tickets</span></div>
-        </article>
-        <article class="stat-card">
-            <div class="stat-top"><span>Cancelled today</span><i class="stat-icon rose bi bi-x-circle"></i></div>
-            <strong>{{ cancelled|default:0 }}</strong>
-            <div class="stat-foot"><span>Cancelled orders today</span></div>
-        </article>
-    </div>
-
-    <!-- Search and order register -->
-    <section class="panel">
-        <div class="panel-head table-panel-head">
-            <div>
-                <h3>Order queue</h3>
-                <p>Search orders and inspect their items and kitchen tickets.</p>
-            </div>
-            <form method="get" class="or-toolbar" role="search">
-                <div class="input-icon">
-                    <i class="bi bi-search"></i>
-                    <input class="form-control" type="search" name="q" value="{{ q }}" maxlength="100" placeholder="Order, customer or table" aria-label="Search orders">
-                </div>
-                <select class="form-select" name="status" aria-label="Filter order or kitchen status">
-                    <option value="">All orders</option>
-                    {% for value, label in filters %}
-                        <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-                <button class="btn btn-light-soft" type="submit"><i class="bi bi-funnel"></i> Filter</button>
-                {% if q or status %}
-                    <a class="btn btn-light-soft" href="{% url 'main:orders' %}">Clear</a>
-                {% endif %}
-            </form>
+            {% endif %}
         </div>
+        <dl class="or-summary" aria-label="Outlet order totals">
+            <div><dt>All orders</dt><dd>{{ total }}</dd></div>
+            <div><dt>Preparing</dt><dd>{{ preparing }}</dd></div>
+            <div><dt>Ready</dt><dd>{{ ready }}</dd></div>
+            <div><dt>Cancelled today</dt><dd>{{ cancelled }}</dd></div>
+        </dl>
+    </header>
 
-        {% if orders.object_list %}
-            <div class="table-responsive">
-                <table class="table app-table or-table">
-                    <thead>
-                        <tr>
-                            <th>ORDER</th><th>PLACED</th><th>CUSTOMER</th><th>TYPE</th>
-                            <th>KITCHEN</th><th>BILLING STATUS</th><th>TOTAL</th><th class="text-end">ACTION</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for o in orders %}
-                            <tr>
-                                <td class="or-primary" data-label="ORDER"><span class="or-id">{{ o.label }}</span></td>
-                                <td data-label="PLACED">{{ o.created_at|date:'d M, g:i A' }}</td>
-                                <td data-label="CUSTOMER">{{ o.customer.name|default:'Walk-in' }}</td>
-                                <td data-label="TYPE">{{ o.dining_table.name|default:o.get_mode_display }}</td>
-                                <td data-label="KITCHEN">
-                                    <span class="badge-soft {% if o.kitchen_status == 'ready' or o.kitchen_status == 'served' %}success{% elif o.kitchen_status == 'preparing' or o.kitchen_status == 'new' %}warning{% else %}info{% endif %}">{{ o.kitchen_status|title }}</span>
-                                </td>
-                                <td data-label="BILLING STATUS">
-                                    <span class="badge-soft {% if o.status == 'completed' %}success{% elif o.status == 'held' %}warning{% else %}info{% endif %}">{{ o.get_status_display }}</span>
-                                </td>
-                                <td data-label="TOTAL" class="or-amount">{{ o.currency }} {{ o.total|floatformat:2 }}</td>
-                                <td class="or-action-cell" data-label="ACTION">
-                                    <div class="or-actions">
-                                        <button type="button" class="btn btn-sm btn-light-soft" data-bs-toggle="offcanvas" data-bs-target="#orderDrawer-{{ o.pk }}" aria-controls="orderDrawer-{{ o.pk }}"><i class="bi bi-eye"></i> View</button>
-                                        {% if workspace_nav.pos %}
-                                            {% if o.status == 'held' or o.status == 'draft' %}
-                                                <a class="btn btn-sm btn-primary-soft" href="{% url 'main:pos' %}?order={{ o.public_id }}">Open</a>
-                                            {% endif %}
-                                        {% endif %}
+    <section class="or-register" aria-label="Order queue">
+        <form method="get" class="or-toolbar" role="search" aria-label="Find orders">
+            <label class="or-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <span class="visually-hidden">Search orders</span>
+                <input class="form-control" type="search" name="q" value="{{ q }}" maxlength="100"
+                       placeholder="Order no., customer or table">
+            </label>
+            <select class="form-select" name="status" aria-label="Order status">
+                <option value="">All statuses</option>
+                {% for value, label in filters %}
+                    <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button class="btn or-apply" type="submit">Apply</button>
+            {% if q or status %}<a class="or-clear" href="{% url 'main:orders' %}" aria-label="Clear filters">Clear</a>{% endif %}
+        </form>
+
+        {% if orders %}
+            {% if previous_url or next_url %}
+            <nav class="or-pagination or-pagination--top" aria-label="Order pages, top">
+                {% if previous_url %}
+                    <a class="btn btn-light-soft" href="{{ previous_url }}" rel="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a>
+                {% else %}
+                    <button class="btn btn-light-soft" type="button" disabled>Previous</button>
+                {% endif %}
+                {% if next_url %}
+                    <a class="btn btn-light-soft" href="{{ next_url }}" rel="next">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                {% else %}
+                    <button class="btn btn-light-soft" type="button" disabled>Next</button>
+                {% endif %}
+            </nav>
+            {% endif %}
+            <table class="or-ledger" aria-label="Orders">
+                <thead>
+                    <tr>
+                        <th scope="col">Order</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="or-column-total">Bill total</th>
+                        <th scope="col" class="or-column-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                        {% url 'main:order_detail' order.public_id as detail_url %}
+                        <tr class="or-row">
+                            <th scope="row">
+                                <div class="or-identity">
+                                    <i class="bi bi-receipt or-receipt-icon" aria-hidden="true"></i>
+                                    <div class="or-identity-copy">
+                                        <strong class="or-id">{{ order.label }}</strong>
+                                        <span class="or-order-meta">{% if order.customer.name %}{{ order.customer.name }} · {% endif %}{{ order.dining_table.name|default:order.get_mode_display }}</span>
                                     </div>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="or-pager">
-                <span>Showing <b>{{ orders.start_index }}–{{ orders.end_index }}</b> of <b>{{ orders.paginator.count }}</b> orders</span>
-                <div class="or-pager-nav">
-                    {% if orders.has_previous %}
-                        <a class="btn btn-light-soft" href="?q={{ q|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ orders.previous_page_number }}"><i class="bi bi-chevron-left"></i> Previous</a>
-                    {% else %}
-                        <button type="button" class="btn btn-light-soft" disabled>Previous</button>
-                    {% endif %}
-                    <span>Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>
-                    {% if orders.has_next %}
-                        <a class="btn btn-light-soft" href="?q={{ q|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ orders.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>
-                    {% else %}
-                        <button type="button" class="btn btn-light-soft" disabled>Next</button>
-                    {% endif %}
-                </div>
-            </div>
+                                </div>
+                            </th>
+                            <td>
+                                <div class="or-states">
+                                    <span class="or-status {% if order.status == 'completed' %}success{% elif order.status == 'held' %}warning{% elif order.status == 'cancelled' %}cancelled{% endif %}">{{ order.get_status_display }}</span>
+                                    {% if order.kitchen_status %}
+                                        <span class="or-kitchen {% if order.kitchen_status == 'ready' or order.kitchen_status == 'served' %}success{% else %}warning{% endif %}"><i class="bi bi-fire" aria-hidden="true"></i><span class="visually-hidden">Kitchen </span>{{ order.kitchen_status|title }}</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="or-amount">
+                                <strong><small>{{ order.currency }}</small> {{ order.total|floatformat:2 }}</strong>
+                                <time datetime="{{ order.created_at|date:'c' }}">{{ order.created_at|date:'d M, g:i A' }}</time>
+                            </td>
+                            <td>
+                                <div class="or-actions">
+                                    <a class="btn or-view" href="{{ detail_url }}{% if order_query %}?{{ order_query }}{% endif %}" aria-label="View order {{ order.label }}">View <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                                    {% if workspace_nav.pos and order.status == 'held' or workspace_nav.pos and order.status == 'draft' %}
+                                        <a class="btn or-open" href="{% url 'main:pos' %}?order={{ order.public_id }}" aria-label="Open order {{ order.label }} in POS">Open</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% if previous_url or next_url %}
+            <nav class="or-pagination or-pagination--bottom" aria-label="Order pages, bottom">
+                {% if previous_url %}
+                    <a class="btn btn-light-soft" href="{{ previous_url }}" rel="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a>
+                {% else %}
+                    <button class="btn btn-light-soft" type="button" disabled>Previous</button>
+                {% endif %}
+                {% if next_url %}
+                    <a class="btn btn-light-soft" href="{{ next_url }}" rel="next">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                {% else %}
+                    <button class="btn btn-light-soft" type="button" disabled>Next</button>
+                {% endif %}
+            </nav>
+            {% endif %}
         {% else %}
             <div class="or-empty">
-                <span class="or-empty-icon"><i class="bi bi-receipt"></i></span>
-                <h4>No orders found</h4>
-                {% if q or status %}
-                    <p>Try another search or clear your filters.</p>
-                    <a class="btn btn-light-soft" href="{% url 'main:orders' %}">Clear filters</a>
-                {% else %}
-                    <p>Orders will appear here when recorded in POS.</p>
-                    {% if workspace_nav.pos %}
-                        <a class="btn btn-primary-soft" href="{% url 'main:pos' %}">Create order</a>
-                    {% endif %}
-                {% endif %}
+                <i class="bi bi-receipt" aria-hidden="true"></i>
+                <strong>No orders found</strong>
+                {% if q or status %}<p>Try a different search or clear your filters.</p>
+                {% else %}<p>Orders appear here after they are recorded in POS.</p>{% endif %}
             </div>
         {% endif %}
     </section>
 </div>
-
-<!-- Order details: only records on the current paginated page -->
-{% for o in orders %}
-    <div class="offcanvas offcanvas-end or-drawer" tabindex="-1" id="orderDrawer-{{ o.pk }}" aria-labelledby="orderTitle-{{ o.pk }}">
-        <div class="offcanvas-header">
-            <div>
-                <div class="eyebrow">ORDER DETAILS</div>
-                <h5 id="orderTitle-{{ o.pk }}">{{ o.label }}</h5>
-                <p class="text-muted small mb-0">{{ o.created_at|date:'d M Y, g:i A' }}</p>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-        </div>
-        <div class="offcanvas-body">
-            <div class="or-kpis">
-                <div class="or-kpi"><small>ORDER TOTAL</small><strong>{{ o.currency }} {{ o.total|floatformat:2 }}</strong></div>
-                <div class="or-kpi"><small>BILLING STATUS</small><strong>{{ o.get_status_display }}</strong></div>
-                <div class="or-kpi"><small>KITCHEN STATUS</small><strong>{{ o.kitchen_status|title }}</strong></div>
-            </div>
-            <div class="or-detail"><span>Customer</span><b>{{ o.customer.name|default:'Walk-in' }}</b></div>
-            <div class="or-detail"><span>Order type</span><b>{{ o.dining_table.name|default:o.get_mode_display }}</b></div>
-            {% if o.note %}
-                <div class="or-detail"><span>Order note</span><b>{{ o.note }}</b></div>
-            {% endif %}
-            <h6 class="or-section-title">Order items</h6>
-            {% for i in o.lines.all %}
-                <div class="or-detail">
-                    <span>{{ i.item_name }} × {{ i.quantity|floatformat:'-3' }}</span>
-                    <b>{{ o.currency }} {{ i.total|floatformat:2 }}</b>
-                </div>
-            {% empty %}
-                <p class="text-muted small">No items recorded.</p>
-            {% endfor %}
-            <h6 class="or-section-title">Bill breakdown</h6>
-            <div class="or-detail"><span>Subtotal</span><b>{{ o.currency }} {{ o.subtotal|floatformat:2 }}</b></div>
-            <div class="or-detail"><span>Packaging</span><b>{{ o.currency }} {{ o.packaging|floatformat:2 }}</b></div>
-            <div class="or-detail"><span>Discount</span><b>{{ o.currency }} {{ o.discount|floatformat:2 }}</b></div>
-            <div class="or-detail"><span>Recorded GST</span><b>{{ o.currency }} {{ o.gst_amount|floatformat:2 }}</b></div>
-            <div class="or-detail"><span>Recorded cess</span><b>{{ o.currency }} {{ o.cess_amount|floatformat:2 }}</b></div>
-            <div class="or-detail"><strong>Final total</strong><strong>{{ o.currency }} {{ o.total|floatformat:2 }}</strong></div>
-            <p class="text-muted small mt-2">Tax amounts may already be included in the subtotal for tax-inclusive pricing.</p>
-            <h6 class="or-section-title">Kitchen tickets</h6>
-            {% for t in o.kitchen_tickets.all %}
-                <div class="or-ticket">
-                    <div>
-                        <b>KOT {{ t.number }}</b>
-                        <span class="badge-soft {% if t.status == 'ready' or t.status == 'served' %}success{% else %}warning{% endif %}">{{ t.get_status_display }}</span>
-                        <div class="text-muted small mt-1">{{ t.created_at|date:'d M, g:i A' }}</div>
-                    </div>
-                    <a class="btn btn-light-soft btn-sm" href="{% url 'main:restaurant_kot_print' t.pk %}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print KOT</a>
-                </div>
-            {% empty %}
-                <p class="text-muted small">No kitchen tickets recorded for this order.</p>
-            {% endfor %}
-            <div class="d-flex gap-2 mt-4">
-                {% if workspace_nav.pos %}
-                    {% if o.status == 'held' or o.status == 'draft' %}
-                        <a class="btn btn-primary-soft flex-fill" href="{% url 'main:pos' %}?order={{ o.public_id }}"><i class="bi bi-basket2"></i> Open in POS</a>
-                    {% endif %}
-                {% endif %}
-                <button class="btn btn-light-soft flex-fill" type="button" data-bs-dismiss="offcanvas">Close</button>
-            </div>
-        </div>
-    </div>
-{% endfor %}
+{% endif %}
 {% endblock content %}

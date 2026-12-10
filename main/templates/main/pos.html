@@ -237,13 +237,17 @@
     <dialog class="pos-recovery-dialog pos-checkout-modal" id="checkoutModal" aria-labelledby="checkoutModalTitle">
 
                 <div class="modal-header">
-                    <div>
-                        <h2 class="modal-title" id="checkoutModalTitle">Take payment</h2>
+                    <div class="pos-checkout-heading">
+                        <span id="saleSuccessMark" class="pos-success-icon" aria-hidden="true" hidden></span>
+                        <div>
+                            <h2 class="modal-title" id="checkoutModalTitle" tabindex="-1">Take payment</h2>
+                            <p id="saleSuccessOrder" class="pos-success-order" hidden></p>
+                        </div>
                     </div>
                     <button class="btn-close" type="button" data-close-checkout aria-label="Close"></button>
                 </div>
 
-                <div class="modal-body">
+                <div class="modal-body" data-checkout-form>
 
                     <div class="checkout-total">
                         <small>Amount to collect</small>
@@ -303,14 +307,39 @@
                     <button id="acknowledgeCheckout" type="button" class="btn btn-light-soft" hidden>Close after reconciliation</button>
                 </div>
 
-                <div class="modal-footer">
+                <div class="modal-footer" data-checkout-form>
                     <button class="btn btn-light-soft" type="button" data-close-checkout>Back to order</button>
                     <button class="btn btn-primary-soft" id="completePayment" type="button" disabled>
                         Complete sale
                         <i class="bi bi-check2"></i>
                     </button>
+                    <span id="paymentProgress" class="visually-hidden" role="status"></span>
                 </div>
 
+                <div id="posSaleSuccess" class="modal-body pos-success" hidden>
+                    <dl class="pos-success-totals">
+                        <div>
+                            <dt>Total paid</dt>
+                            <dd id="saleSuccessTotal"></dd>
+                        </div>
+                        <div>
+                            <dt>Change</dt>
+                            <dd id="saleSuccessChange"></dd>
+                        </div>
+                    </dl>
+                    <div class="pos-receipt-print" id="posReceiptPrint" hidden>
+                        <span class="pos-receipt-printer" aria-hidden="true">
+                            <span class="pos-receipt-feed"><span></span></span>
+                            <span class="pos-receipt-printer-body"></span>
+                        </span>
+                        <p id="posReceiptPrintStatus" role="status"></p>
+                    </div>
+                </div>
+                <div id="saleSuccessFooter" class="modal-footer" hidden>
+                    <a id="saleReceiptLink" class="btn btn-light-soft" target="_blank" rel="noopener"><i class="bi bi-receipt" aria-hidden="true"></i> View receipt</a>
+                    <button class="btn btn-primary-soft" type="button" data-close-checkout>New sale</button>
+                    <button class="btn btn-light-soft" type="button" id="posSendReceipt" hidden><i class="bi bi-bluetooth" aria-hidden="true"></i> Print via Bluetooth</button>
+                </div>
     </dialog>
 
     <!-- ===================== DIALOGS ===================== -->
@@ -342,20 +371,6 @@
 
             <button type="button" id="walkInCustomer" class="btn btn-light-soft w-100">Continue as walk-in</button>
             <p id="customerMessage" role="status"></p>
-        </div>
-    </dialog>
-
-    <dialog id="posSaleSuccess" class="pos-recovery-dialog pos-success-dialog" aria-labelledby="saleSuccessTitle">
-        <div class="pos-dialog-body pos-success">
-            <span class="pos-success-icon"><i class="bi bi-check-lg"></i></span>
-            <h3 id="saleSuccessTitle">Sale recorded</h3>
-            <p id="saleSuccessText"></p>
-            <p id="posReceiptPrintStatus" role="status" hidden></p>
-            <div class="pos-success-actions">
-                <a id="saleReceiptLink" class="btn btn-light-soft" target="_blank" rel="noopener"><i class="bi bi-printer"></i> View / print receipt</a>
-                <button class="btn btn-light-soft" type="button" id="posSendReceipt" hidden>Print via Bluetooth</button>
-                <button class="btn btn-primary-soft" type="button" data-close-dialog>New sale</button>
-            </div>
         </div>
     </dialog>
 

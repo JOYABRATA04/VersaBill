@@ -76,10 +76,11 @@ def ingress_metadata(request, started_ns):
 
 class BillingTimingMiddleware:
     routes = {
-        "/main/pos/quote/", "/main/pos/checkout/", "/main/pos/products/",
+        "/main/pos/", "/main/pos/quote/", "/main/pos/checkout/", "/main/pos/products/",
         "/main/pos/drafts/save/", "/main/pos/completed/", "/main/payments/",
         "/main/invoices/", "/main/reports/", "/main/dashboard/",
         "/main/auth/otp/verify/", "/main/auth/organisation/setup/",
+        "/main/orders/", "/main/kitchen/",
     }
 
     def __init__(self, get_response):

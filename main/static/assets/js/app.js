@@ -444,4 +444,126 @@
     });
   });
 
+  const kitchen = $('[data-kitchen]');
+  if (kitchen) {
+    const pause = $('[data-kitchen-pause]', kitchen);
+    const refresh = $('[data-kitchen-refresh]', kitchen);
+    const feedback = $('[data-kitchen-feedback]', kitchen);
+    const queue = () => $('[data-kitchen-queue]', kitchen);
+    const refreshInterval = 15000;
+    let timer;
+    let paused = false;
+    let busy = false;
+    let submitting = false;
+
+    function interactingWithQueue() {
+      const current = queue();
+      return current.contains(document.activeElement)
+        || $('details[open]', current)
+        || $('.modal.show, .offcanvas.show, dialog[open]');
+    }
+
+    function announce(message) {
+      feedback.textContent = message;
+      feedback.hidden = !message;
+    }
+
+    function schedule() {
+      window.clearTimeout(timer);
+      if (!paused && !document.hidden) {
+        timer = window.setTimeout(() => refreshQueue(), refreshInterval);
+      }
+    }
+
+    async function loadQueue(automatic = false) {
+      const current = queue();
+      const url = new URL(current.dataset.queueUrl, window.location.href);
+      url.searchParams.set('fragment', 'queue');
+      url.searchParams.set('outlet', current.dataset.outlet);
+      const response = await fetch(url, { cache: 'no-store', redirect: 'error' });
+      if (!response.ok) throw new Error('Could not refresh the queue.');
+      const html = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const replacement = $('[data-kitchen-queue]', html);
+      if (!replacement || replacement.dataset.outlet !== current.dataset.outlet) {
+        throw new Error('The outlet changed.');
+      }
+      if (automatic && (paused || document.hidden || interactingWithQueue())) return;
+      const restoreFocus = current.contains(document.activeElement);
+      current.replaceWith(replacement);
+      if (restoreFocus) {
+        $('[aria-current="page"]', replacement)?.focus({ preventScroll: true });
+      }
+      refresh.href = replacement.dataset.queueUrl;
+    }
+
+    async function refreshQueue(manual = false) {
+      if (busy || document.hidden) {
+        schedule();
+        return;
+      }
+      if (!manual && (paused || interactingWithQueue())) {
+        schedule();
+        return;
+      }
+
+      busy = true;
+      try {
+        await loadQueue(!manual);
+        if (!paused) announce('');
+      } catch {
+        announce('Could not refresh. Use Refresh to try again.');
+      } finally {
+        busy = false;
+        schedule();
+      }
+    }
+
+    pause.hidden = false;
+    pause.addEventListener('click', () => {
+      paused = !paused;
+      pause.setAttribute('aria-pressed', String(paused));
+      pause.textContent = paused ? 'Resume' : 'Pause';
+      announce(paused ? 'Live refresh paused.' : 'Live refresh resumed.');
+      schedule();
+    });
+    refresh.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      refreshQueue(true);
+    });
+    document.addEventListener('visibilitychange', schedule);
+
+    kitchen.addEventListener('submit', async event => {
+      const form = event.target.closest('[data-kitchen-advance]');
+      if (!form || (busy && !submitting)) return;
+      event.preventDefault();
+      if (submitting) return;
+      busy = true;
+      submitting = true;
+      window.clearTimeout(timer);
+      const button = $('button', form);
+      button.disabled = true;
+      const body = new FormData(form);
+      let updated = false;
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST', body, headers: { Accept: 'application/json' }, redirect: 'error',
+        });
+        if (!response.ok && response.status !== 409) throw new Error('Update failed.');
+        updated = response.ok;
+        await loadQueue();
+        announce(updated ? 'Ticket updated.' : 'This ticket has already moved.');
+      } catch {
+        announce(updated ? 'Ticket updated. Use Refresh to see the queue.' : 'Update could not be confirmed. Refresh the queue before retrying.');
+      } finally {
+        button.disabled = false;
+        busy = false;
+        submitting = false;
+        schedule();
+      }
+    });
+
+    schedule();
+  }
+
 })();

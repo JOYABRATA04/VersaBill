@@ -10,6 +10,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.cache import never_cache
 from .access_control import workspace_required
 from .models import MenuCategoryMaster, OrganisationPaymentTypeMaster, MenuItemMaster, InventoryStockBalanceMaster
 from .services.restaurant import enabled as restaurant_enabled, uses_dining_tables
@@ -17,9 +18,10 @@ from .services.stock import check_stock
 from .services.coupon_recommendation import best_coupon
 from .payment_confirmation import checkout_payment_types
 from .pos_invoices import outlet_print_settings
-from .services.pricing import catalogue, quote_cart, allowed_modes, currency_for, MODES, quote_fingerprint
+from .services.pricing import catalogue, prepare_quote, price_quote, allowed_modes, currency_for, MODES, quote_fingerprint
 
 
+@never_cache
 @ensure_csrf_cookie
 def pos_page(request):
     organisation = request.workspace_organisation
@@ -32,7 +34,6 @@ def pos_page(request):
     return render(request, 'main/pos.html', {
         'pos_uses_tables': has_dine_in and uses_dining_tables(organisation, outlet),
         'page_name': 'pos', 'pos_categories': categories,
-        'pos_item_count': items.count(),
         'pos_can_manage_items': has_permission(request.workspace_membership, 'products.manage'),
         'pos_default_layout': 'grid' if has_dine_in and restaurant_enabled(organisation) else 'list',
         'pos_outlet': outlet, 'pos_currency': currency_for(outlet),
@@ -42,6 +43,7 @@ def pos_page(request):
     })
 
 
+@never_cache
 @workspace_required(permission='pos.use', require_outlet=True, api=True)
 @require_POST
 def quote(request):
@@ -59,16 +61,18 @@ def quote(request):
         mode = data.get('mode', 'walk_in')
         if not isinstance(code, str) or len(code) > 24 or not isinstance(customer, str) or len(customer) > 40 or not isinstance(mode, str):
             raise ValidationError('Invalid coupon, customer or order mode.')
-        result = quote_cart(organisation=request.workspace_organisation, outlet=outlet,
-            entries=data.get('items', []), code=code.strip(), customer=customer.strip(), mode=MODES.get(mode, mode))
+        code, customer = code.strip(), customer.strip()
+        prepared = prepare_quote(organisation=request.workspace_organisation, outlet=outlet,
+            entries=data.get('items', []), mode=MODES.get(mode, mode))
+        result = price_quote(prepared, code=code, customer=customer)
         # Warn before taking payment, not only at invoice creation.
         invoice_error = ''
         if result['billing_mode']=='gst' and result['lines']:
-            from .models import GSTRegistrationMaster, CustomerMaster
+            from .models import CustomerMaster
             from .pos_invoices import validate_scope
             from types import SimpleNamespace
-            registration=GSTRegistrationMaster.objects.get(pk=result['gst_registration_id'],organisation=request.workspace_organisation)
-            person=CustomerMaster.objects.filter(organisation=request.workspace_organisation,phone_number=customer.strip(),is_active=True).first() if customer.strip() else None
+            registration = prepared.registration
+            person=CustomerMaster.objects.filter(organisation=request.workspace_organisation,phone_number=customer,is_active=True).first() if customer else None
             candidate=SimpleNamespace(billing_mode='gst',mode=result['mode'],currency=result['currency'],total=result['total'],seller_snapshot={'gstin':registration.gstin,'registered_address':registration.registered_address},customer_snapshot={'gstin':person.gstin,'name':person.name,'address':person.address} if person else {})
             try:
                 validate_scope(candidate,True)
@@ -82,9 +86,8 @@ def quote(request):
         except ValidationError as exc:
             stock_error = '; '.join(exc.messages)
         recommendation = None
-        if not code.strip() and not stock_error:
-            recommendation = best_coupon(organisation=request.workspace_organisation, outlet=outlet,
-                entries=data.get('items', []), customer=customer.strip(), mode=result['mode'], baseline=result)
+        if not code and not stock_error:
+            recommendation = best_coupon(prepared=prepared, customer=customer, baseline=result)
         fingerprint = quote_fingerprint(result)
         if data.get('compact') is True:
             # The counter displays totals and unit prices. Checkout still uses the
@@ -105,6 +108,7 @@ def quote(request):
         return JsonResponse({'ok': False, 'error': '; '.join(exc.messages)}, status=400)
 
 
+@never_cache
 @workspace_required(permission='pos.use', require_outlet=True)
 @require_GET
 def products(request):

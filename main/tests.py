@@ -181,7 +181,8 @@ class WorkspaceScopeIntegrationTests(TestCase):
         self.a.save(update_fields=["default_gst_registration"])
         OrganisationGSTSettingsMaster.objects.create(organisation=self.org)
         taxed = MenuItemMaster.objects.create(organisation=self.org, category=untaxed.category, name="Taxed", selling_price=Decimal('100'), apply_gst=True, hsn_sac_tax_rate=rate)
-        coupon = CouponMaster.objects.create(organisation=self.org, name="Ten", discount_value=10, valid_from=timezone.now()-timedelta(days=1), valid_until=timezone.now()+timedelta(days=1))
+        coupon = CouponMaster.objects.create(organisation=self.org, name="Ten", discount_value=10, recommend_in_pos=True,
+            per_customer_limit=None, valid_from=timezone.now()-timedelta(days=1), valid_until=timezone.now()+timedelta(days=1))
         CouponCodeMaster.objects.create(organisation=self.org, coupon=coupon, code="TEN")
         OrganisationPaymentTypeMaster.objects.create(organisation=self.org, name="My counter cash", category="cash")
         page = self.client.get(reverse('main:pos'))
@@ -192,6 +193,15 @@ class WorkspaceScopeIntegrationTests(TestCase):
         self.assertEqual(response.json()['discount'], '10.10')
         self.assertEqual(response.json()['tax'], '9.00')
         self.assertEqual(response.json()['total'], '99.90')
+        baseline = self.client.post(reverse('main:pos_quote'), json.dumps({**payload, 'code': ''}),
+            content_type='application/json')
+        self.assertEqual(baseline.status_code, 200)
+        self.assertIn('no-store', baseline['Cache-Control'])
+        offer = baseline.json()['recommendation']
+        self.assertEqual(offer['code'], 'TEN')
+        self.assertEqual(Decimal(offer['savings']), Decimal(baseline.json()['total']) - Decimal(response.json()['total']))
+        stale = self.client.get(reverse('main:pos_products'), {'outlet_id': self.b.pk})
+        self.assertEqual(stale.status_code, 409)
         payload['code'] = 'INVALID'
         self.assertEqual(self.client.post(reverse('main:pos_quote'), json.dumps(payload), content_type='application/json').status_code, 400)
 

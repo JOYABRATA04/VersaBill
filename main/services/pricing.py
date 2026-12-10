@@ -2,6 +2,7 @@
 import re
 import hashlib
 import json
+from dataclasses import dataclass
 from django.core.serializers.json import DjangoJSONEncoder
 from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN
 from django.core.exceptions import ValidationError
@@ -12,12 +13,13 @@ from ..coupon_management import validate_coupon
 from ..models import (MenuItemMaster, MenuItemOutletPriceMaster, HsnSacTaxRateMaster,
     OrganisationGSTSettingsMaster, OutletGSTRegistrationMaster, GSTRegistrationMaster,
     OrganisationPOSSettingsMaster, OutletPOSSettingsMaster, OutletSettingsMaster,
-    CouponMaster, CustomerMaster, OrderMaster)
+    CouponMaster, CustomerMaster, OrderMaster, OrganisationMaster, OutletMaster)
 
 CENT = Decimal('0.01')
 ZERO = Decimal('0.00')
 HUNDRED = Decimal('100')
 MODES = {'Walk-in': 'walk_in', 'Dine in': 'dine_in', 'Takeaway': 'takeaway', 'Delivery': 'delivery'}
+_CHECK_FIRST_ORDER = object()
 
 
 def money(value):
@@ -121,7 +123,25 @@ def quote_fingerprint(result):
     return hashlib.sha256(json.dumps(result, cls=DjangoJSONEncoder, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def quote_cart(*, organisation, outlet, entries, code='', customer='', mode='walk_in', parsed_cart=None):
+@dataclass(frozen=True, slots=True)
+class PreparedQuote:
+    """Server-side pricing inputs shared only within the current request."""
+
+    organisation: OrganisationMaster
+    outlet: OutletMaster
+    mode: str
+    quantities: dict
+    items: list
+    amounts: dict
+    subtotal: Decimal
+    currency: str
+    gst_on: bool
+    inclusive: bool
+    registration: GSTRegistrationMaster | None
+    rates: dict
+
+
+def prepare_quote(*, organisation, outlet, entries, mode='walk_in', parsed_cart=None):
     if outlet.organisation_id != organisation.pk or not outlet.is_active:
         raise ValidationError('Invalid outlet.')
     if mode not in allowed_modes(organisation, outlet):
@@ -150,8 +170,25 @@ def quote_cart(*, organisation, outlet, entries, code='', customer='', mode='wal
             raise ValidationError('Composition GST billing requires a separate bill-of-supply workflow.')
         if currency != 'INR':
             raise ValidationError('GST quotations currently support INR only.')
-    amounts = {i.pk: money(i.pos_price * quantities[i.pk]) for i in items}
-    subtotal = sum(amounts.values(), ZERO)
+    amounts = {item.pk: money(item.pos_price * quantities[item.pk]) for item in items}
+    rates = {}
+    if gst_on:
+        # Resolve current rates by classification without re-querying for every offer.
+        classifications = {item.hsn_sac_tax_rate.hsn_sac_id for item in items if item.apply_gst and item.hsn_sac_tax_rate_id}
+        today = timezone.localdate()
+        for rate in HsnSacTaxRateMaster.objects.filter(hsn_sac_id__in=classifications, is_active=True,
+                hsn_sac__is_active=True, effective_from__lte=today).filter(
+                Q(effective_until__isnull=True) | Q(effective_until__gte=today)).select_related('hsn_sac'):
+            if rate.hsn_sac_id in rates:
+                raise ValidationError('Overlapping current GST rates require administrator review.')
+            rates[rate.hsn_sac_id] = rate
+    return PreparedQuote(organisation, outlet, mode, quantities, items, amounts, sum(amounts.values(), ZERO),
+        currency, gst_on, inclusive, registration, rates)
+
+
+def price_quote(prepared, *, code='', customer='', first_order=_CHECK_FIRST_ORDER):
+    items, amounts = prepared.items, prepared.amounts
+    mode, currency, gst_on, inclusive = prepared.mode, prepared.currency, prepared.gst_on, prepared.inclusive
     shares = {}
     discount = ZERO
     if code:
@@ -162,8 +199,10 @@ def quote_cart(*, organisation, outlet, entries, code='', customer='', mode='wal
         cart = [{'item_id': i.pk, 'quantity': '1', 'unit_price': amounts[i.pk]} for i in items]
         # First-order eligibility uses completed VersaBill orders for a known customer.
         # Imported/legacy history must be reconciled before promoting first-order offers.
-        result = validate_coupon(organisation=organisation, outlet=outlet, code=code,
-            bill_subtotal=subtotal, cart_items=cart, customer_reference=customer, is_first_order=first_order_eligible(organisation, customer))
+        if first_order is _CHECK_FIRST_ORDER:
+            first_order = first_order_eligible(prepared.organisation, customer)
+        result = validate_coupon(organisation=prepared.organisation, outlet=prepared.outlet, code=code,
+            bill_subtotal=prepared.subtotal, cart_items=cart, customer_reference=customer, is_first_order=first_order)
         coupon = result['coupon']
         discount = result['discount_amount']
         if coupon.item_scope == CouponMaster.SCOPE_ALL:
@@ -174,20 +213,9 @@ def quote_cart(*, organisation, outlet, entries, code='', customer='', mode='wal
             categories = set(coupon.applicable_categories.values_list('pk', flat=True))
             eligible = {i.pk for i in items if i.category_id in categories}
         shares = allocate_discount({k: v for k, v in amounts.items() if k in eligible}, discount)
-    # Resolve the current rate by the verified classification, not the old rate ID.
-    classifications = {i.hsn_sac_tax_rate.hsn_sac_id for i in items if i.apply_gst and i.hsn_sac_tax_rate_id}
-    today = timezone.localdate()
-    rates = {}
-    if gst_on:
-        for rate in HsnSacTaxRateMaster.objects.filter(hsn_sac_id__in=classifications, is_active=True,
-                hsn_sac__is_active=True, effective_from__lte=today).filter(
-                Q(effective_until__isnull=True) | Q(effective_until__gte=today)).select_related('hsn_sac'):
-            if rate.hsn_sac_id in rates:
-                raise ValidationError('Overlapping current GST rates require administrator review.')
-            rates[rate.hsn_sac_id] = rate
     lines = []
     for item in items:
-        quantity = quantities[item.pk]
+        quantity = prepared.quantities[item.pk]
         share = shares.get(item.pk, ZERO)
 
         packaging = ZERO
@@ -197,7 +225,7 @@ def quote_cart(*, organisation, outlet, entries, code='', customer='', mode='wal
 
         rate = None
         if gst_on and item.apply_gst:
-            rate = rates.get(item.hsn_sac_tax_rate.hsn_sac_id) if item.hsn_sac_tax_rate_id else None
+            rate = prepared.rates.get(item.hsn_sac_tax_rate.hsn_sac_id) if item.hsn_sac_tax_rate_id else None
             if rate is None:
                 raise ValidationError(f'No current tax rate for {item.name}.')
         gst_rate = rate.gst_rate if rate else ZERO
@@ -213,4 +241,10 @@ def quote_cart(*, organisation, outlet, entries, code='', customer='', mode='wal
     totals = {key: sum((line[key] for line in lines), ZERO) for key in ('subtotal', 'packaging', 'discount', 'gst_amount', 'cess_amount', 'total', 'taxable_value')}
     return {**totals, 'tax': totals['gst_amount'] + totals['cess_amount'], 'inclusive': inclusive,
         'billing_mode': 'gst' if gst_on else 'non_gst', 'currency': currency, 'mode': mode,
-        'outlet_id': outlet.pk, 'gst_registration_id': registration.pk if registration else None, 'lines': lines}
+        'outlet_id': prepared.outlet.pk,
+        'gst_registration_id': prepared.registration.pk if prepared.registration else None, 'lines': lines}
+
+
+def quote_cart(*, organisation, outlet, entries, code='', customer='', mode='walk_in', parsed_cart=None):
+    prepared = prepare_quote(organisation=organisation, outlet=outlet, entries=entries, mode=mode, parsed_cart=parsed_cart)
+    return price_quote(prepared, code=code, customer=customer)

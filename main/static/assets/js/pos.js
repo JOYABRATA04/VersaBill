@@ -927,6 +927,13 @@
   // Counter checkout: keep the exact submitted payload for safe retry after an uncertain response.
   const checkout = nodes.checkoutModal;
   const payRows = $('#paymentRows'), payStatus = $('#paymentStatus'), complete = $('#completePayment');
+  const paymentProgress = $('#paymentProgress');
+  const checkoutTitle = $('#checkoutModalTitle');
+  const checkoutForm = $$('[data-checkout-form]', checkout);
+  const saleSuccess = $('#posSaleSuccess');
+  const saleSuccessMark = $('#saleSuccessMark');
+  const saleSuccessOrder = $('#saleSuccessOrder');
+  const saleSuccessFooter = $('#saleSuccessFooter');
   const recordedSaleLink = $('#recordedSaleLink'), acknowledgeCheckout = $('#acknowledgeCheckout');
   let terminalCheckout = false;
   const storageKey = `versabill:checkout:${root.dataset.organisationId}:${root.dataset.outletId}:${root.dataset.cashierId}`;
@@ -995,7 +1002,8 @@
       : hasCash
       ? (external ? 'Confirm cash and verify payment' : 'Cash received · Finish sale')
       : (external ? 'Verify payment and complete sale' : 'Complete sale');
-    complete.textContent = submitting ? 'Recording…' : pendingPayment ? 'Retry same checkout' : saving ? 'Saving draft…' : completeLabel;
+    setText(complete, submitting ? 'Recording sale…' : pendingPayment ? 'Retry same checkout' : saving ? 'Saving draft…' : completeLabel);
+    setText(paymentProgress, submitting ? 'Recording or checking the sale. Do not collect payment again.' : '');
     payButtons.forEach(b=>b.disabled=!!issue||b.hasAttribute('data-pay-unavailable')||!!pendingPayment||submitting||(splitMode&&rows.length>=10)||due===0);
     paymentVisibility();
     updateUpiQrCodes(t.paid, issue);
@@ -1120,10 +1128,21 @@
   $('#localSupplyConfirmed').addEventListener('change',updatePayments);
   function showCheckout() {
     if (checkout.open) return;
+    showCheckoutResult(false);
     paymentOpen = true;
     clearTimeout(autoTimer);
     closeMobileCart();
     checkout.showModal();
+  }
+  function showCheckoutResult(success) {
+    checkoutForm.forEach(section => { section.hidden = success; });
+    saleSuccess.hidden = !success;
+    saleSuccessMark.hidden = !success;
+    saleSuccessOrder.hidden = !success;
+    saleSuccessFooter.hidden = !success;
+    checkout.classList.toggle('is-sale-recorded', success);
+    setText(checkoutTitle, success ? 'Sale recorded' : 'Take payment');
+    if (success) checkoutTitle.focus({preventScroll:true});
   }
   function closeCheckout() {
     if (!pendingPayment && !submitting) checkout.close();
@@ -1187,11 +1206,11 @@
     resetTicket();
     loadProducts();
     $('#saleReceiptLink').href=result.receipt_url;
-    $('#saleSuccessText').textContent=`Order ${result.order_number} · Total ${money(Number(result.total))} · Change ${money(Number(result.change))}`;
-    closeCheckout();
-    $('#posSaleSuccess').showModal();
+    setText(saleSuccessOrder, `Order ${result.order_number}`);
+    setText($('#saleSuccessTotal'), money(Number(result.total)));
+    setText($('#saleSuccessChange'), money(Number(result.change)));
+    showCheckoutResult(true);
     window.mintyPosPrinting?.afterCheckout(result);
-    notify('Sale recorded successfully.','success');
   }
   function reviewCheckout(result) {
     terminalCheckout=true;
@@ -1205,7 +1224,6 @@
   }
   async function reconcilePendingCheckout(started) {
     const payload=pendingPayment.payload;
-    payStatus.textContent='Checking the original checkout. Do not collect again.';
     const {response,data}=await checkoutRequest(root.dataset.checkoutStatusUrl,payload);
     if(data.id!==payload.id)throw new Error(data.error||'The checkout status could not be verified.');
     if(response.ok && data.ok && data.invoice_number && data.receipt_url){
@@ -1253,6 +1271,7 @@
     if(referenceCorrection && !totalsForPayments().valid)return;
     const checkoutStarted=performance.now();
     submitting=true;
+    setText(payStatus, '');
     updatePayments();
     let sent=false;
     try{
@@ -1267,7 +1286,6 @@
         referenceCorrection=false;
       }
       const payload=pendingPayment.payload;
-      payStatus.textContent='Recording sale. Do not collect the payment again.';
       sent=true;
       const {response,data:result}=await checkoutRequest(root.dataset.checkoutUrl,payload);
       if(response.ok && result.ok){
