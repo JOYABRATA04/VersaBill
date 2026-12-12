@@ -30,3 +30,17 @@ media/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Local databases, backups, package output and runtime dependencies
+*.sqlite3
+*.sqlite
+*.db
+*.dump
+*.sql
+*.pem
+*.key
+*.p12
+*.pfx
+*.zip
+.venv/
+node_modules/

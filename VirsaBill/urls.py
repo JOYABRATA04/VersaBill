@@ -21,6 +21,7 @@ from . import health
 urlpatterns = [
     path('healthz/', health.live),
     path('readyz/', health.ready),
+    path('authz/', health.auth_ready),
     path('', include('public.urls')),
     path('admin/', admin.site.urls),
     path('main/', include('main.urls')),

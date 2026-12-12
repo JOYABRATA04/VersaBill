@@ -2,144 +2,13 @@
 {% block title %}Customers | Minty{% endblock %}
 {% block content %}
 
-<style>
-    /* =====================================================================
-       Customers (cu-*) — built on the Minty tokens in globals.css
-       ===================================================================== */
 
-    [hidden] { display: none !important; }
-
-    .cu-label { display: block; margin: 0 0 7px; font-size: 10px; font-weight: 700; color: #66756b; }
-    .cu-hint { display: block; margin-top: 6px; font-size: 9px; color: var(--muted); }
-    .cu-page .panel-head { flex-wrap: wrap; }
-    .cu-scope { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; padding: 5px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line); font-size: 10px; font-weight: 700; color: #64736a; }
-    .cu-scope i { color: #6c8a76; }
-
-    /* ---------- Summary cards ---------- */
-    .stats-grid.cu-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-    .cu-stats .stat-card > strong { margin: 11px 0 8px; }
-    .cu-stats .cu-avg { font-size: 17px; line-height: 1.35; letter-spacing: -.4px; }
-    .cu-stats .cu-avg span { display: block; }
-
-    /* ---------- Toolbar ---------- */
-    .cu-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .cu-search { display: flex; align-items: center; gap: 8px; margin: 0; }
-    .cu-search .input-icon { min-width: 240px; }
-
-    /* ---------- Avatars ---------- */
-    .cu-avatar-lg { width: 54px; height: 54px; flex: 0 0 54px; font-size: 15px; }
-
-    /* ---------- Table ---------- */
-    .cu-who { display: flex; align-items: center; gap: 11px; min-width: 190px; }
-    .cu-who b { display: block; font-size: 10px; color: #2b3d32; }
-    .cu-who small { display: block; margin-top: 3px; font-size: 9px; color: #9ba59e; }
-    .cu-id { display: inline-block; padding: 3px 8px; border-radius: 6px; background: var(--pine-50); color: var(--pine-900); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; font-weight: 700; letter-spacing: .05em; }
-    .cu-spend div { white-space: nowrap; font-weight: 700; color: #34453b; }
-    .cu-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
-
-    @media (max-width: 767px) {
-        .cu-table thead { display: none; }
-        .cu-table, .cu-table tbody, .cu-table tr, .cu-table td { display: block; width: 100%; }
-        .cu-table tbody tr { padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
-        .cu-table tbody td { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px dashed #eef1ec; text-align: right; white-space: normal; }
-        .cu-table tbody td::before { content: attr(data-label); flex: 0 0 auto; font-size: 8px; font-weight: 800; letter-spacing: 1px; color: #9aa49c; text-align: left; }
-        .cu-table tbody td.cu-cell-primary { padding: 2px 0 10px; border-bottom: 1px solid var(--line); }
-        .cu-table tbody td.cu-cell-primary::before { display: none; }
-        .cu-table tbody td.cu-cell-primary .cu-who { text-align: left; min-width: 0; }
-        .cu-table tbody td.cu-cell-action { border-bottom: 0; padding-top: 12px; }
-        .cu-table tbody td.cu-cell-action::before { display: none; }
-        .cu-table tbody td.cu-cell-action .cu-actions { width: 100%; }
-        .cu-table tbody td.cu-cell-action .btn { flex: 1 1 0; }
-        .cu-toolbar { width: 100%; }
-        .cu-search { flex: 1 1 100%; }
-        .cu-search .input-icon { flex: 1 1 auto; min-width: 0; }
-        .cu-toolbar > .btn { flex: 1 1 100%; }
-    }
-
-    /* ---------- Pager ---------- */
-    .cu-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 2px 0; font-size: 10px; color: #8a958e; }
-    .cu-pager b { color: #4d5f53; }
-    .cu-pager-nav { display: flex; align-items: center; gap: 8px; }
-    .cu-pager-nav .btn { min-height: 34px; padding: 0 12px; font-size: 10px; }
-    .cu-pager-nav .btn.is-disabled { opacity: .45; pointer-events: none; }
-    .cu-pager-nav span { min-width: 84px; text-align: center; }
-    @media (max-width: 575px) {
-        .cu-pager { justify-content: center; text-align: center; }
-        .cu-pager > span:first-child { flex: 1 1 100%; }
-    }
-
-    /* ---------- Empty states ---------- */
-    .cu-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 42px 16px; }
-    .cu-empty-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 16px; background: var(--pine-50); color: var(--pine-700); font-size: 24px; margin-bottom: 6px; }
-    .cu-empty h4 { margin: 0; font: 800 14px Manrope, sans-serif; color: #25372d; }
-    .cu-empty p { margin: 0 0 12px; max-width: 360px; font-size: 11px; line-height: 1.6; color: #8a958e; }
-
-    /* ---------- Add / edit modal ---------- */
-    .cu-modal .modal-dialog { margin: .5rem auto; max-height: calc(100% - 1rem); }
-    .cu-modal .app-modal { display: flex; flex-direction: column; max-height: calc(100vh - 1rem); }
-    .cu-modal .app-modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-    .cu-modal .modal-header { flex: 0 0 auto; }
-    .cu-modal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-    .cu-modal .modal-footer { flex: 0 0 auto; }
-    @media (min-width: 576px) {
-        .cu-modal .modal-dialog { margin: 1.75rem auto; max-height: calc(100% - 3.5rem); }
-        .cu-modal .app-modal { max-height: calc(100vh - 3.5rem); }
-    }
-    @media (max-width: 575px) {
-        .cu-modal .modal-footer { flex-wrap: nowrap; }
-        .cu-modal .modal-footer .btn { flex: 1 1 0; }
-    }
-    .cu-modal textarea.form-control { resize: vertical; min-height: 84px; }
-    .cu-modal .form-control.is-invalid, .cu-modal .form-select.is-invalid { border-color: #e7a8a3; background-image: none; }
-    .cu-field-error { margin-top: 6px; font-size: 10px; font-weight: 600; color: #b85c55; }
-    .cu-form-alert { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; background: #fcebea; border: 1px solid #f4d3d0; color: #8b3b36; font-size: 11px; line-height: 1.55; }
-    .cu-form-alert i { margin-top: 2px; color: #b85c55; }
-
-    /* ---------- Profile drawer ---------- */
-    .cu-drawer { width: min(720px, 100vw) !important; border: 0; }
-    .cu-drawer .offcanvas-header { align-items: flex-start; gap: 14px; padding: 20px; border-bottom: 1px solid var(--line); }
-    .cu-drawer-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
-    .cu-drawer-id h5 { margin: 0 0 4px; font: 800 18px Manrope, sans-serif; letter-spacing: -.5px; color: #1d3027; overflow-wrap: anywhere; }
-    .cu-drawer-id p { margin: 0; font-size: 11px; color: #8a958e; overflow-wrap: anywhere; }
-    .cu-drawer-id p a { color: var(--pine-700); font-weight: 700; }
-    .cu-drawer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-    .cu-drawer .offcanvas-body { padding: 20px; display: grid; gap: 18px; align-content: start; }
-
-    .cu-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-    .cu-kpi { padding: 14px 15px; background: #fcfcfd; border: 1px solid var(--line); border-radius: 14px; }
-    .cu-kpi small { display: block; font-size: 9px; font-weight: 800; letter-spacing: 1.1px; color: #9aa49c; }
-    .cu-kpi strong { display: block; margin-top: 8px; font: 800 18px/1.3 Manrope, sans-serif; letter-spacing: -.5px; color: var(--pine-900); }
-    .cu-kpi strong span { display: block; }
-
-    .cu-details { display: grid; gap: 10px; }
-    .cu-detail { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: #f8faf7; border: 1px solid var(--line); border-radius: 12px; font-size: 11px; color: #4b5c51; line-height: 1.55; overflow-wrap: anywhere; }
-    .cu-detail i { margin-top: 2px; color: #7d9684; font-size: 14px; }
-    .cu-detail small { display: block; font-size: 9px; font-weight: 800; letter-spacing: 1px; color: #9aa49c; }
-
-    .cu-section-title { margin: 0 0 12px; font: 800 13px Manrope, sans-serif; color: #25372d; }
-    .cu-history-empty { padding: 26px 12px; text-align: center; font-size: 11px; color: #8a958e; border: 1px dashed #c7d2c8; border-radius: 12px; background: #f8faf7; }
-
-    @media (max-width: 767px) {
-        .cu-hist-table thead { display: none; }
-        .cu-hist-table, .cu-hist-table tbody, .cu-hist-table tr, .cu-hist-table td { display: block; width: 100%; }
-        .cu-hist-table tbody tr { padding: 10px 14px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-        .cu-hist-table tbody td { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border: 0; text-align: right; white-space: normal; }
-        .cu-hist-table tbody td::before { content: attr(data-label); flex: 0 0 auto; font-size: 8px; font-weight: 800; letter-spacing: 1px; color: #9aa49c; text-align: left; }
-    }
-    @media (max-width: 575px) {
-        .cu-drawer .offcanvas-header { flex-direction: column; align-items: stretch; }
-        .cu-drawer-actions { justify-content: stretch; }
-        .cu-drawer-actions .btn { flex: 1 1 0; }
-        .cu-drawer-id { padding-right: 0; }
-        .cu-drawer .offcanvas-header .btn-close { position: absolute; top: 14px; right: 14px; }
-    }
-</style>
 
 <div class="page-container cu-page" data-base-url="{% url 'main:customers' %}" data-q="{{ q }}" data-page="{{ page.number }}">
 
     <!-- ===================== PAGE HEADING ===================== -->
-    <div class="page-heading">
-        <div>
+    <header class="page-heading">
+        <div class="page-heading-copy">
             <div class="eyebrow">GUEST RELATIONSHIPS</div>
             <h1>Customers</h1>
             <p>Get to know your customers and build stronger repeat business.</p>
@@ -157,7 +26,7 @@
             </a>
         </div>
         {% endif %}
-    </div>
+    </header>
 
     <!-- ===================== STATISTICS ===================== -->
     <div class="stats-grid cu-stats">

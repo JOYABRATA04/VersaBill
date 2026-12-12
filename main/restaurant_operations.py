@@ -1,18 +1,21 @@
 """Outlet-scoped restaurant operations using existing workspace permissions."""
 from datetime import datetime, time, timedelta
+from hashlib import sha256
+from json import dumps
 from urllib.parse import urlencode
 
 from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Case, Count, Exists, OuterRef, Prefetch, Q, Subquery, Value, When
-from django.http import HttpResponse, JsonResponse, HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseNotModified, JsonResponse, HttpResponseBadRequest
 from django.middleware.csrf import get_token
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import get_template
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.http import parse_etags
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from django.contrib import messages
@@ -138,10 +141,26 @@ def kitchen(request):
         'previous_url': kitchen_url(stage, page - 1) if page > 1 else '',
         'next_url': kitchen_url(stage, page + 1) if page < pages else '',
     }
+    # Build a stable validator from everything rendered by this queue, excluding
+    # the one-time masking of the CSRF token.
+    rendered_tickets = [
+        (ticket.pk, ticket.number, ticket.label, ticket.note, ticket.created_at,
+         ticket.order.mode, ticket.order.dining_table.name if ticket.order.dining_table else "",
+         [(item.item_name, item.quantity) for item in ticket.items.all()])
+        for ticket in rows
+    ]
+    version = dumps((outlet.pk, stage, page, pages, counts, context["can_manage"], rendered_tickets),
+                    sort_keys=True, default=str)
+    queue_tag = f'"{sha256(version.encode()).hexdigest()}"'
+    context["queue_tag"] = queue_tag
     if fragment:
-        # The queue uses verified outlet data and does not need the workspace shell context.
-        context['csrf_token'] = get_token(request)
-        return HttpResponse(get_template('main/kitchen.html#queue').render(context))
+        if queue_tag in parse_etags(request.headers.get("If-None-Match", "")):
+            response = HttpResponseNotModified()
+        else:
+            context['csrf_token'] = get_token(request)
+            response = HttpResponse(get_template('main/kitchen.html#queue').render(context))
+        response["ETag"] = queue_tag
+        return response
     return render(request, 'main/kitchen.html', context)
 
 

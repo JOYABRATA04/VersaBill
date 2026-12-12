@@ -148,7 +148,7 @@ def get_allowed_outlets(membership):
     )
 
     if membership.role.code in ("owner", "admin"):
-        return queryset.order_by("name")
+        return queryset.order_by("name", "pk")
 
     return (
         queryset.filter(
@@ -158,7 +158,7 @@ def get_allowed_outlets(membership):
             user_assignments__membership__user=membership.user,
         )
         .distinct()
-        .order_by("name")
+        .order_by("name", "pk")
     )
 
 
@@ -199,6 +199,15 @@ def get_active_outlet(request, membership, allowed_outlets=None):
 # 4. ROLE PERMISSION
 # ---------------------------------------------------------
 
+def role_permission_codes(membership):
+    codes = getattr(membership, "_workspace_permission_codes", None)
+    if codes is None:
+        codes = frozenset(membership.role.permissions.values_list("code", flat=True))
+        if getattr(membership, "_workspace_request", False):
+            membership._workspace_permission_codes = codes
+    return codes
+
+
 def has_permission(membership, permission_code):
     """
     Check whether the membership's role has a permission.
@@ -216,24 +225,18 @@ def has_permission(membership, permission_code):
     if membership.role.code == OrganisationMembershipMaster.ROLE_OWNER:
         return True
 
-    if permission_code == "finance.view" and membership.role.code in {"owner", "admin"}:
-        return membership.role.permissions.filter(code__in=["finance.view", "orders.view"]).exists()
+    codes = role_permission_codes(membership)
+    if permission_code == "finance.view" and membership.role.code == "admin":
+        return bool(codes.intersection(("finance.view", "orders.view")))
 
     for legacy, specific in (
         ("staff.manage", STAFF_MANAGEMENT_PERMISSIONS),
         ("orders.manage", ORDER_MANAGEMENT_PERMISSIONS),
     ):
         if permission_code in specific:
-            codes = set(
-                membership.role.permissions.filter(code__in=specific | {legacy})
-                .values_list("code", flat=True)
-            )
             return permission_code in codes or (legacy in codes and not codes.intersection(specific))
 
-    return membership.role.permissions.filter(
-        code=permission_code,
-        roles__organisation_id=membership.organisation_id,
-    ).exists()
+    return permission_code in codes
 
 
 def can_switch_outlets(membership):
@@ -298,7 +301,7 @@ def workspace_required(
             # CHECK 1: ACTIVE MEMBERSHIP
             # ---------------------------------------------
 
-            membership = get_active_membership(request)
+            membership = getattr(request, "workspace_membership", None) or get_active_membership(request)
 
             if not membership:
                 if api:
@@ -307,6 +310,7 @@ def workspace_required(
 
                 return redirect("main:auth")
 
+            membership._workspace_request = True
             organisation = membership.organisation
 
             # ---------------------------------------------
@@ -354,7 +358,9 @@ def workspace_required(
             # CHECK 4: ACCESSIBLE OUTLETS
             # ---------------------------------------------
 
-            allowed_outlets = get_allowed_outlets(membership)
+            allowed_outlets = getattr(request, "workspace_outlets", None)
+            if allowed_outlets is None:
+                allowed_outlets = get_allowed_outlets(membership)
             selected_outlet = None
 
             if permission and not has_permission(membership, permission):

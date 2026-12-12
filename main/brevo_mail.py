@@ -10,6 +10,10 @@ class BrevoDeliveryError(RuntimeError):
     """An email could not be confirmed as accepted by Brevo."""
 
 
+class BrevoDeliveryUncertain(BrevoDeliveryError):
+    """Sending may have succeeded before the response was lost."""
+
+
 def _address(value):
     name, email = parseaddr(value)
     validate_email(email)
@@ -68,7 +72,9 @@ class BrevoEmailBackend(BaseEmailBackend):
                 allow_redirects=False,
             )
         except requests.RequestException:
-            raise BrevoDeliveryError("Brevo request failed.") from None
+            raise BrevoDeliveryUncertain("Brevo request failed.") from None
+        if response.status_code >= 500:
+            raise BrevoDeliveryUncertain("Brevo could not confirm delivery.")
         if response.status_code != 201:
             raise BrevoDeliveryError(f"Brevo rejected the request (HTTP {response.status_code}).")
         try:
@@ -76,4 +82,4 @@ class BrevoEmailBackend(BaseEmailBackend):
         except (ValueError, AttributeError):
             message_id = None
         if not message_id:
-            raise BrevoDeliveryError("Brevo response did not confirm message acceptance.")
+            raise BrevoDeliveryUncertain("Brevo response did not confirm message acceptance.")

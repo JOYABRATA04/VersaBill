@@ -7,7 +7,6 @@ from datetime import timedelta
 from django.contrib.auth import login, logout
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.core.mail import mailers
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
@@ -24,7 +23,9 @@ from .payment_types import create_default_payment_types
 from .request_limits import client_ip as _client_ip
 from .request_limits import hash_key as _hash_key
 from .request_limits import rate_limit as _rate_limit
+from .request_limits import require_security_cache, security_cache as cache
 from .transactional_email import transactional_email
+from .timing import measure_billing_stage
 
 from .models import (
     UserMaster,
@@ -164,6 +165,7 @@ def auth_page(request):
 # ---------------------------------------------------------
 
 @require_POST
+@require_security_cache
 def request_otp(request):
     if request.user.is_authenticated:
         return _json_error("You are already signed in.", 409)
@@ -219,7 +221,8 @@ def request_otp(request):
             otp_code=code,
             recipient=email,
         )
-        sent = mailers.default.send_messages([message])
+        with measure_billing_stage(request, "otp_provider"):
+            sent = mailers.default.send_messages([message])
     except Exception as exc:
         logger.warning("Email OTP delivery failed error_type=%s", type(exc).__name__)
         sent = 0
@@ -260,6 +263,7 @@ def request_otp(request):
 
 @never_cache
 @require_POST
+@require_security_cache
 def verify_otp(request):
     if request.user.is_authenticated:
         return _json_error("You are already signed in.", 409)

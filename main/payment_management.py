@@ -8,7 +8,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
-from .csv_exports import MAX_EXPORT_ROWS, export_limit_response, export_window, stream_csv
+from .csv_exports import bounded_csv_export, MAX_EXPORT_ROWS, export_limit_response, export_window, stream_csv
 from .access_control import workspace_required
 from .models import OrderPaymentMaster, OrderMaster, OrganisationPaymentTypeMaster, PaymentConfirmation
 
@@ -102,6 +102,7 @@ def safe_csv(value):
 @never_cache
 @workspace_required(permission='finance.view', allow_organisation_scope=True)
 @require_GET
+@bounded_csv_export
 def payments(request):
     scope = payment_scope(request)
     base = scope

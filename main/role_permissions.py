@@ -331,8 +331,6 @@ def permissions_page(request):
     if not membership:
         return HttpResponseForbidden("Only the organisation Owner can manage roles and permissions.")
 
-    _ensure_permission_catalog()
-
     roles = (
         RoleMaster.objects.filter(
             organisation_id=membership.organisation_id,
@@ -578,6 +576,8 @@ def save_role_permissions(request, role_id):
             | hidden_codes
         )
 
+        if selected_codes:
+            _ensure_permission_catalog()
         permission_objects = PermissionMaster.objects.filter(
             code__in=final_codes
         )

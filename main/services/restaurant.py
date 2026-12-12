@@ -46,14 +46,14 @@ def sent_quantities(order):
 
 def validate_sent(order, lines):
     quantities = {l['item_id']:l['quantity'] for l in lines}
-    for item, qty in sent_quantities(order).items():
+    sent = sent_quantities(order)
+    for item, qty in sent.items():
         if quantities.get(item,Decimal(0)) < qty:
             raise ValidationError('Previously sent food cannot be removed. Ask a manager to reconcile the order.')
+    return sent
 
 
-def send_delta(order, lines):
-    validate_sent(order, lines)
-    sent = sent_quantities(order)
+def send_delta(order, lines, *, sent):
     delta = [(l,l['quantity']-sent.get(l['item_id'],Decimal(0))) for l in lines]
     delta = [(l,q) for l,q in delta if q>0]
     if not delta: return None

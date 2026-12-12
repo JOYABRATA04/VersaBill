@@ -59,6 +59,9 @@
                 {% if invoice.print_requests %}Reprint{% else %}Print bill{% endif %}
             </button>
         </form>
+        {% if latest_dispatch and latest_dispatch.state != 'dispatched' %}
+            <p>A previous print request has no dispatch confirmation. Check the printer before requesting another copy.</p>
+        {% endif %}
         {% if blocked or invoice.print_requests and not settings.allow_reprint %}
             <p>Reprinting is disabled by outlet policy.</p>
         {% else %}
@@ -193,7 +196,23 @@
                 }
                 window.addEventListener('afterprint', () => sendPrintStatus('closed'), { once: true });
                 sendPrintStatus('opened');
+                {% if dispatch %}
+                const report = state => fetch(location.href, {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: {'X-CSRFToken': form.elements.csrfmiddlewaretoken.value},
+                    body: new URLSearchParams({dispatch: '{{ dispatch.token }}', state})
+                }).catch(() => {});
+                try {
+                    window.print();
+                    void report('dispatched');
+                } catch (error) {
+                    void report('uncertain');
+                    sendPrintStatus('skipped');
+                }
+                {% else %}
                 window.print();
+                {% endif %}
             }
         })();
     </script>

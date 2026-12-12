@@ -11,7 +11,7 @@ from django.shortcuts import render, get_object_or_404
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
-from .csv_exports import MAX_EXPORT_ROWS, export_limit_response, export_window, stream_csv
+from .csv_exports import bounded_csv_export, MAX_EXPORT_ROWS, export_limit_response, export_window, stream_csv
 from .access_control import workspace_required, has_permission
 from .models import InvoiceMaster, OrderMaster, OrderPaymentMaster
 from .pos_invoices import print_settings, receipt_payment_methods
@@ -63,6 +63,7 @@ def csv_row(invoice):
 @never_cache
 @workspace_required(permission='finance.view', allow_organisation_scope=True)
 @require_GET
+@bounded_csv_export
 def invoices(request):
     base = with_balances(invoice_scope(request))
     q = request.GET.get('q','').strip()[:180]

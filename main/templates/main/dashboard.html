@@ -787,7 +787,7 @@
   function boot() {
     if (window.Chart) return finishBoot();
     const sc = document.createElement('script');
-    sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+    sc.src = "{% static 'assets/vendor/chart/chart.umd.js' %}";
     sc.onload = finishBoot;
     sc.onerror = finishBoot;
     document.head.appendChild(sc);

@@ -3,11 +3,13 @@
 
 from base64 import b64encode
 from io import BytesIO
+from uuid import uuid4
 
 from PIL import Image, ImageOps
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.http import HttpResponseForbidden
@@ -122,17 +124,28 @@ def parse_print_settings(post_data):
     return cleaned
 
 
+def _normalized_logo(stream, bounds):
+    with Image.open(stream, formats=("PNG", "JPEG")) as original:
+        if original.width * original.height > MAX_LOGO_PIXELS:
+            raise ValidationError("Logo dimensions are too large.")
+        image = ImageOps.exif_transpose(original)
+        image.thumbnail(bounds, Image.Resampling.LANCZOS)
+        output = BytesIO()
+        pixels = image.convert("RGBA")
+        clean = Image.new("RGBA", pixels.size)
+        clean.paste(pixels)
+        clean.save(output, format="PNG")
+        return output.getvalue()
+
+
 def validate_logo_upload(logo):
-    if not logo:
-        return
-
-    content_type = getattr(logo, "content_type", "")
-
-    if content_type not in {"image/jpeg", "image/png"}:
-        raise ValidationError("Please upload a PNG or JPG logo.")
-
     if logo.size > MAX_LOGO_BYTES:
         raise ValidationError("Logo size cannot exceed 2 MB.")
+    try:
+        data = _normalized_logo(logo, (512, 352))
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        raise ValidationError("Upload a readable PNG or JPEG logo.") from error
+    return ContentFile(data, name=f"{uuid4().hex}.png")
 
 
 def receipt_logo_source(logo):
@@ -145,23 +158,10 @@ def receipt_logo_source(logo):
             data = stored.read(MAX_LOGO_BYTES + 1)
         if len(data) > MAX_LOGO_BYTES:
             return ""
-
-        with Image.open(BytesIO(data), formats=("PNG", "JPEG")) as image:
-            if image.width * image.height > MAX_LOGO_PIXELS:
-                return ""
-            logo_image = ImageOps.exif_transpose(image)
-            logo_image.thumbnail(RECEIPT_LOGO_SIZE, Image.Resampling.LANCZOS)
-
-        # Copy pixels to a fresh image so uploaded metadata is never embedded.
-        output = BytesIO()
-        pixels = logo_image.convert("RGBA")
-        clean = Image.new("RGBA", pixels.size)
-        clean.paste(pixels)
-        clean.save(output, format="PNG")
-    except (OSError, ValueError, Image.DecompressionBombError):
+        image = _normalized_logo(BytesIO(data), RECEIPT_LOGO_SIZE)
+    except (OSError, ValueError, ValidationError, Image.DecompressionBombError):
         return ""
-
-    return "data:image/png;base64," + b64encode(output.getvalue()).decode("ascii")
+    return "data:image/png;base64," + b64encode(image).decode("ascii")
 
 
 def _delete_old_file_after_commit(field_file, old_name):
@@ -172,17 +172,16 @@ def _delete_old_file_after_commit(field_file, old_name):
         transaction.on_commit(lambda: storage.delete(old_name))
 
 
-def get_effective_print_settings(organisation, outlet=None):
+def get_effective_print_settings(organisation, outlet=None, *, organisation_settings=None):
     """
     Organisation values are defaults.
     Non-NULL outlet values override those defaults.
     """
 
-    organisation_settings, _ = (
-        OrganisationPrintSettingsMaster.objects.get_or_create(
-            organisation=organisation
-        )
-    )
+    if organisation_settings is None:
+        organisation_settings = OrganisationPrintSettingsMaster.objects.filter(
+            organisation=organisation,
+        ).first() or OrganisationPrintSettingsMaster(organisation=organisation)
 
     effective = {
         field: getattr(organisation_settings, field)
@@ -446,11 +445,10 @@ def print_settings_page(request):
         setting_scope = "outlet"
         selected_outlet = outlet
 
-    organisation_settings, _ = (
-        OrganisationPrintSettingsMaster.objects
-        .select_for_update()
-        .get_or_create(organisation=organisation)
-    )
+    settings_rows = OrganisationPrintSettingsMaster.objects.filter(organisation=organisation)
+    organisation_settings = (
+        settings_rows.select_for_update().first() if request.method == "POST" else settings_rows.first()
+    ) or OrganisationPrintSettingsMaster(organisation=organisation)
 
     if request.method == "POST":
 
@@ -482,7 +480,7 @@ def print_settings_page(request):
             remove_logo = request.POST.get("remove_logo") == "true"
 
             if uploaded_logo:
-                validate_logo_upload(uploaded_logo)
+                uploaded_logo = validate_logo_upload(uploaded_logo)
 
             if setting_scope == "organisation":
 
@@ -492,6 +490,10 @@ def print_settings_page(request):
                         "organisation print defaults."
                     )
 
+                if organisation_settings.pk is None:
+                    organisation_settings, _ = settings_rows.select_for_update().get_or_create(
+                        organisation=organisation,
+                    )
                 _save_organisation_settings(
                     organisation_settings,
                     cleaned,
@@ -539,6 +541,7 @@ def print_settings_page(request):
     print_values = get_effective_print_settings(
         organisation,
         selected_outlet if setting_scope == "outlet" else None,
+        organisation_settings=organisation_settings,
     )
 
     business_details = get_print_preview_business_details(

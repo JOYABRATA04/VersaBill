@@ -28,6 +28,8 @@ from main.models import (
     UserOutletAssignmentMaster,
     PlatformSettingMaster,
     HotLeadMaster,
+    EmailDelivery,
+    ReceiptDispatch,
     PlanMaster,
     SubscriptionMaster,
     PlatformCouponMaster,
@@ -1119,8 +1121,19 @@ class HsnSacTaxRateAdmin(
 # PRINT SETTINGS ADMIN
 # ---------------------------------------------------------
 
+class PrintLogoForm(forms.ModelForm):
+    def clean_logo(self):
+        from django.core.files.uploadedfile import UploadedFile
+
+        from .printing import validate_logo_upload
+
+        logo = self.cleaned_data.get("logo")
+        return validate_logo_upload(logo) if isinstance(logo, UploadedFile) else logo
+
+
 @admin.register(OrganisationPrintSettingsMaster)
 class OrganisationPrintSettingsAdmin(ModelAdmin):
+    form = PrintLogoForm
 
     list_display = (
         "organisation",
@@ -1218,6 +1231,7 @@ class OrganisationPrintSettingsAdmin(ModelAdmin):
 
 @admin.register(OutletPrintSettingsMaster)
 class OutletPrintSettingsAdmin(ModelAdmin):
+    form = PrintLogoForm
 
     list_display = (
         "outlet",
@@ -1353,6 +1367,19 @@ class POSReadOnlyAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         return tuple(f.name for f in self.model._meta.fields)
+
+
+@admin.register(EmailDelivery)
+class EmailDeliveryAdmin(POSReadOnlyAdmin):
+    list_display = ("kind", "source_id", "state", "attempts", "last_error", "updated_at")
+    list_filter = ("kind", "state")
+
+
+@admin.register(ReceiptDispatch)
+class ReceiptDispatchAdmin(POSReadOnlyAdmin):
+    list_display = ("invoice", "channel", "state", "created_at", "updated_at")
+    list_filter = ("channel", "state")
+    list_select_related = ("invoice",)
 
 
 @admin.register(OrderMaster)

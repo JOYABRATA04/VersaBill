@@ -342,6 +342,30 @@ class MemberWelcomeEmail(models.Model):
         ]
 
 
+class EmailDelivery(models.Model):
+    class State(models.TextChoices):
+        PENDING = "pending", "Retry scheduled"
+        SENDING = "sending", "Claimed"
+        ACCEPTED = "accepted", "Accepted by provider"
+        FAILED = "failed", "Failed"
+        UNCERTAIN = "uncertain", "Acceptance uncertain"
+
+    kind = models.CharField(max_length=24)
+    source_id = models.PositiveBigIntegerField()
+    generation = models.CharField(max_length=48, blank=True)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    available_at = models.DateTimeField(default=timezone.now)
+    last_error = models.CharField(max_length=80, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=("kind", "source_id", "generation"), name="minty_email_delivery_key",
+        )]
+        indexes = [models.Index(fields=("kind", "state", "available_at"), name="minty_email_delivery_due")]
+
+
 class PlatformSettingMaster(models.Model):
     """
     One platform-wide configuration row.
@@ -2641,6 +2665,21 @@ class InvoiceMaster(models.Model):
         super().clean()
         if self.order_id and self.sequence_id and self.order.organisation_id != self.sequence.organisation_id:
             raise ValidationError({'sequence': 'Sequence belongs to another organisation.'})
+
+
+class ReceiptDispatch(models.Model):
+    class State(models.TextChoices):
+        AUTHORIZED = "authorized", "Authorized"
+        DISPATCHED = "dispatched", "Sent to browser or printer"
+        UNCERTAIN = "uncertain", "Delivery uncertain"
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    invoice = models.ForeignKey(InvoiceMaster, on_delete=models.PROTECT, related_name="dispatches")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    channel = models.CharField(max_length=12, choices=(("browser", "Browser"), ("bluetooth", "Bluetooth")))
+    state = models.CharField(max_length=12, choices=State.choices, default=State.AUTHORIZED)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
 
 class KitchenTicketMaster(models.Model):

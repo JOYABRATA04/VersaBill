@@ -3,7 +3,7 @@ from django import forms
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponseForbidden
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 
 from .models import OrganisationMaster, OutletMaster, OutletSettingsMaster, UserOutletAssignmentMaster
@@ -128,9 +128,9 @@ def outlet_settings_page(request):
     if request.method == "POST" and request.POST.get("action") == "delete_outlet":
         return delete_outlet(request, outlet)
 
-    settings, _ = OutletSettingsMaster.objects.get_or_create(
-        outlet=outlet,
-    )
+    settings = OutletSettingsMaster.objects.filter(outlet=outlet).first()
+    if settings is None:
+        settings = OutletSettingsMaster(outlet=outlet)
 
     # ---------------------------------------------------------
     # ADD OUTLET - Owner only
@@ -195,11 +195,20 @@ def outlet_settings_page(request):
         if profile_form.is_valid() and preferences_form.is_valid():
 
             with transaction.atomic():
-                updated_outlet = profile_form.save()
-                preferences = preferences_form.save(commit=False)
+                current = get_object_or_404(
+                    OutletMaster.objects.select_for_update(),
+                    pk=outlet.pk, organisation=organisation, is_active=True,
+                )
+                for field, value in profile_form.cleaned_data.items():
+                    setattr(current, field, value)
+                current.save(update_fields=tuple(profile_form.cleaned_data))
 
-                # Keep the legacy business name in sync with the outlet name.
-                preferences.business_name = updated_outlet.name
+                preferences = OutletSettingsMaster.objects.filter(outlet=current).first()
+                if preferences is None:
+                    preferences = OutletSettingsMaster(outlet=current)
+                for field, value in preferences_form.cleaned_data.items():
+                    setattr(preferences, field, value)
+                preferences.business_name = current.name
                 preferences.save()
 
             messages.success(

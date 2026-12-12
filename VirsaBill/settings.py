@@ -59,6 +59,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     'main.admin_access.PlatformAdminHostMiddleware',
     'main.timing.BillingTimingMiddleware',
@@ -105,8 +106,19 @@ DATABASES = {
         'PORT': env('DB_PORT'),                  # Default MySQL port
         'CONN_MAX_AGE': env.int("DJANGO_DB_CONN_MAX_AGE", default=0),
         'CONN_HEALTH_CHECKS': True,
+        'OPTIONS': {
+            'connect_timeout': env.int("MINTY_DB_CONNECT_TIMEOUT", default=5),
+            'read_timeout': env.int("MINTY_DB_READ_TIMEOUT", default=20),
+            'write_timeout': env.int("MINTY_DB_WRITE_TIMEOUT", default=20),
+        },
     }
 }
+
+
+if db_ca := env("MINTY_DB_SSL_CA", default=""):
+    DATABASES["default"]["OPTIONS"].update(
+        ssl={"ca": db_ca}, ssl_mode="VERIFY_IDENTITY",
+    )
 
 
 # Optional session-wide staging lock-wait budget, in seconds.
@@ -159,7 +171,11 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        if env.bool("MINTY_FINGERPRINT_STATIC", default=not DEBUG)
+        else "whitenoise.storage.CompressedStaticFilesStorage",
+    },
 }
 
 media_bucket = env("MINTY_MEDIA_BUCKET", default="").strip()
@@ -210,19 +226,34 @@ AUTHENTICATION_BACKENDS = [
 # Development: local memory cache.
 # Production: use Redis for shared OTP rate limits.
 
+CACHE_NAMESPACE = env("MINTY_CACHE_NAMESPACE", default="")
 if DEBUG:
     CACHES = {
-        "default": {
+        alias: {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-            "LOCATION": "versabill-development",
+            "LOCATION": f"minty-development-{alias}",
+            "KEY_PREFIX": CACHE_NAMESPACE,
         }
+        for alias in ("default", "security")
     }
 else:
+    from redis.backoff import NoBackoff
+    from redis.retry import Retry
+
+    redis_url = env("REDIS_URL")
+    security_redis_url = env("SECURITY_REDIS_URL", default=redis_url)
     CACHES = {
-        "default": {
+        alias: {
             "BACKEND": "django.core.cache.backends.redis.RedisCache",
-            "LOCATION": env("REDIS_URL"),
+            "LOCATION": location,
+            "KEY_PREFIX": f"{CACHE_NAMESPACE}:security" if alias == "security" else CACHE_NAMESPACE,
+            "OPTIONS": {
+                "socket_connect_timeout": 1,
+                "socket_timeout": 1,
+                "retry": Retry(NoBackoff(), 0),
+            },
         }
+        for alias, location in (("default", redis_url), ("security", security_redis_url))
     }
 
 # ============================================================
@@ -265,6 +296,19 @@ elif DEBUG and env.bool("EMAIL_OTP_CONSOLE", default=False):
 
 
 # ============================================================
+MINTY_PLATFORM_MAIL_ALIAS = "default"
+if platform_key := env("MINTY_PLATFORM_BREVO_API_KEY", default=""):
+    MINTY_PLATFORM_MAIL_ALIAS = "platform"
+    MINTY_PLATFORM_FROM_EMAIL = env("MINTY_PLATFORM_FROM_EMAIL")
+    MAILERS["platform"] = {
+        "BACKEND": "main.brevo_mail.BrevoEmailBackend",
+        "OPTIONS": {
+            "api_key": platform_key,
+            "timeout": env.int("MINTY_PLATFORM_MAIL_TIMEOUT", default=5),
+        },
+    }
+
+
 # SESSION & CSRF SECURITY
 # ============================================================
 
@@ -349,4 +393,21 @@ SECURE_SSL_REDIRECT = env.bool(
     default=not DEBUG,
 )
 
-SECURE_REDIRECT_EXEMPT = [r"^readyz/$"]
+SECURE_REDIRECT_EXEMPT = [r"^(?:healthz|readyz|authz)/$"]
+# Deploy report-only while existing templates with inline scripts are migrated.
+if env.bool("MINTY_CSP_REPORT_ONLY", default=False):
+    SECURE_CSP_REPORT_ONLY = {
+        "default-src": ["'self'"],
+        "script-src": ["'self'"],
+        "style-src": ["'self'"],
+        "img-src": ["'self'", "https:", "data:", "blob:"],
+        "font-src": ["'self'", "data:"],
+        "frame-src": ["'self'"],
+        "object-src": ["'none'"],
+        "base-uri": ["'self'"],
+        "form-action": ["'self'"],
+    }
+
+MINTY_EXPORT_SLOTS = env.int("MINTY_EXPORT_SLOTS", default=2)
+if not 1 <= MINTY_EXPORT_SLOTS <= 20:
+    raise ValueError("MINTY_EXPORT_SLOTS must be between 1 and 20.")

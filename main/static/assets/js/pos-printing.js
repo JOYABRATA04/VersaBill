@@ -415,18 +415,30 @@
         show(error.error || 'Minty could not authorise printing. Open the saved receipt to check its status.');
         return;
       }
-      const {copies, duplicate} = await response.json();
-      let output = bands;
-      if (duplicate) {
-        const watermarkSheet = sheet.ownerDocument.createElement('article');
-        watermarkSheet.className = sheet.className;
-        const watermark = await rasterize(watermarkSheet, job.paper_size, true);
-        output = [...watermark, ...bands];
+      const {copies, duplicate, dispatch} = await response.json();
+      const reportDispatch = state => fetch(url, {
+        method: 'POST',
+        keepalive: true,
+        headers: {'X-CSRFToken': root.querySelector('[name="csrfmiddlewaretoken"]').value},
+        body: new URLSearchParams({dispatch, state}),
+      }).catch(() => {});
+      try {
+        let output = bands;
+        if (duplicate) {
+          const watermarkSheet = sheet.ownerDocument.createElement('article');
+          watermarkSheet.className = sheet.className;
+          const watermark = await rasterize(watermarkSheet, job.paper_size, true);
+          output = [...watermark, ...bands];
+        }
+        if (!printer.gatt.connected) throw new Error('The Bluetooth printer disconnected.');
+        show('Bluetooth printer connected. Sending receipt…', 'sending');
+        await sendThermal(target, output, copies);
+        show('Receipt sent. Check the printer for your copy.', 'sent');
+        void reportDispatch('dispatched');
+      } catch (error) {
+        void reportDispatch('uncertain');
+        throw error;
       }
-      if (!printer.gatt.connected) throw new Error('The Bluetooth printer disconnected.');
-      show('Bluetooth printer connected. Sending receipt…', 'sending');
-      await sendThermal(target, output, copies);
-      show('Receipt sent. Check the printer for your copy.', 'sent');
     });
   }
 

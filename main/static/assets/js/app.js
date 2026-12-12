@@ -451,6 +451,7 @@
     const feedback = $('[data-kitchen-feedback]', kitchen);
     const queue = () => $('[data-kitchen-queue]', kitchen);
     const refreshInterval = 15000;
+    let failures = 0;
     let timer;
     let paused = false;
     let busy = false;
@@ -471,7 +472,7 @@
     function schedule() {
       window.clearTimeout(timer);
       if (!paused && !document.hidden) {
-        timer = window.setTimeout(() => refreshQueue(), refreshInterval);
+        timer = window.setTimeout(() => refreshQueue(), Math.min(120000, refreshInterval * 2 ** failures));
       }
     }
 
@@ -480,7 +481,11 @@
       const url = new URL(current.dataset.queueUrl, window.location.href);
       url.searchParams.set('fragment', 'queue');
       url.searchParams.set('outlet', current.dataset.outlet);
-      const response = await fetch(url, { cache: 'no-store', redirect: 'error' });
+      const response = await fetch(url, {
+        cache: 'no-store', redirect: 'error',
+        headers: current.dataset.queueTag ? {'If-None-Match': current.dataset.queueTag} : {},
+      });
+      if (response.status === 304) return;
       if (!response.ok) throw new Error('Could not refresh the queue.');
       const html = new DOMParser().parseFromString(await response.text(), 'text/html');
       const replacement = $('[data-kitchen-queue]', html);
@@ -489,7 +494,9 @@
       }
       if (automatic && (paused || document.hidden || interactingWithQueue())) return;
       const restoreFocus = current.contains(document.activeElement);
+      const scrollTop = window.scrollY;
       current.replaceWith(replacement);
+      if (Math.abs(window.scrollY - scrollTop) > 1) window.scrollTo({top: scrollTop, behavior: 'instant'});
       if (restoreFocus) {
         $('[aria-current="page"]', replacement)?.focus({ preventScroll: true });
       }
@@ -509,8 +516,10 @@
       busy = true;
       try {
         await loadQueue(!manual);
+        failures = 0;
         if (!paused) announce('');
       } catch {
+        failures = Math.min(3, failures + 1);
         announce('Could not refresh. Use Refresh to try again.');
       } finally {
         busy = false;
@@ -535,9 +544,9 @@
 
     kitchen.addEventListener('submit', async event => {
       const form = event.target.closest('[data-kitchen-advance]');
-      if (!form || (busy && !submitting)) return;
+      if (!form) return;
       event.preventDefault();
-      if (submitting) return;
+      if (busy || submitting) return;
       busy = true;
       submitting = true;
       window.clearTimeout(timer);

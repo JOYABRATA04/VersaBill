@@ -10,7 +10,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_GET
-from .timing import measure_billing_transaction
+from .timing import measure_billing_stage, measure_billing_transaction
 from .audit import record_audit
 from .models import (OrganisationMaster, OutletMaster, CustomerMaster, OrderMaster,
     OrderItemMaster, OrderPaymentMaster, OrganisationPaymentTypeMaster, CouponCodeMaster,
@@ -198,6 +198,7 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
         return conflict('Saved draft is unavailable.',True)
     else:
         order=OrderMaster(public_id=public_id,organisation=org,outlet=outlet,created_by=request.user)
+    order_has_saved_lines = order.pk is not None
     customer=None
     customer_id=text(data,'customer_id',19)
     if customer_id:
@@ -214,15 +215,17 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
         if not code_row:
             raise ValidationError('Invalid coupon.')
         CouponMaster.objects.select_for_update().get(pk=code_row.coupon_id,organisation=org)
-    result=quote_cart(organisation=org,outlet=outlet,entries=data.get('items'),code=code,customer=phone,
-        mode=MODES.get(text(data,'mode',16),text(data,'mode',16)), parsed_cart=parsed_cart)
+    with measure_billing_stage(request, "pricing"):
+        result=quote_cart(organisation=org,outlet=outlet,entries=data.get('items'),code=code,customer=phone,
+            mode=MODES.get(text(data,'mode',16),text(data,'mode',16)), parsed_cart=parsed_cart)
     if not result['lines']:
         raise ValidationError('Add items before checkout.')
     if text(data,'quote_fingerprint',64)!=quote_fingerprint(result):
         return conflict('Bill changed. Review the refreshed quotation before collecting payment.',True)
     assign_table(order,data,result['mode'])
-    validate_sent(order,result['lines'])
-    checked_balances = check_stock(org, outlet, result['lines'], public_id)
+    sent = validate_sent(order, result['lines'])
+    with measure_billing_stage(request, "stock_check"):
+        checked_balances = check_stock(org, outlet, result['lines'], public_id)
     try:
         payments = parse_payments(order, data.get("payments"), result["total"], result["currency"])
     except PaymentPending:
@@ -258,14 +261,15 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
     order.full_clean();order.save()
     deduct_sale_stock(order, result['lines'], checked_balances=checked_balances)
     if enabled(org) and order.mode!='walk_in':
-        send_delta(order,result['lines'])
-    order.lines.all().delete()
+        send_delta(order, result['lines'], sent=sent)
+    if order_has_saved_lines:
+        order.lines.all().delete()
     lines = OrderItemMaster.objects.bulk_create([OrderItemMaster(order=order, **line) for line in result['lines']])
     recorded_payments = OrderPaymentMaster.objects.bulk_create(
         [OrderPaymentMaster(order=order, **row) for row in payments]
     )
     invoice = issue_invoice(order, local_confirmed=data.get('local_supply_confirmed') is True,
-                            lines=lines, payments=recorded_payments)
+                            lines=lines, payments=recorded_payments, locked_order=True)
     record_audit("checkout.completed", org.pk, request.user.pk, order.public_id)
     if any(row["method_category"] == "cash" for row in payments):
         record_audit("payment.cash_recorded", org.pk, request.user.pk, order.public_id)

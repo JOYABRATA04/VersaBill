@@ -166,9 +166,12 @@ class MemberWelcomeEmailTests(TransactionTestCase):
     def test_delivery_failure_stops_after_three_attempts(self):
         self.assertEqual(self.invite_member().status_code, 201)
         with patch("main.member_welcome_email.mailers") as mailer:
-            mailer.default.send_messages.side_effect = TimeoutError
+            mailer.default.send_messages.return_value = 0
             with self.assertLogs("main.member_welcome_email", level="WARNING"):
                 for _ in range(4):
+                    from .models import EmailDelivery
+
+                    EmailDelivery.objects.update(available_at=timezone.now())
                     call_command("run_platform_email_worker", once=True)
             self.assertEqual(mailer.default.send_messages.call_count, 3)
         self.assertFalse(MemberWelcomeEmail.objects.exists())

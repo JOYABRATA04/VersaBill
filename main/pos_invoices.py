@@ -1,5 +1,6 @@
 """Invoice snapshots and browser receipt rendering. Never reprice historical sales."""
 from decimal import Decimal, ROUND_HALF_UP
+from uuid import UUID
 from zoneinfo import ZoneInfo
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -7,10 +8,11 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_http_methods
 from .access_control import workspace_required
-from .models import (InvoiceMaster, InvoiceSequenceMaster, OrderMaster,
+from .models import (InvoiceMaster, InvoiceSequenceMaster, OrderMaster, ReceiptDispatch,
                      OrganisationPaymentTypeMaster, OrganisationPrintSettingsMaster, OutletPrintSettingsMaster)
 from .printing import receipt_logo_source
 
@@ -108,9 +110,11 @@ def validate_scope(order, local_confirmed):
 
 
 @transaction.atomic
-def issue_invoice(order, *, local_confirmed=False, lines=None, payments=None):
-    # The order and invoice series rows protect issuance and numbering.
-    order=OrderMaster.objects.select_for_update().get(pk=order.pk)
+def issue_invoice(order, *, local_confirmed=False, lines=None, payments=None, locked_order=False):
+    # Checkout already holds the existing order lock, or inserted the order
+    # in its still-open transaction. Standalone issuance takes the same lock.
+    if not locked_order:
+        order = OrderMaster.objects.select_for_update().get(pk=order.pk)
     existing=InvoiceMaster.objects.filter(order=order).first()
     if existing:
         return existing
@@ -179,6 +183,7 @@ def printer_test(request):
     })
 
 
+@never_cache
 @workspace_required(permission='pos.use', require_outlet=True)
 @require_http_methods(["GET", "POST"])
 @xframe_options_sameorigin
@@ -191,6 +196,21 @@ def receipt_page(request, order_id):
     if not order:
         raise Http404('Sale unavailable.')
     invoice = InvoiceMaster.objects.filter(order=order).first()
+    if request.method == "POST" and request.POST.get("dispatch"):
+        try:
+            token = UUID(request.POST["dispatch"])
+        except (ValueError, AttributeError):
+            raise Http404("Dispatch unavailable.")
+        state = request.POST.get("state")
+        if state not in (ReceiptDispatch.State.DISPATCHED, ReceiptDispatch.State.UNCERTAIN):
+            return JsonResponse({"error": "Invalid dispatch state."}, status=400)
+        query = ReceiptDispatch.objects.filter(token=token, invoice=invoice, actor=request.user)
+        updated = query.filter(state=ReceiptDispatch.State.AUTHORIZED).update(
+            state=state, updated_at=timezone.now(),
+        )
+        if not updated and not query.filter(state=state).exists():
+            raise Http404("Dispatch unavailable.")
+        return JsonResponse({"ok": True})
     settings = print_settings(order)
     automatic = request.GET.get('auto') == '1'
     embedded = automatic and request.GET.get('embedded') == '1'
@@ -203,6 +223,7 @@ def receipt_page(request, order_id):
         return JsonResponse({'error': 'Print preferences changed or this is a historical receipt. Open the receipt to print.'}, status=409)
 
     printing = duplicate = blocked = False
+    dispatch = None
     if request.method == 'POST':
         if invoice:
             with transaction.atomic():
@@ -216,6 +237,10 @@ def receipt_page(request, order_id):
                 if not blocked:
                     invoice.print_requests += 1
                     invoice.save(update_fields=['print_requests'])
+                    dispatch = ReceiptDispatch.objects.create(
+                        invoice=invoice, actor=request.user,
+                        channel="bluetooth" if bluetooth else "browser",
+                    )
                     printing = True
         else:
             # Historical orders have no invoice print ledger.
@@ -226,6 +251,7 @@ def receipt_page(request, order_id):
             return JsonResponse({'error': 'This print request was skipped. It may already have been sent, or outlet rules prevent it.'}, status=409)
         return JsonResponse({
             'copies': settings['number_of_copies'],
+            'dispatch': str(dispatch.token),
             'duplicate': duplicate and settings['duplicate_watermark'],
         })
 
@@ -238,6 +264,8 @@ def receipt_page(request, order_id):
         'payment_methods': receipt_payment_methods(data, order),
         'legacy': not invoice, 'printing': printing, 'duplicate': duplicate,
         'blocked': blocked, 'auto': auto, 'embedded': embedded,
+        'dispatch': dispatch,
+        'latest_dispatch': invoice.dispatches.order_by('-pk').first() if invoice and dispatch is None else None,
     })
     response['Cache-Control'] = 'private, no-store'
     return response

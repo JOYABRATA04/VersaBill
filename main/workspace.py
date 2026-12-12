@@ -5,7 +5,7 @@ from math import ceil
 
 from django.db.models import Q
 from django.utils import timezone
-from .access_control import can_switch_outlets, get_active_membership, get_allowed_outlets, organisation_scope_active
+from .access_control import can_switch_outlets, get_active_membership, get_allowed_outlets, organisation_scope_active, role_permission_codes
 
 from .models import (
     NotificationMaster,
@@ -26,7 +26,7 @@ def workspace_context(request):
         "workspace_profile_name": "",
         "workspace_profile_initials": "",
         "workspace_notifications": [],
-        "workspace_unread_notification_count": 0,
+        "workspace_has_unread_notifications": False,
         "workspace_trial_days_remaining": None,
         "workspace_nav": {},
         "workspace_organisation_scope": False,
@@ -55,7 +55,7 @@ def workspace_context(request):
     if outlets_qs is None:
         outlets_qs = get_allowed_outlets(membership)
 
-    outlets = list(outlets_qs.order_by("name"))
+    outlets = list(outlets_qs)
     organisation_scope = getattr(request, "workspace_organisation_scope", None)
     if organisation_scope is None:
         organisation_scope = organisation_scope_active(request, membership, outlets_qs)
@@ -72,8 +72,7 @@ def workspace_context(request):
     )
 
     owner = role.code == "owner"
-    permissions = PermissionMaster.objects.all() if owner else role.permissions.all()
-    codes = set(permissions.values_list("code", flat=True))
+    codes = set(PermissionMaster.objects.values_list("code", flat=True)) if owner else role_permission_codes(membership)
     has_outlet = bool(selected_outlet) and not organisation_scope
     nav = {
         "dashboard": "dashboard.view" in codes and (has_outlet or organisation_scope),
@@ -139,23 +138,15 @@ def workspace_context(request):
         | Q(recipient=user)
     )
 
-    notifications = list(
-        NotificationMaster.objects.filter(
-            organisation=organisation,
-        )
-        .filter(notification_filter)
-        .order_by("-created_at")[:8]
-    )
-
-    # Count all unread notifications, not just the eight displayed.
-    unread_count = (
-        NotificationMaster.objects.filter(
-            organisation=organisation,
-            read_at__isnull=True,
-        )
-        .filter(notification_filter)
-        .count()
-    )
+    scoped_notifications = NotificationMaster.objects.filter(
+        organisation=organisation,
+    ).filter(notification_filter)
+    notifications = list(scoped_notifications.order_by("-created_at")[:8])
+    # The bell needs a boolean. Search older rows only when the visible slice
+    # cannot already answer it.
+    has_unread = any(not row.read_at for row in notifications)
+    if not has_unread and len(notifications) == 8:
+        has_unread = scoped_notifications.filter(read_at__isnull=True).exists()
 
     return {
         **empty,
@@ -171,6 +162,6 @@ def workspace_context(request):
         "workspace_profile_name": full_name,
         "workspace_profile_initials": initials,
         "workspace_notifications": notifications,
-        "workspace_unread_notification_count": unread_count,
+        "workspace_has_unread_notifications": has_unread,
         "workspace_trial_days_remaining": trial_days_remaining,
     }

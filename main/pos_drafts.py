@@ -198,7 +198,7 @@ def save_draft(request, data):
         previous_table_id = order.dining_table_id
         assign_table(order, data, result['mode'])
         lines = result['lines']
-        validate_sent(order, lines)
+        sent = validate_sent(order, lines)
         send_to_kitchen = data.get('send_kot') is True
         if send_to_kitchen:
             if not enabled(org) or result['mode'] == 'walk_in':
@@ -244,7 +244,7 @@ def save_draft(request, data):
             if existing:
                 order.lines.all().delete()
             OrderItemMaster.objects.bulk_create([OrderItemMaster(order=order, **line) for line in lines])
-        ticket = send_delta(order, lines) if send_to_kitchen else None
+        ticket = send_delta(order, lines, sent=sent) if send_to_kitchen else None
         if ticket is not None and not order_changed:
             order.save(update_fields=['updated_at'])
     return JsonResponse({'ok':True,'id':str(order.public_id),'version':version(order),'order_number':display_number(order),'total':str(order.total),'kot_id':ticket.pk if ticket else None})

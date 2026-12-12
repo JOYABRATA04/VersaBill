@@ -3,9 +3,10 @@ from time import sleep
 
 from django.core.mail import mailers
 from django.core.management import BaseCommand, CommandError, call_command
-from django.db import close_old_connections, transaction
+from django.db import close_old_connections
 from django.utils import timezone
 
+from main.email_delivery import State, attempt_delivery, due_sources, expire_claims, send_platform_mail
 from main.hot_lead_email import send_hot_lead_confirmations
 from main.member_welcome_email import send_member_welcome_emails
 from main.models import OrganisationMaster, PlatformSettingMaster
@@ -37,15 +38,16 @@ class Command(BaseCommand):
             sleep(60)
 
     def process_emails(self, last_reminder_date):
+        expire_claims()
         platform = PlatformSettingMaster.get_settings()
         local_now = timezone.localtime(timezone.now(), timezone.get_default_timezone())
-        if platform.expiry_reminder_enabled and local_now.time() >= time(12) and local_now.date() != last_reminder_date:
+        if platform.expiry_reminder_enabled and local_now.time() >= time(12) and (last_reminder_date is None or (local_now - last_reminder_date).total_seconds() >= 300):
             try:
                 call_command("send_plan_expiry_reminders", stdout=self.stdout, stderr=self.stderr)
             except CommandError as exc:
                 self.stderr.write(str(exc))
             else:
-                last_reminder_date = local_now.date()
+                last_reminder_date = local_now
 
         if platform.welcome_email_enabled:
             self.send_welcome_emails(platform)
@@ -60,35 +62,31 @@ class Command(BaseCommand):
 
     def send_welcome_emails(self, platform):
         pending = OrganisationMaster.objects.filter(is_active=True).exclude(pending_welcome_email="")
-        for organisation_id in pending.order_by("pk").values_list("pk", flat=True).iterator():
-            with transaction.atomic():
-                organisation = pending.select_for_update().filter(pk=organisation_id).first()
-                if organisation is None:
-                    continue
+        for organisation in due_sources(pending, "organisation").order_by("pk")[:25]:
+            recipient = organisation.pending_welcome_email
+            subject, body = render_email(
+                platform.welcome_email_subject,
+                platform.welcome_email_body,
+                organisation_name=organisation.name,
+                organisation_id=organisation.organisation_id,
+            )
+            message = transactional_email(
+                subject=subject,
+                body=body,
+                recipient=recipient,
+                heading=f"Welcome to Minty, {organisation.name}",
+                kind="organisation_welcome",
+                detail_rows=(("Organisation ID", organisation.organisation_id),),
+                action_label="Sign in to Minty",
+            )
 
-                subject, body = render_email(
-                    platform.welcome_email_subject,
-                    platform.welcome_email_body,
-                    organisation_name=organisation.name,
-                    organisation_id=organisation.organisation_id,
-                )
-                try:
-                    message = transactional_email(
-                        subject=subject,
-                        body=body,
-                        recipient=organisation.pending_welcome_email,
-                        heading=f"Welcome to Minty, {organisation.name}",
-                        kind="organisation_welcome",
-                        detail_rows=(("Organisation ID", organisation.organisation_id),),
-                        action_label="Sign in to Minty",
+            def reconcile(status, attempts, completed_at):
+                if status == State.ACCEPTED:
+                    pending.filter(pk=organisation.pk, pending_welcome_email=recipient).update(
+                        pending_welcome_email="",
                     )
-                    sent = mailers.default.send_messages([message])
-                except Exception as exc:
-                    self.stderr.write(f"Organisation {organisation_id}: welcome email failed ({type(exc).__name__}).")
-                    continue
 
-                if sent == 1:
-                    organisation.pending_welcome_email = ""
-                    organisation.save(update_fields=["pending_welcome_email"])
-                else:
-                    self.stderr.write(f"Organisation {organisation_id}: welcome email was not accepted.")
+            outcome = attempt_delivery(kind="organisation", source_id=organisation.pk, message=message,
+                                       send=lambda messages: send_platform_mail(mailers, messages), reconcile=reconcile)
+            if outcome is not None and outcome != State.ACCEPTED:
+                self.stderr.write(f"Organisation {organisation.pk}: welcome mail state {outcome}.")

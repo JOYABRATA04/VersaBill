@@ -117,14 +117,14 @@ urlpatterns = [
     ),
 
     
-    path("items/", views.items, name="items"),
-    path("items/search-images/", views.search_item_images, name="search_item_images"),
-    path("items/create/", views.create_item, name="create_item"),
-    path("items/<int:item_id>/toggle/", views.toggle_item_status, name="toggle_item_status"),
+    path("items/", item_management.items_page, name="items"),
+    path("items/search-images/", item_management.search_item_images, name="search_item_images"),
+    path("items/create/", item_management.create_item, name="create_item"),
+    path("items/<int:item_id>/toggle/", item_management.toggle_item_status, name="toggle_item_status"),
     # HSN/SAC catalogue search
     path(
         "items/search-hsn-sac/",
-        views.search_hsn_sac,
+        item_management.search_hsn_sac,
         name="search_hsn_sac",
     ),
     path(

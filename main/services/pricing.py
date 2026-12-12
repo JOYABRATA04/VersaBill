@@ -186,7 +186,7 @@ def prepare_quote(*, organisation, outlet, entries, mode='walk_in', parsed_cart=
         currency, gst_on, inclusive, registration, rates)
 
 
-def price_quote(prepared, *, code='', customer='', first_order=_CHECK_FIRST_ORDER):
+def price_quote(prepared, *, code='', customer='', first_order=_CHECK_FIRST_ORDER, preview_candidate=None):
     items, amounts = prepared.items, prepared.amounts
     mode, currency, gst_on, inclusive = prepared.mode, prepared.currency, prepared.gst_on, prepared.inclusive
     shares = {}
@@ -202,7 +202,8 @@ def price_quote(prepared, *, code='', customer='', first_order=_CHECK_FIRST_ORDE
         if first_order is _CHECK_FIRST_ORDER:
             first_order = first_order_eligible(prepared.organisation, customer)
         result = validate_coupon(organisation=prepared.organisation, outlet=prepared.outlet, code=code,
-            bill_subtotal=prepared.subtotal, cart_items=cart, customer_reference=customer, is_first_order=first_order)
+            bill_subtotal=prepared.subtotal, cart_items=cart, customer_reference=customer,
+            is_first_order=first_order, preview_candidate=preview_candidate)
         coupon = result['coupon']
         discount = result['discount_amount']
         if coupon.item_scope == CouponMaster.SCOPE_ALL:

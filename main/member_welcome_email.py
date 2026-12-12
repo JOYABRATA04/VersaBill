@@ -3,10 +3,10 @@
 import logging
 
 from django.core.mail import mailers
-from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Q
 from django.utils import formats, timezone
 
+from .email_delivery import State, attempt_delivery, due_sources, send_platform_mail
 from .models import MemberWelcomeEmail, OrganisationMembershipMaster, UserOutletAssignmentMaster
 from .platform_email_templates import render_email
 from .transactional_email import transactional_email
@@ -14,7 +14,6 @@ from .transactional_email import transactional_email
 
 logger = logging.getLogger(__name__)
 BATCH_SIZE = 10
-MAX_ATTEMPTS = 3
 
 SIGN_IN_STEPS = (
     "Open the Minty sign-in page and choose I’m staff.",
@@ -80,35 +79,33 @@ def _build_message(platform, job, member):
 
 
 def send_member_welcome_emails(platform):
-    job_ids = list(
-        MemberWelcomeEmail.objects.order_by("pk").values_list("pk", flat=True)[:BATCH_SIZE]
-    )
-    for job_id in job_ids:
-        # Serialize delivery of each queued email without locking the membership
-        # or outlet records across the network request.
-        with transaction.atomic():
-            job = MemberWelcomeEmail.objects.select_for_update().filter(pk=job_id).first()
-            if job is None:
-                continue
+    now = timezone.now()
+    # Retain the existing behavior of pruning revoked or expired invitations
+    # even while a retry is waiting.
+    pending = MemberWelcomeEmail.objects.order_by("pk")
+    pending.filter(invitation_expires_at__lte=now).delete()
+    waiting = list(pending[:BATCH_SIZE])
+    ready = list(due_sources(pending, "member")[:BATCH_SIZE])
+    due_ids = {job.pk for job in ready}
+    for job in {job.pk: job for job in waiting + ready}.values():
+        member = _eligible_membership(job, now)
+        if member is None or member.user.login_email != job.recipient or member.contact_email != job.recipient:
+            MemberWelcomeEmail.objects.filter(pk=job.pk).delete()
+            continue
 
-            now = timezone.now()
-            member = _eligible_membership(job, now) if job.invitation_expires_at > now else None
-            if member is None or member.user.login_email != job.recipient or member.contact_email != job.recipient:
-                job.delete()
-                continue
+        if job.pk not in due_ids:
+            continue
 
-            try:
-                message = _build_message(platform, job, member)
-                accepted = mailers.default.send_messages([message]) == 1
-            except Exception as exc:
-                logger.warning("Member welcome email job %s failed (%s).", job_id, type(exc).__name__)
-                accepted = False
+        def reconcile(status, attempts, completed_at):
+            source = MemberWelcomeEmail.objects.filter(pk=job.pk)
+            if status == State.PENDING:
+                source.update(attempts=attempts)
             else:
-                if not accepted:
-                    logger.warning("Member welcome email job %s was not accepted.", job_id)
+                source.delete()
 
-            if accepted or job.attempts + 1 >= MAX_ATTEMPTS:
-                job.delete()
-            else:
-                job.attempts += 1
-                job.save(update_fields=["attempts"])
+        status = attempt_delivery(
+            kind="member", source_id=job.pk, message=_build_message(platform, job, member),
+            send=lambda messages: send_platform_mail(mailers, messages), reconcile=reconcile,
+        )
+        if status is not None and status != State.ACCEPTED:
+            logger.warning("Member welcome email %s delivery state %s.", job.pk, status)

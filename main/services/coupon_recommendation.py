@@ -19,12 +19,13 @@ def best_coupon(*, prepared, customer, baseline):
         organisation=organisation, coupon__organisation=organisation, coupon__in=campaigns, is_active=True,
     ).filter(Q(coupon__applicable_outlets=outlet) | Q(coupon__applicable_outlets__isnull=True)).select_related(
         "coupon",
-    ).order_by("coupon__valid_until", "pk")[:MAX_RECOMMENDED_CAMPAIGNS])
+    ).prefetch_related("coupon__applicable_outlets").order_by("coupon__valid_until", "pk")[:MAX_RECOMMENDED_CAMPAIGNS])
     first_order = first_order_eligible(organisation, customer) if any(row.coupon.first_order_only for row in codes) else None
     best = None
     for row in codes:
         try:
-            result = price_quote(prepared, customer=customer, code=row.code, first_order=first_order)
+            result = price_quote(prepared, customer=customer, code=row.code,
+                                 first_order=first_order, preview_candidate=row)
         except ValidationError:
             continue
         savings = baseline['total'] - result['total']

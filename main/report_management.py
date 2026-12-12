@@ -9,7 +9,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
-from .csv_exports import stream_csv
+from .csv_exports import bounded_csv_export, stream_csv
 from .access_control import workspace_required
 from .models import OrderMaster, KitchenTicketMaster
 from .reporting_queries import completed_day, payment_activity
@@ -111,6 +111,7 @@ def safe_csv(value):
 @never_cache
 @workspace_required(permission='reports.view', allow_organisation_scope=True)
 @require_GET
+@bounded_csv_export
 def reports(request):
     today = datetime.now(TZ).date()
     start = request.GET.get('start', (today-timedelta(days=29)).isoformat())

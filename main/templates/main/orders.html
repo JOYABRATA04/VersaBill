@@ -3,22 +3,20 @@
 {% if detail_view %}
 <div class="page-container or-page or-detail-page">
     <a class="or-back" href="{{ back_url }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Back to orders</a>
-    <header class="or-masthead or-detail-masthead">
-        <div class="or-title">
-            <div class="or-title-copy">
+    <header class="page-heading">
+            <div class="page-heading-copy">
                 <h1>Order {{ order.label }}</h1>
                 <p>{{ order.created_at|date:'d M Y, g:i A' }} <span aria-hidden="true">·</span> {{ request.workspace_outlet.name }}</p>
             </div>
             {% if workspace_nav.pos and order.status == 'held' or workspace_nav.pos and order.status == 'draft' %}
-                <a class="btn or-cta" href="{% url 'main:pos' %}?order={{ order.public_id }}"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Open in POS</a>
+                <div class="heading-actions"><a class="btn btn-primary-soft" href="{% url 'main:pos' %}?order={{ order.public_id }}"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Open in POS</a></div>
             {% endif %}
-        </div>
-        <dl class="or-summary or-detail-summary">
-            <div><dt>Bill total</dt><dd><small>{{ order.currency }}</small> {{ order.total|floatformat:2 }}</dd></div>
-            <div><dt>Order status</dt><dd>{{ order.get_status_display }}</dd></div>
-            <div><dt>Kitchen</dt><dd>{{ order.kitchen_status|title }}</dd></div>
-        </dl>
     </header>
+    <section class="stats-grid" aria-label="Order summary">
+            <article class="stat-card"><span class="stat-top">Bill total</span><strong><small>{{ order.currency }}</small> {{ order.total|floatformat:2 }}</strong></article>
+            <article class="stat-card"><span class="stat-top">Order status</span><strong>{{ order.get_status_display }}</strong></article>
+            <article class="stat-card"><span class="stat-top">Kitchen</span><strong>{{ order.kitchen_status|title }}</strong></article>
+        </section>
     <div class="or-detail-grid">
         <section class="panel or-detail-panel">
             <h2>Order details</h2>
@@ -58,25 +56,23 @@
 </div>
 {% else %}
 <div class="page-container or-page">
-    <header class="or-masthead">
-        <div class="or-title">
-            <div class="or-title-copy">
+    <header class="page-heading">
+            <div class="page-heading-copy">
                 <h1>Orders</h1>
                 <p><i class="bi bi-shop" aria-hidden="true"></i> {{ request.workspace_outlet.name }}</p>
             </div>
             {% if workspace_nav.pos %}
-                <a class="btn or-cta" href="{% url 'main:pos' %}">
+                <div class="heading-actions"><a class="btn btn-primary-soft" href="{% url 'main:pos' %}">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i> New order
-                </a>
+                </a></div>
             {% endif %}
-        </div>
-        <dl class="or-summary" aria-label="Outlet order totals">
-            <div><dt>All orders</dt><dd>{{ total }}</dd></div>
-            <div><dt>Preparing</dt><dd>{{ preparing }}</dd></div>
-            <div><dt>Ready</dt><dd>{{ ready }}</dd></div>
-            <div><dt>Cancelled today</dt><dd>{{ cancelled }}</dd></div>
-        </dl>
     </header>
+    <section class="stats-grid" aria-label="Outlet order totals">
+            <article class="stat-card"><span class="stat-top">All orders</span><strong>{{ total }}</strong></article>
+            <article class="stat-card"><span class="stat-top">Preparing</span><strong>{{ preparing }}</strong></article>
+            <article class="stat-card"><span class="stat-top">Ready</span><strong>{{ ready }}</strong></article>
+            <article class="stat-card"><span class="stat-top">Cancelled today</span><strong>{{ cancelled }}</strong></article>
+        </section>
 
     <section class="or-register" aria-label="Order queue">
         <form method="get" class="or-toolbar" role="search" aria-label="Find orders">
@@ -92,7 +88,7 @@
                     <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
-            <button class="btn or-apply" type="submit">Apply</button>
+            <button class="btn btn-primary-soft or-apply" type="submit">Apply</button>
             {% if q or status %}<a class="or-clear" href="{% url 'main:orders' %}" aria-label="Clear filters">Clear</a>{% endif %}
         </form>
 

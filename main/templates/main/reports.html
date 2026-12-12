@@ -1,5 +1,5 @@
 {% extends 'main/base.html' %}
-{% load l10n %}
+{% load static l10n %}
 {% block title %}Reports | Minty{% endblock %}
 
 {% block content %}
@@ -521,7 +521,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (window.Chart) run();
   else {
     const sc = document.createElement('script');
-    sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+    sc.src = "{% static 'assets/vendor/chart/chart.umd.js' %}";
     sc.onload = run;
     document.head.appendChild(sc);
   }

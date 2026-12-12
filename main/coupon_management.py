@@ -339,7 +339,7 @@ def _eligible_cart_amount(coupon, organisation, cart_items, fallback_subtotal):
 
 def validate_coupon(
     *, organisation, code, bill_subtotal, outlet=None, cart_items=None,
-    customer_reference="", is_first_order=None, now=None,
+    customer_reference="", is_first_order=None, now=None, preview_candidate=None,
 ):
     """Validate a code and calculate its discount. Safe to call from POS views.
 
@@ -351,17 +351,21 @@ def validate_coupon(
     if not normalized_code:
         raise ValidationError("Enter a coupon code.")
 
-    code_obj = CouponCodeMaster.objects.select_related("coupon", "coupon__organisation").filter(
-        organisation=organisation,
-        coupon__organisation=organisation,
-        code=normalized_code,
-        is_active=True,
-        coupon__is_active=True,
-    ).first()
+    code_obj = preview_candidate
+    if code_obj is None:
+        code_obj = CouponCodeMaster.objects.select_related("coupon").filter(
+            organisation=organisation, coupon__organisation=organisation,
+            code=normalized_code, is_active=True, coupon__is_active=True,
+        ).first()
     if not code_obj:
         raise ValidationError("This coupon code is invalid or inactive.")
 
     coupon = code_obj.coupon
+    if preview_candidate is not None and (
+        code_obj.code != normalized_code or code_obj.organisation_id != organisation.pk
+        or coupon.organisation_id != organisation.pk or not code_obj.is_active or not coupon.is_active
+    ):
+        raise ValidationError("This coupon code is invalid or inactive.")
     if now < coupon.valid_from or now > coupon.valid_until:
         raise ValidationError("This coupon is not currently within its validity period.")
     if outlet is None:
@@ -370,8 +374,13 @@ def validate_coupon(
         raise ValidationError("The selected outlet does not belong to this organisation.")
     if not outlet.is_active:
         raise ValidationError("The selected outlet is inactive.")
-    selected_outlets = coupon.applicable_outlets.all()
-    if selected_outlets.exists() and not selected_outlets.filter(pk=outlet.pk).exists():
+    if preview_candidate is not None:
+        selected_outlet_ids = {entry.pk for entry in coupon.applicable_outlets.all()}
+        outlet_eligible = not selected_outlet_ids or outlet.pk in selected_outlet_ids
+    else:
+        selected_outlets = coupon.applicable_outlets.all()
+        outlet_eligible = not selected_outlets.exists() or selected_outlets.filter(pk=outlet.pk).exists()
+    if not outlet_eligible:
         raise ValidationError("This coupon is not valid at the selected outlet.")
 
     subtotal = _money(bill_subtotal)

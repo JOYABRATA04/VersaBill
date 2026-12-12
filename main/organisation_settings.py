@@ -3,7 +3,7 @@ from django import forms
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponseForbidden
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 
 from .models import OrganisationMaster
 
@@ -64,28 +64,20 @@ def organisation_settings_page(request):
         )
 
     if request.method == "POST":
-
-        form = OrganisationSettingsForm(
-            request.POST,
-            instance=organisation,
-        )
-
-        if form.is_valid():
-
-            with transaction.atomic():
-                form.save()
-
-            messages.success(
-                request,
-                "Organisation settings updated successfully."
+        with transaction.atomic():
+            organisation = get_object_or_404(
+                OrganisationMaster.objects.select_for_update(),
+                pk=organisation.pk, is_active=True,
             )
+            form = OrganisationSettingsForm(request.POST, instance=organisation)
+            if form.is_valid():
+                profile = form.save(commit=False)
+                if form.changed_data:
+                    profile.save(update_fields=form.changed_data)
+                messages.success(request, "Organisation settings updated successfully.")
+                return redirect("main:organisation-settings")
 
-            return redirect("main:organisation-settings")
-
-        messages.error(
-            request,
-            "Please correct the errors below."
-        )
+        messages.error(request, "Please correct the highlighted fields and try again.")
 
     else:
         form = OrganisationSettingsForm(instance=organisation)

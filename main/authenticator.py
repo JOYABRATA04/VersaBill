@@ -20,6 +20,7 @@ from .audit import record_audit
 from .auth import _rate_limit
 from .crypto import decrypt_secret, encrypt_secret
 from .models import AuthenticatorDevice, UserMaster
+from .request_limits import require_security_cache
 
 
 def _response(status=200, **data):
@@ -147,6 +148,7 @@ def _verify(request, code):
 @never_cache
 @workspace_required(require_outlet=False, api=True)
 @require_POST
+@require_security_cache
 def authenticator(request):
     try:
         if len(request.body) > 1024:

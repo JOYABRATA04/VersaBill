@@ -30,6 +30,12 @@ typing_extensions==4.16.0
 urllib3==2.8.0
 yarl==1.25.1
 django-unfold==0.104.0
-gunicorn
-whitenoise
+gunicorn==27.0.1
+whitenoise==6.12.0
 django-storages[s3]==1.14.6
+boto3==1.44.23
+botocore==1.44.23
+s3transfer==0.19.3
+jmespath==1.1.0
+python-dateutil==2.9.0.post0
+six==1.17.0

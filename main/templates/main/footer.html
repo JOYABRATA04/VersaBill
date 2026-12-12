@@ -28,12 +28,8 @@
 {% include 'main/printer_dialog.html' %}
 {% endif %}
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"{% if page_name == "orders" or page_name == "kitchen" %} defer{% endif %}>
+<script src="{% static 'assets/vendor/bootstrap/bootstrap.bundle.min.js' %}"{% if page_name == "orders" or page_name == "kitchen" %} defer{% endif %}>
     </script>
-    {% if page_name == "dashboard" or page_name == "invoices" or page_name == "payments" or page_name == "reports" %}
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js">
-    </script>
-    {% endif %}
     <script src="{% static 'assets/js/app.js' %}"{% if page_name == "orders" or page_name == "kitchen" %} defer{% endif %}>
     </script>
     {% if page_name != "orders" and page_name != "kitchen" %}

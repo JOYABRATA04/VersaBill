@@ -7,6 +7,7 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from .services.stock import lock_stock_outlet, reserved_stock
 from .access_control import workspace_required, organisation_scope_active
 from .models import (
     MenuItemMaster,
@@ -142,6 +143,14 @@ def record_stock_movement(
         if movement_type not in allowed_types:
             raise ValidationError("Unsupported stock movement type.")
 
+        outflow = movement_type in (
+            InventoryStockMovementMaster.STOCK_OUT,
+            InventoryStockMovementMaster.WASTAGE,
+            InventoryStockMovementMaster.SALE,
+        )
+        # Checkout already owns the outlet lock and checked the full order.
+        if outflow and checked_balance_id is None:
+            lock_stock_outlet(outlet)
         balance = None
         if checked_balance_id is not None:
             try:
@@ -176,10 +185,13 @@ def record_stock_movement(
             _check_capacity(after)
 
         else:
-            # Stock out and wastage reduce the available quantity.
-            if quantity > before:
+            reserved = ZERO if checked_balance_id is not None else reserved_stock(
+                item.organisation_id, outlet.pk, [item.pk],
+            ).get(item.pk, ZERO)
+            available = max(ZERO, before - reserved)
+            if quantity > available:
                 raise ValidationError(
-                    f"Insufficient stock. Available quantity: {before} {item.stock_unit}."
+                    f"Insufficient unreserved stock. Available: {available} {item.stock_unit}."
                 )
 
             after = before - quantity
@@ -220,6 +232,7 @@ def adjust_stock_count(
     _validate_item_outlet(item, outlet)
 
     physical_count = parse_quantity(physical_count)
+    lock_stock_outlet(outlet)
     balance = _locked_balance(item, outlet)
 
     before = balance.quantity_on_hand
@@ -236,6 +249,11 @@ def adjust_stock_count(
     else:
         movement_type = InventoryStockMovementMaster.ADJUSTMENT_OUT
         quantity = abs(difference)
+
+    reserved = reserved_stock(item.organisation_id, outlet.pk, [item.pk]).get(item.pk, ZERO)
+    if physical_count < reserved:
+        shortage = f"Kitchen reservation shortage: {reserved - physical_count} {item.stock_unit}."
+        notes = f"{notes} {shortage}".strip()
 
     balance.quantity_on_hand = physical_count
     balance.save(update_fields=["quantity_on_hand", "updated_at"])
@@ -321,6 +339,9 @@ def transfer_stock(
     )
 
     for outlet in outlets:
+        lock_stock_outlet(outlet)
+
+    for outlet in outlets:
         InventoryStockBalanceMaster.objects.get_or_create(
             item=item,
             outlet=outlet,
@@ -343,10 +364,12 @@ def transfer_stock(
     source_before = source_balance.quantity_on_hand
     destination_before = destination_balance.quantity_on_hand
 
-    if quantity > source_before:
+    reserved = reserved_stock(item.organisation_id, source_outlet.pk, [item.pk]).get(item.pk, ZERO)
+    available = max(ZERO, source_before - reserved)
+    if quantity > available:
         raise ValidationError(
-            f"Insufficient stock at {source_outlet.name}. "
-            f"Available: {source_before} {item.stock_unit}."
+            f"Insufficient unreserved stock at {source_outlet.name}. "
+            f"Available: {available} {item.stock_unit}."
         )
 
     source_after = source_before - quantity

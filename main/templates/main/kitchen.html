@@ -1,12 +1,12 @@
 {% extends 'main/base.html' %}
 {% block content %}
 <div class="page-container kt-page" data-kitchen>
-    <header class="page-heading kt-heading">
-        <div>
+    <header class="page-heading">
+        <div class="page-heading-copy">
             <h1>Kitchen</h1>
             <p>{{ outlet.name }}</p>
         </div>
-        <div class="kt-controls">
+        <div class="heading-actions">
             <button type="button" class="btn btn-light-soft" data-kitchen-pause aria-pressed="false" hidden>Pause</button>
             <a class="btn btn-light-soft" href="{{ queue_url }}" data-kitchen-refresh>
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
@@ -20,7 +20,7 @@
 
 {% partialdef queue %}
 <section class="panel kt-queue kt-queue--{{ stage }}" data-kitchen-queue data-queue-url="{{ queue_url }}"
-         data-outlet="{{ outlet.pk }}" aria-label="Kitchen ticket queue">
+         data-outlet="{{ outlet.pk }}" data-queue-tag="{{ queue_tag }}" aria-label="Kitchen ticket queue">
     <nav class="kt-stages" aria-label="Kitchen status">
         {% for item in stages %}
             <a href="{{ item.url }}"{% if item.key == stage %} aria-current="page"{% endif %}>

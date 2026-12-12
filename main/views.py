@@ -15,7 +15,6 @@ from . import gst as gst_management
 from . import printing as printing_module
 from . import payment_types as payment_types_module
 from . import category_management
-from . import item_management
 from . import coupon_management
 from . import pos as pos_module
 
@@ -72,31 +71,11 @@ def pos(request):
     return pos_module.pos_page(request)
 
 
-@workspace_required(permission="orders.view", allow_organisation_scope=True)
-def orders(request):
-    return render(
-        request,
-        "main/orders.html",
-        {"page_name": "orders"},
-    )
-
-
-@workspace_required(permission="orders.view", allow_organisation_scope=True)
-def kitchen(request):
-    return render(
-        request,
-        "main/kitchen.html",
-        {"page_name": "kitchen"},
-    )
 
 
 @workspace_required(permission="orders.view", allow_organisation_scope=True)
 def reservation(request):
-    return render(
-        request,
-        "main/reservations.html",
-        {"page_name": "reservation"},
-    )
+    return render(request, "main/feature_unavailable.html", {"feature_name": "Reservations"})
 
 
 # =========================================================
@@ -112,36 +91,12 @@ def categories(request):
     return category_management.categories_page(request)
 
 
-@workspace_required(permission="products.view", require_outlet=False)
-def items(request):
-    return item_management.items_page(request)
 
-
-@workspace_required(permission="products.manage", require_outlet=False)
-def search_item_images(request):
-    return item_management.search_item_images(request)
-
-@workspace_required(permission="products.manage",require_outlet=False,)
-def search_hsn_sac(request):
-    return item_management.search_hsn_sac(request)
-
-@workspace_required(permission="products.manage", require_outlet=False)
-def create_item(request):
-    return item_management.create_item(request)
-
-
-@workspace_required(permission="products.manage", require_outlet=False)
-def toggle_item_status(request, item_id):
-    return item_management.toggle_item_status(request, item_id)
 
 
 @workspace_required(permission="products.view", allow_organisation_scope=True)
 def addons(request):
-    return render(
-        request,
-        "main/addons.html",
-        {"page_name": "addons"},
-    )
+    return render(request, "main/feature_unavailable.html", {"feature_name": "Add-ons"})
 
 # =========================================================
 # COUPON MANAGEMENT
@@ -375,8 +330,4 @@ def delivery(request):
 
 @workspace_required(permission="settings.manage", allow_organisation_scope=True)
 def notifications(request):
-    return render(
-        request,
-        "main/notifications.html",
-        {"page_name": "notifications"},
-    )
+    return render(request, "main/feature_unavailable.html", {"feature_name": "Notification settings"})

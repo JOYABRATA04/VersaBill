@@ -2,12 +2,12 @@ from datetime import datetime, time, timedelta
 
 from django.core.exceptions import ValidationError
 from django.core.mail import mailers
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.core.validators import validate_email
-from django.db import transaction
 from django.db.models import F, OuterRef, Q, Subquery
 from django.utils import timezone
 
+from main.email_delivery import State, attempt_delivery, send_platform_mail
 from main.models import OrganisationMembershipMaster, PlatformSettingMaster, SubscriptionMaster
 from main.platform_email_templates import render_email
 from main.transactional_email import transactional_email
@@ -50,7 +50,7 @@ class Command(BaseCommand):
         eligible = SubscriptionMaster.objects.filter(
             pk=Subquery(current.values("pk")[:1]),
             organisation__is_active=True,
-            ends_at__gte=start,
+            ends_at__gte=start if options["dry_run"] else now,
             ends_at__lt=end,
         ).exclude(expiry_reminder_for=F("ends_at"))
 
@@ -74,58 +74,42 @@ class Command(BaseCommand):
             return
 
         sent = failed = skipped = 0
-        for pk in eligible.order_by("pk").values_list("pk", flat=True).iterator():
-            with transaction.atomic():
-                # Lock the subscription before checking again so another
-                # worker cannot also send a reminder for this expiry.
-                locked = SubscriptionMaster.objects.select_for_update().filter(pk=pk).first()
-                if locked is None or locked.expiry_reminder_for == locked.ends_at:
-                    skipped += 1
-                    continue
-                subscription = eligible.select_related("organisation", "plan").filter(pk=pk).first()
-                if subscription is None:
-                    skipped += 1
-                    continue
-                address = reminder_recipient(subscription)
-                if not address:
-                    self.stderr.write(f"Subscription {pk}: no valid business or owner email.")
-                    skipped += 1
-                    continue
+        for subscription in eligible.select_related("organisation", "plan").order_by("pk").iterator(chunk_size=100):
+            address = reminder_recipient(subscription)
+            if not address:
+                skipped += 1
+                continue
+            plan_name = subscription.plan.name if subscription.plan else (
+                "Minty trial" if subscription.status == SubscriptionMaster.STATUS_TRIAL else "Minty plan"
+            )
+            expiry = timezone.localtime(subscription.ends_at, local_tz).strftime("%d %B %Y at %I:%M %p %Z")
+            subject, body = render_email(
+                platform.expiry_reminder_subject, platform.expiry_reminder_body,
+                organisation_name=subscription.organisation.name,
+                organisation_id=subscription.organisation.organisation_id,
+                plan_name=plan_name, expiry_date=expiry,
+            )
+            message = transactional_email(
+                subject=subject, body=body, recipient=address, heading="Your Minty plan is ending soon",
+                kind="plan_expiry", detail_rows=(("Expires on", expiry), ("Current plan", plan_name)),
+                action_label="Sign in to Minty",
+            )
 
-                plan_name = subscription.plan.name if subscription.plan else (
-                    "Minty trial" if subscription.status == SubscriptionMaster.STATUS_TRIAL else "Minty plan"
-                )
-                expiry = timezone.localtime(subscription.ends_at, local_tz).strftime("%d %B %Y at %I:%M %p %Z")
-                subject, body = render_email(
-                    platform.expiry_reminder_subject,
-                    platform.expiry_reminder_body,
-                    organisation_name=subscription.organisation.name,
-                    organisation_id=subscription.organisation.organisation_id,
-                    plan_name=plan_name,
-                    expiry_date=expiry,
-                )
-                try:
-                    message = transactional_email(
-                        subject=subject,
-                        body=body,
-                        recipient=address,
-                        heading="Your Minty plan is ending soon",
-                        kind="plan_expiry",
-                        detail_rows=(("Expires on", expiry), ("Current plan", plan_name)),
-                        action_label="Sign in to Minty",
+            def reconcile(status, attempts, completed_at):
+                if status == State.ACCEPTED:
+                    SubscriptionMaster.objects.filter(pk=subscription.pk, ends_at=subscription.ends_at).update(
+                        expiry_reminder_for=subscription.ends_at,
                     )
-                    delivered = mailers.default.send_messages([message])
-                except Exception as exc:
-                    self.stderr.write(f"Subscription {pk}: email failed ({type(exc).__name__}).")
-                    delivered = 0
-                if delivered != 1:
-                    failed += 1
-                    continue
 
-                subscription.expiry_reminder_for = subscription.ends_at
-                subscription.save(update_fields=["expiry_reminder_for"])
+            status = attempt_delivery(
+                kind="expiry", source_id=subscription.pk, generation=subscription.ends_at.isoformat(),
+                message=message, send=lambda messages: send_platform_mail(mailers, messages), reconcile=reconcile,
+            )
+            if status == State.ACCEPTED:
                 sent += 1
+            elif status is not None:
+                failed += 1
+            if sent + failed >= 25:
+                break
 
-        self.stdout.write(f"{target_date}: sent {sent}, skipped {skipped}, failed {failed}.")
-        if failed:
-            raise CommandError("Some reminders failed. Rerun this command today to retry them.")
+        self.stdout.write(f"{target_date}: sent {sent}, skipped {skipped}, incomplete {failed}.")
