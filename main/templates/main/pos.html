@@ -1,12 +1,12 @@
 {% extends 'main/base.html' %}
-{% load static l10n %}
+{% load l10n %}
 {% block title %}POS | Minty{% endblock %}
 {% block content %}
 
-<div class="page-container pos-page" data-upi-qr-url="{% url 'main:pos_upi_qr' %}" data-checkout-url="{% url 'main:pos_checkout' %}" data-checkout-status-url="{% url 'main:pos_checkout_status' %}" data-completed-url="{% url 'main:pos_completed' %}" data-cashier-id="{{ request.user.pk }}" data-organisation-id="{{ pos_outlet.organisation_id }}" data-customers-url="{% url 'main:pos_customers' %}" data-create-customer-url="{% url 'main:pos_create_customer' %}" data-drafts-url="{% url 'main:pos_drafts' %}" data-save-draft-url="{% url 'main:pos_save_draft' %}" data-recover-url="{% url 'main:pos_recover' %}" data-cancel-draft-url="{% url 'main:pos_cancel_draft' %}" data-products-url="{% url 'main:pos_products' %}" data-identifiers-url="{% url 'main:pos_product_identifiers' %}" data-default-layout="{{ pos_default_layout }}" data-uses-tables="{{ pos_uses_tables|yesno:'true,false' }}" data-outlet-id="{{ pos_outlet.pk }}" data-currency="{{ pos_currency }}" data-quote-url="{% url 'main:pos_quote' %}">
+<div class="page-container pos-page" data-upi-qr-url="{% url 'main:pos_upi_qr' %}" data-checkout-url="{% url 'main:pos_checkout' %}" data-checkout-status-url="{% url 'main:pos_checkout_status' %}" data-completed-url="{% url 'main:pos_completed' %}" data-cashier-id="{{ request.user.pk }}" data-organisation-id="{{ pos_outlet.organisation_id }}" data-customers-url="{% url 'main:pos_customers' %}" data-create-customer-url="{% url 'main:pos_create_customer' %}" data-drafts-url="{% url 'main:pos_drafts' %}" data-save-draft-url="{% url 'main:pos_save_draft' %}" data-recover-url="{% url 'main:pos_recover' %}" data-cancel-draft-url="{% url 'main:pos_cancel_draft' %}" data-products-url="{% url 'main:pos_products' %}" data-identifiers-url="{% url 'main:pos_product_identifiers' %}" data-default-layout="{{ pos_default_layout }}" data-uses-tables="{{ pos_uses_tables|yesno:'true,false' }}" data-outlet-id="{{ pos_outlet.pk }}" data-currency="{{ pos_currency }}" data-quote-url="{% url 'main:pos_quote' %}" data-has-offers="{{ pos_has_offers|yesno:'true,false' }}">
 
     {% csrf_token %}
-    <link rel="stylesheet" href="{% static 'assets/css/pos.css' %}">
+    {{ pos_initial_products|json_script:"posInitialProducts" }}
 
     <header class="page-heading pos-heading">
         <div class="pos-heading-main">
@@ -146,7 +146,7 @@
                 <div class="pos-bill-tools">
                     <button type="button" class="btn btn-light-soft" data-pos-hold disabled><i class="bi bi-pause-circle" aria-hidden="true"></i> Hold bill</button>
                     <button type="button" id="billOffer" class="btn btn-light-soft pos-offer-action" data-action="code"
-                            aria-haspopup="dialog" aria-controls="billOptions" aria-label="Enter a promo code">
+                            aria-haspopup="dialog" aria-controls="billOptions" aria-label="Enter a promo code"{% if not pos_has_offers %} hidden{% endif %}>
                         <b><i class="bi bi-ticket-perforated" aria-hidden="true"></i> Offers</b>
                         <span id="billOfferDetail">Promo code</span>
                     </button>
@@ -214,7 +214,7 @@
             <button type="button" class="icon-btn" data-close-dialog aria-label="Close bill options"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="pos-dialog-body">
-            <form id="billCouponForm" class="pos-option-group">
+            <form id="billCouponForm" class="pos-option-group"{% if not pos_has_offers %} hidden{% endif %}>
                 <label for="posCoupon">Promo code</label>
                 <div class="pos-coupon-controls">
                     <input class="form-control" id="posCoupon" placeholder="Enter code" type="text" maxlength="24" autocomplete="off" aria-describedby="couponHint">
@@ -238,13 +238,14 @@
 
                 <div class="modal-header">
                     <div class="pos-checkout-heading">
-                        <span id="saleSuccessMark" class="pos-success-icon" aria-hidden="true" hidden></span>
-                        <div>
-                            <h2 class="modal-title" id="checkoutModalTitle" tabindex="-1">Take payment</h2>
-                            <p id="saleSuccessOrder" class="pos-success-order" hidden></p>
-                        </div>
+                        <h2 class="modal-title" id="checkoutModalTitle" tabindex="-1">Take payment</h2>
                     </div>
-                    <button class="btn-close" type="button" data-close-checkout aria-label="Close"></button>
+                    <div class="pos-header-actions">
+                        <button class="pos-sound-toggle" id="saleSoundToggle" type="button" aria-pressed="true" aria-label="Sale sound on" title="Sale sound" hidden>
+                            <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
+                        </button>
+                        <button class="btn-close" type="button" data-close-checkout aria-label="Close"></button>
+                    </div>
                 </div>
 
                 <div class="modal-body" data-checkout-form>
@@ -317,22 +318,44 @@
                 </div>
 
                 <div id="posSaleSuccess" class="modal-body pos-success" hidden>
-                    <dl class="pos-success-totals">
-                        <div>
-                            <dt>Total paid</dt>
-                            <dd id="saleSuccessTotal"></dd>
+                    <div class="pos-success-hero">
+                        <div class="pos-success-badge" id="saleSuccessMark" aria-hidden="true">
+                            <span class="pos-success-pulse"></span>
+                            <svg viewBox="0 0 52 52" focusable="false">
+                                <circle class="pos-success-ring" cx="26" cy="26" r="23"></circle>
+                                <path class="pos-success-tick" d="M15.5 27.5l7.5 7.5 14-15.5"></path>
+                            </svg>
                         </div>
-                        <div>
-                            <dt>Change</dt>
-                            <dd id="saleSuccessChange"></dd>
+                        <span class="pos-confetti" id="saleConfetti" aria-hidden="true"></span>
+                        <p class="pos-success-kicker" aria-hidden="true">Sale recorded</p>
+                        <p id="saleSuccessOrder" class="pos-success-order"></p>
+                    </div>
+                    <div class="pos-success-main">
+                        <dl class="pos-success-totals">
+                            <div>
+                                <dt>Total paid</dt>
+                                <dd id="saleSuccessTotal"></dd>
+                            </div>
+                            <div>
+                                <dt>Change</dt>
+                                <dd id="saleSuccessChange"></dd>
+                            </div>
+                        </dl>
+                        <div class="pos-receipt-print" id="posReceiptPrint" data-phase="idle" hidden>
+                            <div class="pos-printer-scene" aria-hidden="true">
+                                <div class="pos-paper-window">
+                                    <div class="pos-feed"></div>
+                                    <div class="pos-ticket"></div>
+                                </div>
+                                <div class="pos-printer"><span class="pos-printer-led"></span></div>
+                                <div class="pos-printer-slot"></div>
+                            </div>
+                            <div class="pos-receipt-copy">
+                                <span class="pos-receipt-title" aria-hidden="true"></span>
+                                <p id="posReceiptPrintStatus" role="status"></p>
+                                <span class="pos-receipt-progress" aria-hidden="true"></span>
+                            </div>
                         </div>
-                    </dl>
-                    <div class="pos-receipt-print" id="posReceiptPrint" hidden>
-                        <span class="pos-receipt-printer" aria-hidden="true">
-                            <span class="pos-receipt-feed"><span></span></span>
-                            <span class="pos-receipt-printer-body"></span>
-                        </span>
-                        <p id="posReceiptPrintStatus" role="status"></p>
                     </div>
                 </div>
                 <div id="saleSuccessFooter" class="modal-footer" hidden>
@@ -343,7 +366,7 @@
     </dialog>
 
     <!-- ===================== DIALOGS ===================== -->
-    <dialog id="posCustomerDialog" class="pos-recovery-dialog" aria-labelledby="customerDialogTitle">
+    <dialog id="posCustomerDialog" class="pos-recovery-dialog pos-list-dialog" aria-labelledby="customerDialogTitle">
         <div class="pos-dialog-head">
             <div>
                 <h3 id="customerDialogTitle">Customer</h3>
@@ -374,7 +397,7 @@
         </div>
     </dialog>
 
-    <dialog id="posCompletedDialog" class="pos-recovery-dialog" aria-labelledby="completedDialogTitle">
+    <dialog id="posCompletedDialog" class="pos-recovery-dialog pos-list-dialog" aria-labelledby="completedDialogTitle">
         <div class="pos-dialog-head">
             <div>
                 <h3 id="completedDialogTitle">Completed sales</h3>
@@ -386,7 +409,7 @@
         </div>
     </dialog>
 
-    <dialog id="posDraftDialog" class="pos-recovery-dialog" aria-labelledby="draftDialogTitle">
+    <dialog id="posDraftDialog" class="pos-recovery-dialog pos-list-dialog" aria-labelledby="draftDialogTitle">
         <div class="pos-dialog-head">
             <div>
                 <h3 id="draftDialogTitle">Saved orders</h3>
@@ -399,9 +422,17 @@
         </div>
     </dialog>
 
-    <footer class="app-footer">
-        <span>&copy; 2026 Minty</span>
-    </footer>
+    <dialog class="pos-recovery-dialog pos-confirm-dialog" id="posConfirmDialog" aria-labelledby="posConfirmTitle" aria-describedby="posConfirmMessage">
+        <form method="dialog">
+            <h3 id="posConfirmTitle"></h3>
+            <p id="posConfirmMessage"></p>
+            <div class="pos-confirm-actions">
+                <button class="btn btn-light-soft" value="" autofocus id="posConfirmCancel">Go back</button>
+                <button class="btn btn-primary-soft" value="confirm" id="posConfirmAccept"></button>
+            </div>
+        </form>
+    </dialog>
+
 
 </div>
 {% endblock content %}

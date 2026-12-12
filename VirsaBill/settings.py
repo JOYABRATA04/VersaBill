@@ -61,6 +61,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # Compresses HTML and JSON (static files are precompressed by WhiteNoise).
+    'django.middleware.gzip.GZipMiddleware',
     'main.admin_access.PlatformAdminHostMiddleware',
     'main.timing.BillingTimingMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -104,7 +106,8 @@ DATABASES = {
         'PASSWORD': env('DB_PASSWORD'),     # Your MySQL password
         'HOST': env('DB_HOST'),             # Set to database server IP if remote
         'PORT': env('DB_PORT'),                  # Default MySQL port
-        'CONN_MAX_AGE': env.int("DJANGO_DB_CONN_MAX_AGE", default=0),
+        # Reuse connections outside development; a new MySQL handshake per request is slow.
+        'CONN_MAX_AGE': env.int("DJANGO_DB_CONN_MAX_AGE", default=0 if DEBUG else 60),
         'CONN_HEALTH_CHECKS': True,
         'OPTIONS': {
             'connect_timeout': env.int("MINTY_DB_CONNECT_TIMEOUT", default=5),

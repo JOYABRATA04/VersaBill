@@ -91,6 +91,7 @@ def ingress_metadata(request, started_ns):
 
 class BillingTimingMiddleware:
     dynamic_routes = {
+        "invoice_print": "finance.invoice_print",
         "restaurant_advance": "kitchen.advance",
         "payment_settlement": "payment.settlement",
         "pos_receipt": "pos.receipt",
@@ -111,7 +112,7 @@ class BillingTimingMiddleware:
         is_contact_submit = request.path_info == "/contact/" and request.method == "POST"
         route = request.path_info
         if route.startswith(("/main/restaurant/kot/", "/main/payments/settlement/",
-                             "/main/pos/receipt/", "/main/orders/")) and route not in self.routes:
+                             "/main/pos/receipt/", "/main/orders/", "/main/invoices/")) and route not in self.routes:
             from django.urls import Resolver404, resolve
 
             try:

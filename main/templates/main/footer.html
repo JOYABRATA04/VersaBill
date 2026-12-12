@@ -28,19 +28,19 @@
 {% include 'main/printer_dialog.html' %}
 {% endif %}
 
-<script src="{% static 'assets/vendor/bootstrap/bootstrap.bundle.min.js' %}"{% if page_name == "orders" or page_name == "kitchen" %} defer{% endif %}>
+<script src="{% static 'assets/vendor/bootstrap/bootstrap.bundle.min.js' %}"{% if page_name == "orders" or page_name == "kitchen" or page_name == "pos" %} defer{% endif %}>
     </script>
-    <script src="{% static 'assets/js/app.js' %}"{% if page_name == "orders" or page_name == "kitchen" %} defer{% endif %}>
+    <script src="{% static 'assets/js/app.js' %}"{% if page_name == "orders" or page_name == "kitchen" or page_name == "pos" %} defer{% endif %}>
     </script>
     {% if page_name != "orders" and page_name != "kitchen" %}
-    <script src="{% static 'assets/js/pages.js' %}">
+    <script src="{% static 'assets/js/pages.js' %}"{% if page_name == "pos" %} defer{% endif %}>
     </script>
     {% endif %}
     {% if workspace_membership %}
-    <script src="{% static 'assets/js/pos-printing.js' %}"{% if page_name == "orders" or page_name == "kitchen" %} defer{% endif %}></script>
+    <script src="{% static 'assets/js/pos-printing.js' %}"{% if page_name == "orders" or page_name == "kitchen" or page_name == "pos" %} defer{% endif %}></script>
     {% endif %}
     {% if page_name == "pos" %}
-    <script src="{% static 'assets/js/pos.js' %}">
+    <script src="{% static 'assets/js/pos.js' %}" defer>
     </script>
     {% endif %}
 </body>

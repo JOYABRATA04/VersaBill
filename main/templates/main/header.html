@@ -7,16 +7,18 @@
     <meta content="width=device-width, initial-scale=1" name="viewport" />
     <meta content="#18392f" name="theme-color" />
     <title>
-        {% if page_name == 'orders' %}{% if detail_view %}Order {{ order.label }}{% else %}Orders{% endif %}{% elif page_name == 'kitchen' %}Kitchen{% else %}Dashboard{% endif %} &middot; Minty
+        {% if page_name == 'orders' and detail_view %}Order {{ order.label }}{% elif page_name == 'pos' %}POS{% else %}{{ request.resolver_match.url_name|default:'Workspace'|title }}{% endif %} &middot; Minty
     </title>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{% static 'assets/fonts/dm-sans-latin-wght-normal.woff2' %}">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{% static 'assets/fonts/manrope-latin-wght-normal.woff2' %}">
     <link href="{% static 'assets/vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet" />
     <link href="{% static 'assets/vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet" />
     <link href="{% static 'assets/css/global.css' %}" rel="stylesheet" />
-    {% if page_name == "pos" %}
-    <link rel="preload" as="fetch" crossorigin="anonymous" href="{% url 'main:pos_products' %}?outlet_id={{ pos_outlet.pk }}&amp;q=&amp;category=all&amp;page=1">
-    {% endif %}
     <link rel="icon" type="image/svg+xml" href="{% static 'assets/img/versabill-mark.svg' %}">
     <link rel="stylesheet" href="{% static 'assets/css/minty-brand.css' %}">
+    {% if page_name == "pos" %}
+    <link rel="stylesheet" href="{% static 'assets/css/pos.css' %}">
+    {% endif %}
 </head>
 
 <body data-page="{{ page_name|default:'index' }}">
@@ -347,7 +349,7 @@
         <main class="main-area">
             <header class="topbar">
                 <div class="topbar-left">
-                    <button class="icon-btn menu-toggle" id="sidebarToggle">
+                    <button class="icon-btn menu-toggle" id="sidebarToggle" aria-label="Toggle navigation">
                         <i class="bi bi-list">
                         </i>
                     </button>
@@ -358,11 +360,19 @@
                         <i class="bi bi-chevron-right">
                         </i>
                         <b>
-                            {% if page_name == 'orders' %}Orders{% else %}Dashboard{% endif %}
+                            {% if page_name == 'pos' %}POS{% else %}{{ request.resolver_match.url_name|default:'Workspace'|title }}{% endif %}
                         </b>
                     </div>
                 </div>
                 <div class="topbar-right">
+                    {% if workspace_membership %}
+                    <button type="button" class="icon-btn" id="posConnectPrinter"
+                            aria-haspopup="dialog" aria-controls="workspacePrinterDialog" data-state="disconnected"
+                            title="Printer not connected">
+                        <i class="bi bi-printer" data-printer-icon aria-hidden="true"></i>
+                        <span class="visually-hidden" data-printer-label>Connect Printer</span>
+                    </button>
+                    {% endif %}
                     <div class="top-date">
                         <i class="bi bi-calendar3">
                         </i>
@@ -446,7 +456,7 @@
                     </a>{% endif %}
                     {% if workspace_nav.orders %}<a class="quick-link{% if page_name == 'orders' %} active{% endif %}"
                         href="{% url 'main:orders' %}" {% if request.resolver_match.url_name == 'orders' %}
-                        aria-current="page" {% endif %}">
+                        aria-current="page" {% endif %}>
                         <i class="bi bi-receipt">
                         </i>
                         <span>
@@ -472,11 +482,5 @@
                         </span>
                     </a>{% endif %}
                 </div>
-                <button type="button" class="quick-link quick-printer" id="posConnectPrinter"
-                        aria-haspopup="dialog" aria-controls="workspacePrinterDialog" data-state="disconnected"
-                        title="Printer not connected">
-                    <i class="bi bi-printer" data-printer-icon aria-hidden="true"></i>
-                    <span data-printer-label>Connect printer</span>
-                </button>
             </nav>
             {% endif %}

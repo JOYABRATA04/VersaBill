@@ -387,16 +387,16 @@
   async function printThermal(job, automatic, show = (message, phase) => showReceiptStatus(job, message, phase)) {
     if (restoringConnection) await restoringConnection;
     if (busy) {
-      show('Printer busy. Use Print via Bluetooth when it is available.');
+      show('Printer busy. Use Print via Bluetooth when it is available.', 'error');
       return;
     }
     await withPrinter(error => {
       const message = job.thermalAttempted
         ? 'Check the printer before reprinting. Minty could not confirm whether paper came out.'
         : error;
-      show(message);
+      show(message, 'error');
     }, async () => {
-      show('Preparing receipt for Bluetooth printing…');
+      show('Preparing receipt for Bluetooth printing…', 'sending');
       const printer = await savedPrinter();
       const sheet = await receiptSheet(job.receipt_url, job.paper_size);
       const bands = await rasterize(sheet, job.paper_size);
@@ -412,7 +412,7 @@
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        show(error.error || 'Minty could not authorise printing. Open the saved receipt to check its status.');
+        show(error.error || 'Minty could not authorise printing. Open the saved receipt to check its status.', 'error');
         return;
       }
       const {copies, duplicate, dispatch} = await response.json();
@@ -444,11 +444,11 @@
 
   function printInBrowser(job) {
     if (browserJob) {
-      showReceiptStatus(job, 'A browser print request is already open. Use View / print receipt.');
+      showReceiptStatus(job, 'A browser print request is already open. Use View / print receipt.', 'error');
       return;
     }
     const url = new URL(job.receipt_url, location.href);
-    showReceiptStatus(job, 'Opening the system print dialog…');
+    showReceiptStatus(job, 'Opening the system print dialog…', 'sending');
     url.searchParams.set('auto', '1');
     url.searchParams.set('embedded', '1');
     const frame = document.createElement('iframe');
@@ -467,16 +467,16 @@
       if (event.data.state === 'opened') {
         clearTimeout(timeout);
         timeout = setTimeout(cleanup, 180000);
-        showReceiptStatus(job, 'Print requested. Check your printer or the browser print dialog.');
+        showReceiptStatus(job, 'Print requested. Check your printer or the browser print dialog.', 'sent');
       } else if (event.data.state === 'closed') {
         cleanup();
       } else if (event.data.state === 'skipped') {
-        showReceiptStatus(job, 'Automatic printing was skipped. Open the saved receipt to check its status.');
+        showReceiptStatus(job, 'Automatic printing was skipped. Open the saved receipt to check its status.', 'error');
         cleanup();
       }
     };
     let timeout = setTimeout(() => {
-      showReceiptStatus(job, 'The browser did not open printing. Use View / print receipt.');
+      showReceiptStatus(job, 'The browser did not open printing. Use View / print receipt.', 'error');
       cleanup();
     }, 20000);
     browserJob = frame;

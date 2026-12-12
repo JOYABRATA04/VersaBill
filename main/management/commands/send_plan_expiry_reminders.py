@@ -50,7 +50,7 @@ class Command(BaseCommand):
         eligible = SubscriptionMaster.objects.filter(
             pk=Subquery(current.values("pk")[:1]),
             organisation__is_active=True,
-            ends_at__gte=start if options["dry_run"] else now,
+            ends_at__gte=start,
             ends_at__lt=end,
         ).exclude(expiry_reminder_for=F("ends_at"))
 

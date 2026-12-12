@@ -12,6 +12,7 @@
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const cart = new Map();
   const state = { mode: 'Walk-in', customer: null, draftId: null, draftVersion: "", orderNote: '', couponCode: '', quote: null, tableId: '' };
+  let offersAvailable = root.dataset.hasOffers === 'true';
   const QUOTE_DELAY = 90;
   const AUTOSAVE_DELAY = 650;
   let quoteVersion = 0;
@@ -80,6 +81,7 @@
       if (version !== quoteVersion) return;
       if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to calculate the bill.');
       quotePending = false;
+      offersAvailable = result.offers !== false;
       state.quote = displayedQuote = result;
       for (const line of result.lines || []) {
         const item = cart.get(String(line.item_id));
@@ -103,6 +105,18 @@
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  const confirmDialog = $('#posConfirmDialog');
+  function ask(title, message, acceptLabel) {
+    if (confirmDialog.open) return Promise.resolve(false);
+    $('#posConfirmTitle').textContent = title;
+    $('#posConfirmMessage').textContent = message;
+    $('#posConfirmAccept').textContent = acceptLabel;
+    confirmDialog.returnValue = '';
+    confirmDialog.showModal();
+    return new Promise(resolve => confirmDialog.addEventListener('close',
+      () => resolve(confirmDialog.returnValue === 'confirm'), {once:true}));
   }
 
   const emptyCart = nodes.cart.querySelector('.empty-cart');
@@ -196,6 +210,11 @@
   }
 
   function renderBillOffer(totals) {
+    // Offers only exist while a coupon can be redeemed; an already applied
+    // code stays visible so the cashier can remove it.
+    const showOffers = offersAvailable || Boolean(state.couponCode);
+    billOffer.hidden = !showOffers;
+    $('#billCouponForm').hidden = !showOffers;
     // Keep the current offer in place during a reprice, but wait for a fresh
     // quote before allowing its action again.
     if (quotePending) {
@@ -283,6 +302,7 @@
   let category = 'all', page = 1, layout = root.dataset.defaultLayout || 'grid';
   let searchVersion = 0, searchTimer, searchController, scanBusy = false, identifierMode = false, editId = null;
   let productSearchKey = null, catalogueLoadedAt = 0;
+  let initialProducts = JSON.parse($('#posInitialProducts')?.textContent || 'null');
   const currentProductSearchKey = () => JSON.stringify([category, search.value.trim()]);
   const identifierForm = $('#identifierForm');
   const notify = (message, tone='warning') => window.VersaBill?.toast(message, tone);
@@ -356,11 +376,16 @@
     setText(productStatus, '');
     const nextPage = append ? page + 1 : 1;
     try {
-      const url = new URL(root.dataset.productsUrl, location.href);
-      url.search = new URLSearchParams({outlet_id:root.dataset.outletId,q:search.value.trim(),category,page:String(nextPage)});
-      const response=await fetch(url,{signal:controller.signal,headers:{Accept:'application/json'}});
-      const data=await response.json(); if(version!==searchVersion)return;
-      if(!response.ok||!data.ok)throw new Error(data.error||'Unable to load products.');
+      let data = initialProducts;
+      initialProducts = null;
+      const embedded = Boolean(data);
+      if (!embedded) {
+        const url = new URL(root.dataset.productsUrl, location.href);
+        url.search = new URLSearchParams({outlet_id:root.dataset.outletId,q:search.value.trim(),category,page:String(nextPage)});
+        const response=await fetch(url,{signal:controller.signal,headers:{Accept:'application/json'}});
+        data=await response.json(); if(version!==searchVersion)return;
+        if(!response.ok||!data.ok)throw new Error(data.error||'Unable to load products.');
+      }
       const cards = document.createDocumentFragment();
       if (!append) { productMap.clear(); productCards.clear(); }
       for (const product of data.items) {
@@ -378,7 +403,7 @@
       if (append) grid.append(cards);
       else {
         grid.replaceChildren(cards);
-        if (!motion.matches && grid.childElementCount) {
+        if (!embedded && !motion.matches && grid.childElementCount) {
           grid.animate?.([{opacity: .83}, {opacity: 1}], {duration: 150, easing: 'ease-out'});
         }
       }
@@ -645,11 +670,16 @@
   });
 
   // Clear order (the shared app.js leaves this action to the POS module).
-  document.addEventListener('click', event => {
+  document.addEventListener('click', async event => {
     const clear = event.target.closest('[data-demo-action="clear-cart"]');
     if (!clear) return;
     if (!cart.size) return window.VersaBill?.toast('Your ticket is already empty.', 'warning');
-    if (saving || pendingPayment || !window.confirm('Clear this bill?')) return;
+    if (saving || pendingPayment) return;
+    const epoch = ticketEpoch;
+    clearTimeout(autoTimer);
+    if (!await ask('Clear this bill?', 'All items will be removed from the current bill.', 'Clear bill')) return scheduleAutoSave();
+    if (epoch !== ticketEpoch || pendingPayment) return;
+    if (saving) return notify('The draft is saving. Try clearing again.');
     cart.clear();
     discardEmptyDraft();
   });
@@ -866,7 +896,8 @@
         notify('The local draft changed. Check the latest saved draft again.');
         return;
       }
-      if(!window.confirm('Replace unsaved edits with the latest saved version?'))return;
+      if(!await ask('Load the saved version?','Your unsaved edits will be replaced.','Replace edits'))return;
+      if(!stillCurrent() || draftSignature()!==localSignature)return;
       applyRecoveredDraft(order);
     }catch(error){
       if(!stillCurrent())return;
@@ -885,7 +916,7 @@
     }
   });
 
-  async function listDrafts(){const host=$('#draftResults');host.textContent='Loading…';try{const data=await request(root.dataset.draftsUrl);host.replaceChildren();for(const o of data.orders){const row=document.createElement('div');row.className='pos-recovery-row';const label=document.createElement('span');label.textContent=`${o.order_number} · ${o.business_date||"Previous sale"} · ${o.customer} · ${o.currency} ${o.total}`;const b=document.createElement('button');b.type='button';b.className='btn btn-primary-soft';b.textContent='Recover';b.onclick=async()=>{if(cart.size)return notify('Save and hold or clear the current ticket first.');b.disabled=true;const epoch=ticketEpoch;try{const r=await request(root.dataset.recoverUrl,null,{id:o.id});const t=r.order;if(cart.size||epoch!==ticketEpoch||t.id!==o.id)return;applyRecoveredDraft(t);draftDialog.close();}catch(e){notify(e.message);}finally{b.disabled=false;}};const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-light-soft';cancel.textContent='Cancel order';cancel.onclick=async()=>{if(!confirm('Cancel this saved order?'))return;cancel.disabled=true;try{await request(root.dataset.cancelDraftUrl,{id:o.id,version:o.version});await listDrafts();}catch(e){notify(e.message);cancel.disabled=false;}};row.append(label,b,cancel);host.append(row);}if(!data.orders.length)host.textContent='No saved orders.';}catch(e){host.textContent=e.message;}}
+  async function listDrafts(){const host=$('#draftResults');host.textContent='Loading…';try{const data=await request(root.dataset.draftsUrl);host.replaceChildren();for(const o of data.orders){const row=document.createElement('div');row.className='pos-recovery-row';const label=document.createElement('span');label.textContent=`${o.order_number} · ${o.business_date||"Previous sale"} · ${o.customer} · ${o.currency} ${o.total}`;const b=document.createElement('button');b.type='button';b.className='btn btn-primary-soft';b.textContent='Recover';b.onclick=async()=>{if(cart.size)return notify('Save and hold or clear the current ticket first.');b.disabled=true;const epoch=ticketEpoch;try{const r=await request(root.dataset.recoverUrl,null,{id:o.id});const t=r.order;if(cart.size||epoch!==ticketEpoch||t.id!==o.id)return;applyRecoveredDraft(t);draftDialog.close();}catch(e){notify(e.message);}finally{b.disabled=false;}};const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-light-soft';cancel.textContent='Cancel order';cancel.onclick=async()=>{if(!await ask('Cancel this saved order?',`Order ${o.order_number} will be cancelled.`,'Cancel order'))return;cancel.disabled=true;try{await request(root.dataset.cancelDraftUrl,{id:o.id,version:o.version});await listDrafts();}catch(e){notify(e.message);cancel.disabled=false;}};row.append(label,b,cancel);host.append(row);}if(!data.orders.length)host.textContent='No saved orders.';}catch(e){host.textContent=e.message;}}
   $('#resumeTicket').onclick=()=>{draftDialog.showModal();listDrafts();};
   function removeCartItem(id) {
     cart.delete(id);
@@ -934,6 +965,8 @@
   const saleSuccessMark = $('#saleSuccessMark');
   const saleSuccessOrder = $('#saleSuccessOrder');
   const saleSuccessFooter = $('#saleSuccessFooter');
+  const saleConfetti = $('#saleConfetti');
+  const soundToggle = $('#saleSoundToggle');
   const recordedSaleLink = $('#recordedSaleLink'), acknowledgeCheckout = $('#acknowledgeCheckout');
   let terminalCheckout = false;
   const storageKey = `versabill:checkout:${root.dataset.organisationId}:${root.dataset.outletId}:${root.dataset.cashierId}`;
@@ -1126,6 +1159,108 @@
   }
   payButtons.forEach(b=>b.addEventListener('click',()=>addPayment(b)));
   $('#localSupplyConfirmed').addEventListener('change',updatePayments);
+  /* Sale-complete feedback: a synthesized chime (no audio files) and a small confetti burst. */
+  const saleSound = (() => {
+    const key = 'versabill:pos-sale-sound';
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    let audio = null, enabled = true;
+    try { enabled = localStorage.getItem(key) !== 'off'; } catch {}
+    const context = () => {
+      if (!AudioCtor) return null;
+      try { audio ||= new AudioCtor(); } catch { return null; }
+      return audio;
+    };
+    // Browsers only start audio after a click or tap, so warm it up on the way to "Complete sale".
+    const unlock = () => {
+      const c = context();
+      if (c && c.state === 'suspended') c.resume().catch(() => {});
+    };
+    const tone = (c, out, type, freq, at, length, peak) => {
+      const osc = c.createOscillator(), gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, at);
+      gain.gain.setValueAtTime(.0001, at);
+      gain.gain.exponentialRampToValueAtTime(peak, at + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, at + length);
+      osc.connect(gain).connect(out);
+      osc.start(at);
+      osc.stop(at + length + .05);
+    };
+    const schedule = c => {
+      const out = c.createGain();
+      out.gain.value = .55;
+      out.connect(c.destination);
+      const t = c.currentTime + .02;
+      // Soft thump for body, then a bright coin clink.
+      tone(c, out, 'sine', 196, t, .22, .35);
+      const length = Math.floor(c.sampleRate * .06);
+      const buffer = c.createBuffer(1, length, c.sampleRate), data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+      const clink = c.createBufferSource(), clinkFilter = c.createBiquadFilter(), clinkGain = c.createGain();
+      clink.buffer = buffer;
+      clinkFilter.type = 'highpass';
+      clinkFilter.frequency.value = 5200;
+      clinkGain.gain.value = .22;
+      clink.connect(clinkFilter).connect(clinkGain).connect(out);
+      clink.start(t);
+      // Rising C-major arpeggio (C5 E5 G5 C6) that rings out on the last note.
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const at = t + .04 + i * .085, last = i === 3;
+        const ring = last ? 1.1 : .5;
+        tone(c, out, 'sine', freq, at, ring, last ? .42 : .3);
+        tone(c, out, 'triangle', freq * 2, at, ring * .7, .08);
+        if (last) tone(c, out, 'sine', freq * 1.5, at + .01, .8, .08);
+      });
+    };
+    return {
+      unlock,
+      play() {
+        if (!enabled) return;
+        const c = context();
+        if (!c) return;
+        if (c.state === 'running') schedule(c);
+        else c.resume().then(() => schedule(c)).catch(() => {});
+      },
+      get enabled() { return enabled; },
+      set enabled(value) {
+        enabled = Boolean(value);
+        try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch {}
+      },
+    };
+  })();
+  document.addEventListener('pointerdown', saleSound.unlock, { once: true, capture: true });
+  complete.addEventListener('click', saleSound.unlock);
+  function renderSoundToggle() {
+    const on = saleSound.enabled;
+    soundToggle.setAttribute('aria-pressed', String(on));
+    soundToggle.setAttribute('aria-label', on ? 'Sale sound on' : 'Sale sound off');
+    soundToggle.title = on ? 'Sale sound on' : 'Sale sound off';
+    soundToggle.firstElementChild.className = on ? 'bi bi-volume-up-fill' : 'bi bi-volume-mute-fill';
+  }
+  soundToggle.addEventListener('click', () => {
+    saleSound.enabled = !saleSound.enabled;
+    renderSoundToggle();
+    if (saleSound.enabled) { saleSound.unlock(); saleSound.play(); }
+  });
+  renderSoundToggle();
+  function burstConfetti() {
+    saleConfetti.replaceChildren();
+    if (motion.matches) return;
+    const colors = ['#d9f477', '#ffffff', '#e7eee8', '#9bd7a8', '#f3c969'];
+    const pieces = [];
+    for (let i = 0; i < 26; i += 1) {
+      const angle = (Math.PI * 2 * i) / 26 + Math.random() * .5;
+      const distance = 70 + Math.random() * 90;
+      const piece = document.createElement('i');
+      const wide = Math.random() > .5;
+      piece.style.cssText = `--dx:${Math.round(Math.cos(angle) * distance * 1.5)}px;--dy:${Math.round(Math.sin(angle) * distance * .8 - 24)}px;` +
+        `--r:${Math.round((Math.random() - .5) * 720)}deg;--w:${wide ? 9 : 6}px;--h:${wide ? 5 : 9}px;` +
+        `--c:${colors[i % colors.length]};--t:${(.95 + Math.random() * .5).toFixed(2)}s;--d:${(.12 + Math.random() * .12).toFixed(2)}s`;
+      pieces.push(piece);
+    }
+    saleConfetti.append(...pieces);
+    setTimeout(() => saleConfetti.replaceChildren(), 1900);
+  }
   function showCheckout() {
     if (checkout.open) return;
     showCheckoutResult(false);
@@ -1137,8 +1272,7 @@
   function showCheckoutResult(success) {
     checkoutForm.forEach(section => { section.hidden = success; });
     saleSuccess.hidden = !success;
-    saleSuccessMark.hidden = !success;
-    saleSuccessOrder.hidden = !success;
+    soundToggle.hidden = !success;
     saleSuccessFooter.hidden = !success;
     checkout.classList.toggle('is-sale-recorded', success);
     setText(checkoutTitle, success ? 'Sale recorded' : 'Take payment');
@@ -1164,7 +1298,7 @@
     nodes.checkoutAmount.textContent = Number.isSafeInteger(due) ? money(due / 100) : '—';
     rows = [];
     $('#localSupplyConfirmed').checked = false;
-    payStatus.textContent = issue;
+    payStatus.textContent = saving ? '' : issue;
     if (!issue && due > 0 && availablePayButtons.length) addPayment(availablePayButtons[0]);
     else renderPayments();
     showCheckout();
@@ -1179,8 +1313,9 @@
     recordedSaleLink.hidden=true;
     acknowledgeCheckout.hidden=true;
   }
-  acknowledgeCheckout.addEventListener('click',()=>{
-    if(!terminalCheckout || !window.confirm('Has the payment been reconciled? Close this checkout only after reviewing the money received.'))return;
+  acknowledgeCheckout.addEventListener('click',async()=>{
+    if(!terminalCheckout || !await ask('Has the payment been reconciled?','Close this checkout only after reviewing the money received.','Yes, close it'))return;
+    if(!terminalCheckout)return;
     clearPending();
     resetTicket();
     closeCheckout();
@@ -1210,6 +1345,8 @@
     setText($('#saleSuccessTotal'), money(Number(result.total)));
     setText($('#saleSuccessChange'), money(Number(result.change)));
     showCheckoutResult(true);
+    saleSound.play();
+    burstConfetti();
     window.mintyPosPrinting?.afterCheckout(result);
   }
   function reviewCheckout(result) {

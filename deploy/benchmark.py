@@ -2,9 +2,11 @@
 import argparse
 import json
 import os
+import resource
+import sys
 from pathlib import Path
 from statistics import median
-from time import perf_counter
+from time import perf_counter, process_time
 from uuid import uuid4
 
 import django
@@ -12,13 +14,15 @@ import django
 
 def run(samples, browser_session):
     from datetime import timedelta
+    from io import StringIO
+    from types import SimpleNamespace
     from decimal import Decimal
 
     from django.conf import settings
     from django.core.management import call_command
     from django.db import connection
     from django.test import Client
-    from django.test.utils import CaptureQueriesContext
+    from django.test.utils import CaptureQueriesContext, override_settings
     from django.urls import reverse
     from django.utils import timezone
 
@@ -97,26 +101,59 @@ def run(samples, browser_session):
         counts = []
         durations = []
         sizes = []
+        sql_durations = []
+        txn_durations = []
+        cpu_durations = []
+
+        def measure_sql(execute, sql, params, many, context):
+            started = perf_counter()
+            try:
+                return execute(sql, params, many, context)
+            finally:
+                db_elapsed.append((perf_counter() - started) * 1000)
         for index in range(samples + 3):
             state = prepare()
-            with CaptureQueriesContext(connection) as captured:
+            db_elapsed = []
+            with CaptureQueriesContext(connection) as captured, connection.execute_wrapper(measure_sql):
                 started = perf_counter()
+                cpu_started = process_time()
                 response = operation(state)
                 elapsed = (perf_counter() - started) * 1000
+                cpu_elapsed = (process_time() - cpu_started) * 1000
             if response.status_code != status:
                 raise RuntimeError(f"{label}: expected {status}, observed {response.status_code}")
             if index >= 3:
                 counts.append(len(captured))
                 sizes.append(len(response.content))
                 durations.append(elapsed)
+                sql_durations.append(sum(db_elapsed))
+                cpu_durations.append(cpu_elapsed)
+                timing = getattr(response.wsgi_request, "billing_timing", None)
+                if timing and timing.transaction_count:
+                    txn_durations.append(timing.transaction_seconds * 1000)
         durations.sort()
-        p95 = durations[(95 * len(durations) + 99) // 100 - 1]
+        def percentile(percent):
+            return durations[(percent * len(durations) + 99) // 100 - 1]
         print(json.dumps({
             "route": label, "n": samples, "sql_median": median(counts), "bytes_median": median(sizes),
-            "p50_ms": round(median(durations), 2), "p95_ms": round(p95, 2),
+            "p50_ms": round(median(durations), 2), "p95_ms": round(percentile(95), 2),
+            "p99_ms": round(percentile(99), 2),
+            "sql_p50_ms": round(median(sql_durations), 2),
+            "cpu_p50_ms": round(median(cpu_durations), 2),
+            "transaction_p50_ms": round(median(txn_durations), 2) if txn_durations else None,
         }))
 
     profile("Auth", lambda _: Client().get(reverse("main:auth")))
+    otp_counter = iter(range(1, samples + 4))
+
+    def request_test_otp(_):
+        index = next(otp_counter)
+        return Client().post(reverse("main:request_otp"), {
+            "email": f"bench-{index}@example.test", "consent": True,
+        }, content_type="application/json", REMOTE_ADDR=f"192.0.2.{index}")
+
+    with override_settings(EMAIL_OTP_HOURLY_LIMIT=samples + 3):
+        profile("OTP request (locmem)", request_test_otp)
     profile("POS shell", lambda _: get("pos"))
     profile("Catalogue", lambda _: get("pos_products", {"outlet_id": outlet.pk}))
     profile("Orders", lambda _: get("orders"))
@@ -147,6 +184,32 @@ def run(samples, browser_session):
         return payload
 
     profile("Checkout replay", lambda cash: post("pos_checkout", cash), prepare=completed_payload)
+    profile("Invoices", lambda _: get("invoices"))
+    profile("Payments", lambda _: get("payments"))
+    profile("Recover draft", lambda draft: get("pos_recover", {
+        "id": draft["id"], "outlet_id": outlet.pk,
+    }), prepare=prepared_draft)
+
+
+    platform = models.PlatformSettingMaster.get_settings()
+    platform.welcome_email_enabled = True
+    platform.expiry_reminder_enabled = False
+    platform.save(update_fields=["welcome_email_enabled", "expiry_reminder_enabled"])
+
+    def worker_cycle(_):
+        call_command("run_platform_email_worker", once=True, stdout=StringIO(), stderr=StringIO())
+        return SimpleNamespace(status_code=200, content=b"", wsgi_request=None)
+
+    def enqueue_welcome():
+        models.OrganisationMaster.objects.create(
+            name="Synthetic mail recipient", pending_welcome_email="welcome@example.test",
+        )
+
+    profile("Worker idle", worker_cycle)
+    profile("Worker welcome (locmem)", worker_cycle, prepare=enqueue_welcome)
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    print(json.dumps({"peak_process_rss_bytes": rss * (1 if sys.platform == "darwin" else 1024)}),
+          file=sys.stderr)
 
 
 if __name__ == "__main__":

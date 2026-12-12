@@ -386,73 +386,190 @@
 .pos-page .pos-quick-fields input { width:100%; }
 .pos-page .pos-quick-customer > .btn { width:100%; }
 .pos-page .pos-checkout-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.pos-page .pos-success-icon {
-  display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 12px;
-  background: var(--pine-100); color: var(--pine-900);
+/* ---------- Sale recorded ---------- */
+.pos-page .pos-header-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.pos-page .pos-sound-toggle {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px;
+  background: var(--pine-50); color: var(--pine-900); font-size: 18px; cursor: pointer;
+  transition: background-color .15s ease, transform .15s ease;
 }
-.pos-page .pos-success-icon::before {
-  content: ""; width: 10px; height: 17px; border: solid currentColor; border-width: 0 2px 2px 0;
-  transform: translateY(-2px) rotate(45deg);
+.pos-page .pos-sound-toggle:hover { background: var(--pine-100); }
+.pos-page .pos-sound-toggle:active { transform: scale(.94); }
+.pos-page .pos-sound-toggle[aria-pressed="false"] { color: var(--ink-soft); }
+.pos-page .pos-sound-toggle[hidden] { display: none; }
+
+.pos-page .pos-checkout-modal.is-sale-recorded .modal-header {
+  border-bottom: 0; background: var(--pine-950); padding-block: 10px 0;
+}
+.pos-page .pos-checkout-modal.is-sale-recorded .pos-checkout-heading {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .pos-page .pos-checkout-modal.is-sale-recorded .modal-title:focus { outline: none; }
-.pos-page .pos-success-order { margin: 3px 0 0; color: var(--ink-soft); font-size: 13px; overflow-wrap: anywhere; }
-.pos-page .pos-success { display: grid; align-content: start; gap: 12px; }
-.pos-page .pos-success-totals {
-  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); margin: 0;
-  padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px;
-  background: var(--pine-50); color: var(--pine-950);
+.pos-page .pos-checkout-modal.is-sale-recorded .modal-header .btn-close { margin-inline-start: auto; }
+.pos-page .pos-checkout-modal.is-sale-recorded .modal-header .pos-header-actions { margin-inline-start: auto; }
+
+.pos-page .pos-checkout-modal .modal-body.pos-success { display: block; padding: 0; overflow: auto; }
+.pos-page .pos-success-hero {
+  position: relative; display: grid; justify-items: center; gap: 6px; overflow: hidden;
+  padding: 14px 20px 34px; text-align: center; color: #fff;
+  background:
+    radial-gradient(90% 80% at 50% 55%, #315b4966 0, transparent 70%),
+    linear-gradient(var(--pine-950), var(--pine-900));
 }
-.pos-page .pos-success-totals > div + div { text-align: end; padding-inline-start: 10px; }
+.pos-page .pos-success-badge { position: relative; width: 84px; height: 84px; }
+.pos-page .pos-success-badge svg { position: relative; width: 100%; height: 100%; overflow: visible; }
+.pos-page .pos-success-badge::before {
+  content: ""; position: absolute; inset: 6px; border-radius: 50%;
+  background: var(--citron); box-shadow: 0 8px 26px #d9f47755;
+  animation: pos-badge-pop .55s cubic-bezier(.2,1.5,.4,1) both;
+}
+.pos-page .pos-success-ring { fill: none; stroke: var(--pine-950); stroke-width: 0; }
+.pos-page .pos-success-tick {
+  fill: none; stroke: var(--pine-950); stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 34; stroke-dashoffset: 0;
+  animation: pos-tick-draw .38s .32s cubic-bezier(.5,0,.2,1) both;
+}
+.pos-page .pos-success-pulse {
+  position: absolute; inset: 6px; border-radius: 50%; border: 2px solid var(--citron); opacity: 0;
+  animation: pos-badge-pulse 1.5s .25s ease-out 2;
+}
+@keyframes pos-badge-pop { 0% { transform: scale(.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes pos-tick-draw { from { stroke-dashoffset: 34; } to { stroke-dashoffset: 0; } }
+@keyframes pos-badge-pulse { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.75); opacity: 0; } }
+
+.pos-page .pos-success-kicker {
+  margin: 10px 0 0; font: 800 clamp(22px, 5vw, 27px)/1.15 Manrope, sans-serif; letter-spacing: -.01em;
+  animation: pos-rise .45s .3s ease-out both;
+}
+.pos-page .pos-success-order {
+  margin: 0; padding: 4px 12px; border-radius: 999px; font: 700 12.5px/1.4 Manrope, sans-serif;
+  color: var(--pine-950); background: #ffffffe6; overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums; animation: pos-rise .45s .4s ease-out both;
+}
+.pos-page .pos-success-order:empty { display: none; }
+@keyframes pos-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.pos-page .pos-confetti { position: absolute; left: 50%; top: 56px; width: 0; height: 0; pointer-events: none; }
+.pos-page .pos-confetti i {
+  position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); border-radius: 2px; background: var(--c);
+  opacity: 0; animation: pos-confetti var(--t) cubic-bezier(.12,.75,.3,1) var(--d) forwards;
+}
+@keyframes pos-confetti {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(.4) rotate(0); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 46px)) scale(1) rotate(var(--r)); }
+}
+
+.pos-page .pos-success-main {
+  position: relative; display: grid; gap: 12px; padding: 0 16px 14px; margin-top: -20px;
+}
+.pos-page .pos-success-totals {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1px; margin: 0; overflow: hidden;
+  border: 1px solid var(--line-strong); border-radius: 14px; background: var(--line-strong);
+  box-shadow: 0 10px 24px #11271f1f; animation: pos-rise .5s .45s ease-out both;
+}
+.pos-page .pos-success-totals > div { padding: 12px 16px; background: #fff; min-width: 0; }
+.pos-page .pos-success-totals > div + div { text-align: end; background: color-mix(in srgb, var(--citron) 24%, #fff); }
 .pos-page .pos-success-totals dt {
-  color: var(--ink-soft); font-size: 12px; font-weight: 650;
+  color: var(--ink-soft); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
 }
 .pos-page .pos-success-totals dd {
-  margin: 3px 0 0; font: 800 clamp(20px, 4.5vw, 29px)/1.15 Manrope, sans-serif;
+  margin: 4px 0 0; color: var(--pine-950); font: 800 clamp(22px, 5.2vw, 30px)/1.1 Manrope, sans-serif;
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
-.pos-page .pos-success-totals > div + div dd { font-size: 18px; }
+.pos-page .pos-success-totals > div + div dd { font-size: clamp(18px, 4.4vw, 22px); }
+
+/* Receipt printing */
 .pos-page .pos-receipt-print {
-  display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 12px;
-  min-height: 64px; padding: 3px 9px; border: 1px solid var(--line);
-  border-radius: 10px; color: var(--ink-soft);
-  text-align: start; font-size: 12px; line-height: 1.4;
+  display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 16px;
+  padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 14px;
+  background: var(--pine-50); color: var(--ink-soft); font-size: 13px; line-height: 1.45;
+  animation: pos-rise .35s ease-out both;
 }
-.pos-page .pos-receipt-print p { margin: 0; overflow-wrap: anywhere; }
-.pos-page .pos-receipt-printer {
-  position: relative; width: 56px; height: 56px; border-radius: 10px; background: var(--pine-100);
+.pos-page .pos-receipt-print[hidden] { display: none; }
+.pos-page .pos-receipt-copy { display: grid; gap: 3px; min-width: 0; }
+.pos-page .pos-receipt-copy p { margin: 0; overflow-wrap: anywhere; }
+.pos-page .pos-receipt-title { font: 800 14px/1.3 Manrope, sans-serif; color: var(--pine-950); }
+.pos-page .pos-receipt-print[data-phase="idle"] .pos-receipt-title::before { content: "Receipt"; }
+.pos-page .pos-receipt-print[data-phase="sending"] .pos-receipt-title::before { content: "Printing receipt\2026"; }
+.pos-page .pos-receipt-print[data-phase="sent"] .pos-receipt-title::before { content: "Receipt printed"; color: var(--pine-700); }
+.pos-page .pos-receipt-print[data-phase="error"] .pos-receipt-title::before { content: "Printing needs attention"; color: #a23b2c; }
+.pos-page .pos-receipt-progress {
+  display: none; position: relative; height: 4px; margin-top: 6px; overflow: hidden; border-radius: 4px; background: var(--line-strong);
 }
-.pos-page .pos-receipt-printer-body {
-  position: absolute; inset: 8px 7px auto; height: 24px; border-radius: 6px;
-  background: var(--pine-900); box-shadow: inset 0 4px var(--pine-700);
+.pos-page .pos-receipt-progress::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 38%; border-radius: 4px; background: var(--pine-700);
+  animation: pos-progress 1.15s ease-in-out infinite;
 }
-.pos-page .pos-receipt-printer-body::before {
-  content: ""; position: absolute; inset: auto 6px 4px; height: 4px; border-radius: 3px; background: var(--pine-950);
+.pos-page .pos-receipt-print[data-phase="sending"] .pos-receipt-progress { display: block; }
+@keyframes pos-progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(270%); } }
+
+.pos-page .pos-printer-scene { position: relative; width: 112px; height: 120px; }
+.pos-page .pos-printer {
+  position: absolute; inset: 0 0 auto; height: 42px; z-index: 3; border-radius: 12px;
+  background: linear-gradient(var(--pine-700), var(--pine-900));
+  box-shadow: 0 8px 16px #11271f40, inset 0 1px #ffffff3d;
 }
-.pos-page .pos-receipt-printer-body::after {
-  content: ""; position: absolute; inset: 9px 7px auto auto; width: 4px; height: 4px;
-  border-radius: 50%; background: var(--pine-100);
+.pos-page .pos-printer::before {
+  content: ""; position: absolute; left: 12px; top: 11px; width: 34px; height: 4px; border-radius: 3px;
+  background: #ffffff59; box-shadow: 0 8px 0 -0px #ffffff26;
 }
-.pos-page .pos-receipt-feed { position: absolute; inset: 27px 17px 2px; overflow: hidden; }
-.pos-page .pos-receipt-feed > span {
-  display: block; height: 24px; border: 1px solid var(--line-strong); border-radius: 0 0 3px 3px;
+.pos-page .pos-printer-led {
+  position: absolute; right: 13px; top: 10px; width: 8px; height: 8px; border-radius: 50%;
+  background: #8ea599; transition: background-color .2s ease, box-shadow .2s ease;
+}
+.pos-page .pos-printer-slot {
+  position: absolute; left: 9px; right: 9px; top: 33px; height: 7px; z-index: 4; border-radius: 4px;
+  background: var(--pine-950); box-shadow: inset 0 2px 3px #000000a6;
+}
+.pos-page .pos-paper-window { position: absolute; left: 6px; right: 6px; top: 36px; bottom: 0; z-index: 2; overflow: hidden; }
+.pos-page .pos-paper-window::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 12px; z-index: 2;
+  background: linear-gradient(#11271f4d, transparent); pointer-events: none;
+}
+.pos-page .pos-feed, .pos-page .pos-ticket { position: absolute; left: 10px; right: 10px; display: none; }
+.pos-page .pos-feed {
+  top: -16px; height: calc(100% + 16px); display: block; visibility: hidden;
   background:
-    linear-gradient(var(--pine-700), var(--pine-700)) center 6px / 12px 2px no-repeat,
-    linear-gradient(var(--pine-100), var(--pine-100)) center 11px / 12px 2px no-repeat,
-    linear-gradient(var(--pine-100), var(--pine-100)) center 16px / 8px 2px no-repeat, white;
+    repeating-linear-gradient(to bottom, transparent 0 6px, #c4cec6 6px 9px, transparent 9px 16px) 7px 0 / 30px 100% no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 6px, #94a79b 6px 9px, transparent 9px 16px) calc(100% - 7px) 0 / 14px 100% no-repeat,
+    #fff;
+  -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent);
+  filter: drop-shadow(0 1px 1px #11271f40);
 }
-.pos-page .pos-receipt-print:is([data-phase="sending"], [data-phase="sent"]) .pos-receipt-printer-body::after {
-  background: var(--citron);
+.pos-page .pos-ticket {
+  top: 0; height: 76px; display: block; visibility: hidden;
+  background:
+    linear-gradient(var(--pine-700), var(--pine-700)) center 8px / 28px 4px no-repeat,
+    linear-gradient(#d4dcd6, #d4dcd6) center 17px / 40px 2px no-repeat,
+    repeating-linear-gradient(to bottom, #c4cec6 0 3px, transparent 3px 9px) 7px 25px / 30px 21px no-repeat,
+    repeating-linear-gradient(to bottom, #94a79b 0 3px, transparent 3px 9px) calc(100% - 7px) 25px / 14px 21px no-repeat,
+    linear-gradient(var(--pine-900), var(--pine-900)) 7px 58px / calc(100% - 14px) 4px no-repeat,
+    #fff;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), 93.75% 100%, 87.5% calc(100% - 5px), 81.25% 100%, 75% calc(100% - 5px), 68.75% 100%, 62.5% calc(100% - 5px), 56.25% 100%, 50% calc(100% - 5px), 43.75% 100%, 37.5% calc(100% - 5px), 31.25% 100%, 25% calc(100% - 5px), 18.75% 100%, 12.5% calc(100% - 5px), 6.25% 100%, 0 calc(100% - 5px));
+  filter: drop-shadow(0 1px 1px #11271f40);
 }
-.pos-page .pos-receipt-print[data-phase="sending"] .pos-receipt-feed > span {
-  animation: pos-receipt-feed 1.2s cubic-bezier(.25,.8,.35,1) infinite;
+.pos-page .pos-receipt-print[data-phase="sending"] .pos-feed {
+  visibility: visible; animation: pos-feed-scroll .56s steps(8) infinite;
 }
-@keyframes pos-receipt-feed {
+.pos-page .pos-receipt-print[data-phase="sent"] .pos-ticket {
+  visibility: visible; animation: pos-ticket-out .95s cubic-bezier(.2,.8,.25,1) both;
+}
+@keyframes pos-feed-scroll { from { transform: translateY(0); } to { transform: translateY(16px); } }
+@keyframes pos-ticket-out {
   0% { transform: translateY(-100%); }
-  18% { transform: translateY(-65%); }
-  38% { transform: translateY(-32%); }
-  60%, 85% { transform: translateY(0); opacity: 1; }
-  100% { transform: translateY(4px); opacity: 0; }
+  72% { transform: translateY(5px); }
+  86% { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
 }
+.pos-page .pos-receipt-print[data-phase="sending"] .pos-printer-led {
+  background: var(--citron); box-shadow: 0 0 8px var(--citron); animation: pos-led .5s steps(2, jump-none) infinite;
+}
+.pos-page .pos-receipt-print[data-phase="sent"] .pos-printer-led { background: #7ee08a; box-shadow: 0 0 8px #7ee08a; }
+.pos-page .pos-receipt-print[data-phase="error"] .pos-printer-led { background: #ff8a7a; box-shadow: 0 0 8px #ff8a7a; }
+@keyframes pos-led { from { opacity: 1; } to { opacity: .25; } }
+.pos-page .pos-receipt-print[data-phase="sending"] .pos-printer { animation: pos-printer-hum .22s linear infinite; }
+@keyframes pos-printer-hum { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(.6px); } }
 .pos-page :is(button,a,input,select,textarea,summary):focus-visible { outline:2px solid var(--pine-700); outline-offset:2px; }
 .pos-page button:disabled { cursor:not-allowed; }
 /* Compact desktop: sidebar still present. */
@@ -461,15 +578,8 @@
   width: min(610px, calc(100vw - 24px)); height: min(640px, calc(100dvh - 32px)); overflow: hidden;
 }
 .pos-page .pos-checkout-modal[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-.pos-page .pos-checkout-modal.is-sale-recorded {
-  width: min(440px, calc(100vw - 24px)); height: fit-content;
-  animation: pos-sale-enter .18s ease-out both;
-}
-@keyframes pos-sale-enter {
-  from { opacity: .7; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.pos-page .pos-checkout-modal.is-sale-recorded .modal-body { padding-block: 0 14px; }
+/* The dialog keeps its size when the sale is recorded; only the content changes. */
+.pos-page .pos-checkout-modal.is-sale-recorded .modal-body { padding-block: 0; }
 .pos-page .pos-checkout-modal .modal-body { overflow: auto; overscroll-behavior: contain; }
 .pos-page .pos-checkout-modal .modal-header, .pos-page .pos-checkout-modal .modal-footer {
   background: white;
@@ -482,7 +592,7 @@
 }
 .pos-page .pos-checkout-modal .modal-footer > .btn { margin: 0; }
 .pos-page #saleSuccessFooter {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px;
   height: auto; padding-top: 12px; border-top: 1px solid var(--line);
 }
 .pos-page #saleSuccessFooter .btn { min-width: 0; min-height: 44px; transform: none; }
@@ -506,6 +616,14 @@
 .pos-page :is(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--pine-700); outline-offset: 2px;
 }
+
+/* Sale recorded: size the dialog to its content instead of the tall payment form. */
+.pos-page .pos-checkout-modal.is-sale-recorded {
+  width: min(440px, calc(100vw - 24px));
+  height: fit-content;
+}
+.pos-page .pos-checkout-modal.is-sale-recorded[open] { grid-template-rows: auto auto auto; }
+.pos-page .pos-checkout-modal.is-sale-recorded .pos-success-main { padding-bottom: 16px; }
 
 @media (min-width: 901px) {
   .pos-page .pos-order-panel {
@@ -638,4 +756,53 @@
     height: 650px;
     border: 0;
     pointer-events: none;
+}
+
+/* Offers are shown only while the organisation has a redeemable coupon. */
+.pos-page .pos-offer-action[hidden] { display: none; }
+.pos-page .bill-summary .pos-bill-tools:has(> #billOffer[hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pos-page .pos-option-group[hidden] + .pos-option-group { margin-top: 0; }
+
+/* Dialogs ease in and out instead of snapping onto the screen. */
+.pos-page .pos-recovery-dialog {
+  opacity: 0; transform: translateY(12px) scale(.98);
+  transition: opacity .2s ease, transform .2s cubic-bezier(.2,.75,.3,1),
+    overlay .2s allow-discrete, display .2s allow-discrete;
+}
+.pos-page .pos-recovery-dialog[open] { opacity: 1; transform: none; }
+.pos-page .pos-recovery-dialog::backdrop {
+  background: #11271f00; backdrop-filter: none;
+  transition: background-color .2s ease, overlay .2s allow-discrete, display .2s allow-discrete;
+}
+.pos-page .pos-recovery-dialog[open]::backdrop { background: #11271f88; }
+@starting-style {
+  .pos-page .pos-recovery-dialog[open] { opacity: 0; transform: translateY(12px) scale(.98); }
+  .pos-page .pos-recovery-dialog[open]::backdrop { background: #11271f00; }
+}
+
+/* Fixed height, so results arriving from the server never resize the dialog. */
+.pos-page .pos-list-dialog { height: min(600px, calc(100dvh - 32px)); }
+.pos-page .pos-list-dialog .pos-dialog-head { position: sticky; top: 0; z-index: 1; background: #fff; }
+
+.pos-page .pos-confirm-dialog { width: min(380px, calc(100vw - 32px)); }
+.pos-page .pos-confirm-dialog form { padding: 20px; }
+.pos-page .pos-confirm-dialog h3 { font: 800 18px/1.3 Manrope, sans-serif; color: var(--pine-950); margin: 0 0 6px; }
+.pos-page .pos-confirm-dialog p { font-size: 14px; color: var(--ink-soft); margin: 0 0 18px; }
+.pos-page .pos-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.pos-page .pos-confirm-actions .btn { min-height: 44px; }
+
+/* Keep room for the QR while its image is still downloading. */
+.pos-page [data-upi-qr] img[hidden][src] { display: block !important; visibility: hidden; }
+
+.cart-sheet-scrim:not([hidden]) { animation: pos-fade-in .22s ease both; }
+@keyframes pos-fade-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-page .pos-recovery-dialog, .pos-page .pos-recovery-dialog::backdrop { transition: none !important; }
+  .cart-sheet-scrim:not([hidden]) { animation: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-page .pos-confetti, .pos-page .pos-success-pulse { display: none; }
+  .pos-page .pos-receipt-print[data-phase="sending"] .pos-feed { transform: none; }
 }

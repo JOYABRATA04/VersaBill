@@ -210,7 +210,7 @@ def payment_types_page(request):
 
             payment_id = request.POST.get("payment_id", "").strip()
 
-            if not payment_id.isdigit():
+            if not payment_id.isdecimal():
                 messages.error(request, "Invalid payment method.")
                 return redirect("main:payment-types")
 

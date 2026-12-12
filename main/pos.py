@@ -15,7 +15,7 @@ from .access_control import workspace_required
 from .models import MenuCategoryMaster, OrganisationPaymentTypeMaster, MenuItemMaster, InventoryStockBalanceMaster
 from .services.restaurant import enabled as restaurant_enabled, uses_dining_tables
 from .services.stock import check_stock
-from .services.coupon_recommendation import best_coupon
+from .services.coupon_recommendation import best_coupon, has_active_coupons
 from .payment_confirmation import checkout_payment_types
 from .pos_invoices import outlet_print_settings
 from .services.pricing import catalogue, prepare_quote, price_quote, allowed_modes, currency_for, MODES, quote_fingerprint
@@ -31,12 +31,17 @@ def pos_page(request):
         items__in=items).distinct()
     modes = allowed_modes(organisation, outlet)
     has_dine_in = 'dine_in' in modes
+    currency = currency_for(outlet)
     return render(request, 'main/pos.html', {
         'pos_uses_tables': has_dine_in and uses_dining_tables(organisation, outlet),
         'page_name': 'pos', 'pos_categories': categories,
         'pos_can_manage_items': has_permission(request.workspace_membership, 'products.manage'),
         'pos_default_layout': 'grid' if has_dine_in and restaurant_enabled(organisation) else 'list',
-        'pos_outlet': outlet, 'pos_currency': currency_for(outlet),
+        'pos_outlet': outlet, 'pos_currency': currency,
+        'pos_has_offers': has_active_coupons(organisation, outlet, currency),
+        # Embedded so the first screen of items needs no second request.
+        'pos_initial_products': product_page(product_queryset(organisation, outlet)
+            .order_by('display_order', 'name', 'pk')),
         'pos_modes': modes,
         'pos_print': outlet_print_settings(organisation.pk, outlet.pk),
         'payment_types': checkout_payment_types(organisation),
@@ -101,7 +106,8 @@ def quote(request):
         else:
             payload = result
         return JsonResponse({'ok': True, **payload, 'quote_fingerprint': fingerprint,
-            'invoice_error': invoice_error, 'stock_error': stock_error, 'recommendation': recommendation})
+            'invoice_error': invoice_error, 'stock_error': stock_error, 'recommendation': recommendation,
+            'offers': has_active_coupons(request.workspace_organisation, outlet, result['currency'])})
     except (ValueError, TypeError, KeyError, OverflowError):
         return JsonResponse({'ok': False, 'error': 'Invalid cart request.'}, status=400)
     except ValidationError as exc:
@@ -117,11 +123,7 @@ def products(request):
         return JsonResponse({'ok': False, 'error': 'Outlet changed. Reload POS.'}, status=409)
     q = request.GET.get('q', '').strip()[:180]
     scan = request.GET.get('scan') == '1'
-    balances = InventoryStockBalanceMaster.objects.filter(outlet_id=outlet.pk, item_id=OuterRef('pk')).order_by()
-    qs = catalogue(org, outlet).select_related(None).select_related('category').only(
-        'name', 'category__name', 'image_url', 'sku', 'barcode', 'stock_unit', 'track_inventory',
-    ).annotate(stock_qty=Subquery(balances.values('quantity_on_hand')[:1]),
-               reorder=Subquery(balances.values('reorder_level')[:1]))
+    qs = product_queryset(org, outlet)
     category = request.GET.get('category', 'all')
     if scan:
         if not q or len(q) > 64:
@@ -142,8 +144,21 @@ def products(request):
         qs = qs.annotate(search_rank=Case(When(barcode__iexact=q, then=Value(0)), When(sku__iexact=q, then=Value(1)), When(name__istartswith=q, then=Value(2)), default=Value(3), output_field=IntegerField())).order_by('search_rank', 'display_order', 'name', 'pk')
     else:
         qs = qs.order_by('display_order', 'name', 'pk')
-    page = Paginator(qs, 48).get_page(request.GET.get('page', '1'))
-    return JsonResponse({'ok': True, 'items': [product_data(item) for item in page], 'has_next': page.has_next(), 'page': page.number, 'count': page.paginator.count})
+    return JsonResponse(product_page(qs, request.GET.get('page', '1')))
+
+
+def product_queryset(org, outlet):
+    balances = InventoryStockBalanceMaster.objects.filter(outlet_id=outlet.pk, item_id=OuterRef('pk')).order_by()
+    return catalogue(org, outlet).select_related(None).select_related('category').only(
+        'name', 'category__name', 'image_url', 'sku', 'barcode', 'stock_unit', 'track_inventory',
+    ).annotate(stock_qty=Subquery(balances.values('quantity_on_hand')[:1]),
+               reorder=Subquery(balances.values('reorder_level')[:1]))
+
+
+def product_page(qs, number=1):
+    page = Paginator(qs, 48).get_page(number)
+    return {'ok': True, 'items': [product_data(item) for item in page], 'has_next': page.has_next(),
+            'page': page.number, 'count': page.paginator.count}
 
 
 def product_data(item):

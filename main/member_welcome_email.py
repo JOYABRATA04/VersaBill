@@ -83,8 +83,11 @@ def send_member_welcome_emails(platform):
     # Retain the existing behavior of pruning revoked or expired invitations
     # even while a retry is waiting.
     pending = MemberWelcomeEmail.objects.order_by("pk")
-    pending.filter(invitation_expires_at__lte=now).delete()
     waiting = list(pending[:BATCH_SIZE])
+    if not waiting:
+        return
+    pending.filter(invitation_expires_at__lte=now).delete()
+    waiting = [job for job in waiting if job.invitation_expires_at > now]
     ready = list(due_sources(pending, "member")[:BATCH_SIZE])
     due_ids = {job.pk for job in ready}
     for job in {job.pk: job for job in waiting + ready}.values():

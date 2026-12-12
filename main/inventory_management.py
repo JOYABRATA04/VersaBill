@@ -508,7 +508,7 @@ def inventory_action(request):
     notes = request.POST.get("notes", "").strip()[:1000]
 
     try:
-        if not item_id.isdigit():
+        if not item_id.isdecimal():
             raise ValidationError("Please select an item.")
 
         item = MenuItemMaster.objects.filter(
@@ -541,7 +541,7 @@ def inventory_action(request):
         elif action == "transfer":
             destination_id = request.POST.get("destination_outlet", "").strip()
 
-            if not destination_id.isdigit():
+            if not destination_id.isdecimal():
                 raise ValidationError("Please select a destination outlet.")
 
             destination_outlet = request.workspace_outlets.filter(

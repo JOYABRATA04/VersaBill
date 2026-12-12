@@ -66,6 +66,49 @@ return 1
 """
 
 
+EXPORT_RENEW = """
+local now = tonumber(redis.call('TIME')[1])
+for i = 1, 2 do
+    local expiry = redis.call('ZSCORE', KEYS[i], ARGV[1])
+    if not expiry or tonumber(expiry) <= now then return 0 end
+end
+for i = 1, 2 do
+    redis.call('ZADD', KEYS[i], now + 120, ARGV[1])
+    redis.call('EXPIRE', KEYS[i], 120)
+end
+return 1
+"""
+
+
+class ExportStream:
+    """Close the lease even when the response is discarded before iteration starts."""
+
+    def __init__(self, original, redis, keys, token, release):
+        self.original = original
+        self.redis = redis
+        self.keys = keys
+        self.token = token
+        self.release = release
+        self.closed = False
+
+    def __iter__(self):
+        last_refresh = monotonic()
+        try:
+            for chunk in self.original:
+                if monotonic() - last_refresh >= 30:
+                    if not self.redis.eval(EXPORT_RENEW, 2, *self.keys, self.token):
+                        raise RuntimeError("Export capacity lease expired.")
+                    last_refresh = monotonic()
+                yield chunk
+        finally:
+            self.close()
+
+    def close(self):
+        if not self.closed:
+            self.closed = True
+            self.release()
+
+
 @lru_cache(maxsize=2)
 def export_redis(url):
     return Redis.from_url(url, socket_connect_timeout=1, socket_timeout=1,
@@ -117,28 +160,7 @@ def bounded_csv_export(view):
             release()
             return result
 
-        original = result.streaming_content
-
-        def stream():
-            last_refresh = monotonic()
-            try:
-                for chunk in original:
-                    if monotonic() - last_refresh >= 30:
-                        # XX prevents reviving an expired lease after another request was admitted.
-                        now, _ = redis.time()
-                        with redis.pipeline() as batch:
-                            for key in keys:
-                                batch.zadd(key, {token: now + 120}, xx=True, ch=True)
-                                batch.expire(key, 120)
-                            updated = batch.execute()
-                        if not updated[0] or not updated[2]:
-                            raise RuntimeError("Export capacity lease expired.")
-                        last_refresh = monotonic()
-                    yield chunk
-            finally:
-                release()
-
-        result.streaming_content = stream()
+        result.streaming_content = ExportStream(result.streaming_content, redis, keys, token, release)
         return result
 
     return wrapped

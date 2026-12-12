@@ -16,9 +16,6 @@
 .iv-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .iv-head h1{margin-bottom:4px}
 .iv-head p{margin:0}
-.iv-scope{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11px;font-weight:700;color:#4d5f53;max-width:100%}
-.iv-scope i{color:var(--pine-700);flex:0 0 auto}
-.iv-scope span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- Summary cards ---------- */
 .stats-grid.iv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -76,46 +73,7 @@
   .iv-cmp-table tbody td:last-child{border-bottom:0}
 }
 
-/* ---------- Filter bar ---------- */
-.iv-filter{margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8faf7}
-.iv-filter .form-label{margin-bottom:6px;font-size:10px;font-weight:700;color:#66756b}
-.iv-filter .form-control,.iv-filter .form-select{min-height:40px;font-size:12px}
-.iv-filter .input-icon{width:100%}
-.iv-filter-actions{display:flex;gap:8px}
-.iv-filter-actions .btn{flex:1 1 0;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
-@media(min-width:992px){.iv-filter-actions .btn{flex:0 0 auto}}
-
-/* ---------- Table ---------- */
-.iv-who{display:flex;align-items:center;gap:11px;min-width:0}
-.iv-who b{display:block;font-size:11px;color:#2b3d32}
-.iv-who small{display:block;margin-top:3px;font-size:10px;color:#8a958e}
-.iv-who>div{min-width:0;overflow-wrap:anywhere}
-.iv-id{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--pine-50);color:var(--pine-900);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;font-weight:700;letter-spacing:.04em}
-.iv-spend{white-space:nowrap;font-weight:700;color:#34453b;font-variant-numeric:tabular-nums}
-.iv-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
 .iv-avatar-lg{width:52px;height:52px;flex:0 0 52px;font-size:15px}
-.iv-table td,.iv-table th{vertical-align:middle}
-.iv-table .iv-cust{max-width:220px;overflow-wrap:anywhere}
-
-/* tablet: let the table scroll sideways inside its own box */
-@media(min-width:768px) and (max-width:1199px){.iv-table{min-width:860px}}
-
-/* phones: each row becomes a card */
-@media(max-width:767px){
-  .iv-table thead{display:none}
-  .iv-table,.iv-table tbody,.iv-table tr,.iv-table td{display:block;width:100%}
-  .iv-table tbody tr{padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(20,40,28,.04)}
-  .iv-table tbody td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border:0;border-bottom:1px dashed #e6ebe5;text-align:right;white-space:normal}
-  .iv-table tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:.8px;color:#9aa49c;text-align:left}
-  .iv-table tbody td.iv-cell-primary{padding:2px 0 12px;border-bottom:1px solid var(--line)}
-  .iv-table tbody td.iv-cell-primary::before{display:none}
-  .iv-table tbody td.iv-cell-primary .iv-who{text-align:left}
-  .iv-table tbody td.iv-cell-action{border-bottom:0;padding:12px 0 2px}
-  .iv-table tbody td.iv-cell-action::before{display:none}
-  .iv-table tbody td.iv-cell-action .iv-actions{width:100%}
-  .iv-table tbody td.iv-cell-action .btn{flex:1 1 0;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-  .iv-table .iv-cust{max-width:none}
-}
 
 /* ---------- Pager ---------- */
 .iv-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 2px 0;font-size:11px;color:#8a958e}
@@ -178,7 +136,7 @@
 }
 
 @media(prefers-reduced-motion:reduce){.iv-page *,.iv-drawer *{transition:none!important;animation:none!important}}
-@media print{.iv-filter,.iv-actions,.iv-pager-nav{display:none!important}}
+@media print{.iv-pager-nav{display:none!important}}
 </style>
 
 <div class="page-container iv-page" id="invoiceRegister" data-directory="{% url 'main:invoices' %}?{{ filters }}&amp;page={{ page.number }}">
@@ -189,7 +147,7 @@
       <h1>Invoices</h1>
       <p>Track issued documents, collections and tax totals.</p>
     </div>
-    <span class="iv-scope"><i class="bi bi-buildings"></i><span>{% if workspace_organisation_scope %}All outlets · Organisation overview{% else %}{{ workspace_selected_outlet.name }} · Outlet overview{% endif %}</span></span>
+    <span class="page-scope"><i class="bi bi-buildings"></i><span>{% if workspace_organisation_scope %}All outlets · Organisation overview{% else %}{{ workspace_selected_outlet.name }} · Outlet overview{% endif %}</span></span>
   </div>
 
   <!-- Summary -->
@@ -256,7 +214,7 @@
       {% if can_export %}<button class="btn btn-light-soft" type="button" data-bs-toggle="modal" data-bs-target="#invoiceExportDialog"><i class="bi bi-download"></i> Export</button>{% endif %}
     </div>
 
-    <form method="get" class="iv-filter" role="search">
+    <form method="get" class="register-filter" role="search">
       <div class="row g-2 g-lg-3 align-items-end">
         <div class="col-12 col-md-6 col-xl-4">
           <label class="form-label" for="invoiceSearch">Search</label>
@@ -275,26 +233,26 @@
           <input id="invoiceEnd" class="form-control" type="date" name="end" value="{{ end }}">
         </div>
         <div class="col-12 col-md-6 col-xl-2">
-          <div class="iv-filter-actions"><button type="submit" class="btn btn-primary-soft"><i class="bi bi-funnel me-1"></i> Filter</button><a class="btn btn-light-soft" href="{% url 'main:invoices' %}">Reset</a></div>
+          <div class="register-filter-actions"><button type="submit" class="btn btn-primary-soft"><i class="bi bi-funnel me-1"></i> Filter</button><a class="btn btn-light-soft" href="{% url 'main:invoices' %}">Reset</a></div>
         </div>
       </div>
     </form>
 
     {% if page.object_list %}
     <div class="table-responsive">
-      <table class="table app-table iv-table">
+      <table class="table app-table register-table">
         <thead><tr><th>INVOICE NO.</th><th>DATE</th><th>CUSTOMER</th>{% if workspace_organisation_scope %}<th>OUTLET</th>{% endif %}<th>ORDER REF.</th><th>AMOUNT</th><th>STATUS</th><th class="text-end">ACTION</th></tr></thead>
         <tbody>
         {% for inv in page %}
         <tr>
-          <td data-label="INVOICE" class="iv-cell-primary"><div class="iv-who"><span class="avatar avatar-dark"><i class="bi bi-receipt"></i></span><div><span class="iv-id">{{ inv.number }}</span><small>{{ inv.document_label }}</small></div></div></td>
+          <td data-label="INVOICE" class="register-cell-primary"><div class="register-who"><span class="avatar avatar-dark"><i class="bi bi-receipt"></i></span><div><span class="register-id">{{ inv.number }}</span><small>{{ inv.document_label }}</small></div></div></td>
           <td data-label="DATE">{{ inv.issued_at|date:'d M Y' }}</td>
-          <td data-label="CUSTOMER" class="iv-cust">{{ inv.customer_label }}</td>
+          <td data-label="CUSTOMER" class="register-cust">{{ inv.customer_label }}</td>
           {% if workspace_organisation_scope %}<td data-label="OUTLET">{{ inv.order.outlet.name }}</td>{% endif %}
           <td data-label="ORDER REF.">{{ inv.order_label }}</td>
-          <td data-label="AMOUNT" class="iv-spend">{{ inv.order.currency }} {{ inv.order.total|floatformat:2 }}</td>
+          <td data-label="AMOUNT" class="register-spend">{{ inv.order.currency }} {{ inv.order.total|floatformat:2 }}</td>
           <td data-label="STATUS">{% if inv.balance > 0 %}<div><span class="badge-soft warning">Pending</span><small class="d-block mt-1">{{ inv.balance|floatformat:2 }} due</small></div>{% else %}<span class="badge-soft success">Paid</span>{% endif %}</td>
-          <td data-label="ACTION" class="iv-cell-action"><div class="iv-actions"><a class="btn btn-sm btn-light-soft" href="?{{ filters }}&amp;page={{ page.number }}&amp;invoice={{ inv.pk }}"><i class="bi bi-eye"></i> View</a></div></td>
+          <td data-label="ACTION" class="register-cell-action"><div class="register-actions"><a class="btn btn-sm btn-light-soft" href="?{{ filters }}&amp;page={{ page.number }}&amp;invoice={{ inv.pk }}"><i class="bi bi-eye"></i> View</a></div></td>
         </tr>
         {% endfor %}
         </tbody>
@@ -313,7 +271,6 @@
     {% endif %}
   </section>
 
-  <footer class="app-footer"><span>&copy; 2026 Minty</span><span>Fresh bill everytime <i class="bi bi-heart-fill"></i></span></footer>
 </div>
 
 <!-- Export dialog -->

@@ -10,7 +10,7 @@ async function profile() {
   const executablePath = process.env.MINTY_CHROMIUM_EXECUTABLE || undefined;
   const browser = await chromium.launch({executablePath});
   try {
-    for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1024, 768]]) {
+    for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1024, 768], [1440, 900]]) {
       const context = await browser.newContext({
         viewport: {width, height}, hasTouch: true, reducedMotion: 'reduce',
       });
@@ -67,9 +67,19 @@ async function profile() {
       }
       assert.deepEqual(headings[0], headings[1]);
       assert.deepEqual(headings[1], headings[2]);
-      assert.deepEqual(errors, []);
       const catalogRequests = await page.evaluate(() => performance.getEntriesByType('resource')
         .filter(entry => entry.name.includes('/main/pos/products/?outlet_id=')).length);
+      response = await page.goto(base + '/main/print-settings/', {waitUntil: 'load'});
+      assert.equal(response.status(), 200);
+      for (const paper of ['58mm', '80mm', 'A5', 'A4']) {
+        const type = paper.endsWith('mm') ? 'thermal' : 'regular';
+        await page.locator(`[data-bill-type="${type}"]`).click();
+        await page.locator('#paperSize').selectOption(paper);
+        assert.equal(await page.locator('#printReceipt').getAttribute('data-paper'), paper);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert.ok(overflow <= 1, `Print settings ${paper} at ${width} has ${overflow}px overflow`);
+      }
+      assert.deepEqual(errors, []);
       console.log(JSON.stringify({width, height, heading: headings[0], catalogRequests, result: 'passed'}));
       await context.close();
     }

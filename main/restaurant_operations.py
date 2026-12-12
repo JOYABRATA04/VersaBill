@@ -154,7 +154,8 @@ def kitchen(request):
     queue_tag = f'"{sha256(version.encode()).hexdigest()}"'
     context["queue_tag"] = queue_tag
     if fragment:
-        if queue_tag in parse_etags(request.headers.get("If-None-Match", "")):
+        # Response compression marks the tag as weak (W/), so compare the value only.
+        if queue_tag in [tag.removeprefix("W/") for tag in parse_etags(request.headers.get("If-None-Match", ""))]:
             response = HttpResponseNotModified()
         else:
             context['csrf_token'] = get_token(request)

@@ -183,6 +183,44 @@ def printer_test(request):
     })
 
 
+def report_receipt_dispatch(request, invoice):
+    """Record the requesting user's outcome for a previously authorized print."""
+    if invoice is None:
+        raise Http404("Dispatch unavailable.")
+    try:
+        token = UUID(request.POST["dispatch"])
+    except (ValueError, AttributeError):
+        raise Http404("Dispatch unavailable.")
+    state = request.POST.get("state")
+    if state not in (ReceiptDispatch.State.DISPATCHED, ReceiptDispatch.State.UNCERTAIN):
+        return JsonResponse({"error": "Invalid dispatch state."}, status=400)
+    query = ReceiptDispatch.objects.filter(token=token, invoice=invoice, actor=request.user)
+    updated = query.filter(state=ReceiptDispatch.State.AUTHORIZED).update(
+        state=state, updated_at=timezone.now(),
+    )
+    if not updated and not query.filter(state=state).exists():
+        raise Http404("Dispatch unavailable.")
+    return JsonResponse({"ok": True})
+
+
+def authorize_receipt_dispatch(invoice, actor, settings, *, automatic=False, bluetooth=False):
+    with transaction.atomic():
+        locked = InvoiceMaster.objects.select_for_update().get(pk=invoice.pk)
+        duplicate = locked.print_requests > 0
+        blocked = (
+            duplicate and (automatic or not settings["allow_reprint"])
+            or automatic and not settings["auto_print_bill"]
+        )
+        if blocked:
+            return locked, duplicate, None
+        locked.print_requests += 1
+        locked.save(update_fields=["print_requests"])
+        dispatch = ReceiptDispatch.objects.create(
+            invoice=locked, actor=actor, channel="bluetooth" if bluetooth else "browser",
+        )
+        return locked, duplicate, dispatch
+
+
 @never_cache
 @workspace_required(permission='pos.use', require_outlet=True)
 @require_http_methods(["GET", "POST"])
@@ -197,20 +235,7 @@ def receipt_page(request, order_id):
         raise Http404('Sale unavailable.')
     invoice = InvoiceMaster.objects.filter(order=order).first()
     if request.method == "POST" and request.POST.get("dispatch"):
-        try:
-            token = UUID(request.POST["dispatch"])
-        except (ValueError, AttributeError):
-            raise Http404("Dispatch unavailable.")
-        state = request.POST.get("state")
-        if state not in (ReceiptDispatch.State.DISPATCHED, ReceiptDispatch.State.UNCERTAIN):
-            return JsonResponse({"error": "Invalid dispatch state."}, status=400)
-        query = ReceiptDispatch.objects.filter(token=token, invoice=invoice, actor=request.user)
-        updated = query.filter(state=ReceiptDispatch.State.AUTHORIZED).update(
-            state=state, updated_at=timezone.now(),
-        )
-        if not updated and not query.filter(state=state).exists():
-            raise Http404("Dispatch unavailable.")
-        return JsonResponse({"ok": True})
+        return report_receipt_dispatch(request, invoice)
     settings = print_settings(order)
     automatic = request.GET.get('auto') == '1'
     embedded = automatic and request.GET.get('embedded') == '1'
@@ -226,22 +251,11 @@ def receipt_page(request, order_id):
     dispatch = None
     if request.method == 'POST':
         if invoice:
-            with transaction.atomic():
-                invoice = InvoiceMaster.objects.select_for_update().get(pk=invoice.pk)
-                duplicate = invoice.print_requests > 0
-                # Automatic requests are original-only, including simultaneous tabs.
-                blocked = (
-                    duplicate and (automatic or not settings['allow_reprint'])
-                    or automatic and not settings['auto_print_bill']
-                )
-                if not blocked:
-                    invoice.print_requests += 1
-                    invoice.save(update_fields=['print_requests'])
-                    dispatch = ReceiptDispatch.objects.create(
-                        invoice=invoice, actor=request.user,
-                        channel="bluetooth" if bluetooth else "browser",
-                    )
-                    printing = True
+            invoice, duplicate, dispatch = authorize_receipt_dispatch(
+                invoice, request.user, settings, automatic=automatic, bluetooth=bluetooth,
+            )
+            printing = dispatch is not None
+            blocked = not printing
         else:
             # Historical orders have no invoice print ledger.
             printing = settings['allow_reprint'] and not automatic

@@ -2,7 +2,6 @@
 from datetime import date, timedelta, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
-from django.db import transaction
 from django.db.models import Q, Sum, Count, OuterRef, Subquery, DecimalField, F, Value
 from django.db.models.functions import Coalesce, Greatest
 from django.core.paginator import Paginator
@@ -14,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .csv_exports import bounded_csv_export, MAX_EXPORT_ROWS, export_limit_response, export_window, stream_csv
 from .access_control import workspace_required, has_permission
 from .models import InvoiceMaster, OrderMaster, OrderPaymentMaster
-from .pos_invoices import print_settings, receipt_payment_methods
+from .pos_invoices import authorize_receipt_dispatch, report_receipt_dispatch, print_settings, receipt_payment_methods
 from .printing import receipt_logo_source
 from .services.order_numbering import display_number
 
@@ -91,7 +90,7 @@ def invoices(request):
     filtered = base
     if q:
         lookup = Q(number__icontains=q) | Q(order__customer_snapshot__name__icontains=q) | Q(order__customer_snapshot__phone__icontains=q) | Q(snapshot__customer__name__icontains=q) | Q(snapshot__customer__phone__icontains=q)
-        if q.lstrip('#').isdigit() and len(q.lstrip('#')) <= 18:
+        if q.lstrip('#').isdecimal() and len(q.lstrip('#')) <= 18:
             lookup |= Q(order__order_number=int(q.lstrip('#')))
         filtered = filtered.filter(lookup)
     if status == 'paid':
@@ -157,24 +156,21 @@ def invoice_print(request, invoice_id):
     if not has_permission(request.workspace_membership, 'invoices.print'):
         return HttpResponse('Invoice printing permission required.', status=403)
     invoice = get_object_or_404(invoice_scope(request).select_related('order'),pk=invoice_id)
+    if request.method == "POST" and request.POST.get("dispatch"):
+        return report_receipt_dispatch(request, invoice)
     order = invoice.order
-    # Never reissue or reprice; use the exact saved snapshot.
     settings = print_settings(order)
-    printing = blocked = False
     duplicate = invoice.print_requests > 0
-    if request.method == 'POST':
-        with transaction.atomic():
-            invoice = get_object_or_404(invoice_scope(request).select_for_update(),pk=invoice_id)
-            duplicate = invoice.print_requests > 0
-            if duplicate and not settings['allow_reprint']:
-                blocked = True
-            else:
-                invoice.print_requests += 1
-                invoice.save(update_fields=['print_requests'])
-                printing = True
+    dispatch = None
+    blocked = False
+    if request.method == "POST":
+        invoice, duplicate, dispatch = authorize_receipt_dispatch(invoice, request.user, settings)
+        blocked = dispatch is None
     return render(request, 'main/invoice_print.html', {
         'order': order, 'invoice': invoice, 'data': invoice.snapshot, 'settings': settings,
         'receipt_logo_src': receipt_logo_source(settings['logo']),
         'payment_methods': receipt_payment_methods(invoice.snapshot, order),
-        'legacy': False, 'printing': printing, 'duplicate': duplicate, 'blocked': blocked, 'auto': False,
+        'legacy': False, 'printing': dispatch is not None, 'duplicate': duplicate, 'blocked': blocked, 'auto': False,
+        'dispatch': dispatch,
+        'latest_dispatch': invoice.dispatches.order_by('-pk').first() if dispatch is None else None,
     })

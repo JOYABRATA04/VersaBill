@@ -1,11 +1,27 @@
 """Suggest only explicitly public, single-code campaigns; never redeem on preview."""
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Q
+from django.db.models import Count, F, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
-from ..models import CouponMaster, CouponCodeMaster
+from ..models import CouponMaster, CouponCodeMaster, CouponRedemptionMaster
 from .pricing import first_order_eligible, price_quote
 
 MAX_RECOMMENDED_CAMPAIGNS = 5
+
+def has_active_coupons(organisation, outlet, currency):
+    """Whether any code could be redeemed at this outlet right now (one query)."""
+    if currency != 'INR':
+        return False
+    now = timezone.now()
+    redeemed = CouponRedemptionMaster.objects.filter(
+        coupon_code__coupon=OuterRef('pk'), status=CouponRedemptionMaster.STATUS_REDEEMED,
+    ).order_by().values('coupon_code__coupon').annotate(total=Count('pk')).values('total')
+    return CouponMaster.objects.filter(
+        organisation=organisation, is_active=True, valid_from__lte=now, valid_until__gte=now,
+        codes__is_active=True, codes__organisation=organisation,
+    ).filter(Q(applicable_outlets=outlet) | Q(applicable_outlets__isnull=True)).annotate(
+        used=Coalesce(Subquery(redeemed), 0),
+    ).filter(Q(total_redemption_limit__isnull=True) | Q(total_redemption_limit__gt=F('used'))).exists()
 
 def best_coupon(*, prepared, customer, baseline):
     if not baseline['lines'] or baseline['currency'] != 'INR':

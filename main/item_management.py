@@ -912,7 +912,7 @@ def items_page(request):
     if status not in ("all", "active", "inactive"):
         status = "all"
 
-    if not category_id.isdigit():
+    if not category_id.isdecimal():
         category_id = ""
 
     queryset = base_queryset.select_related(
@@ -1073,7 +1073,7 @@ def _save_item(request, existing=None):
         return _form_error(request, " ".join(exc.messages))
 
     # Category must belong to this organisation.
-    if not category_id.isdigit():
+    if not category_id.isdecimal():
         return _form_error(request, "Please select a category.")
 
     category = MenuCategoryMaster.objects.filter(
@@ -1097,7 +1097,7 @@ def _save_item(request, existing=None):
         if not gst_enabled:
             return _form_error(request, "GST billing is not enabled for this organisation.")
 
-        if not tax_rate_id.isdigit():
+        if not tax_rate_id.isdecimal():
             return _form_error(request, "Please select an HSN/SAC tax rate.")
 
         tax_rate = get_available_hsn_sac_rates().filter(pk=int(tax_rate_id)).first()

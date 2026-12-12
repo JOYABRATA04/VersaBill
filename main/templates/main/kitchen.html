@@ -3,12 +3,14 @@
 <div class="page-container kt-page" data-kitchen>
     <header class="page-heading">
         <div class="page-heading-copy">
+            <div class="eyebrow">OPERATIONS</div>
             <h1>Kitchen</h1>
-            <p>{{ outlet.name }}</p>
+            <p>Track tickets from preparation to pickup.</p>
         </div>
         <div class="heading-actions">
+            <span class="page-scope"><i class="bi bi-shop" aria-hidden="true"></i><span>{{ outlet.name }}</span></span>
             <button type="button" class="btn btn-light-soft" data-kitchen-pause aria-pressed="false" hidden>Pause</button>
-            <a class="btn btn-light-soft" href="{{ queue_url }}" data-kitchen-refresh>
+            <a class="btn btn-primary-soft" href="{{ queue_url }}" data-kitchen-refresh>
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
             </a>
         </div>
