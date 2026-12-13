@@ -199,8 +199,14 @@ def advance(request, pk):
 @workspace_required(permission='orders.view',require_outlet=True)
 @require_GET
 def kot_print(request,pk):
-    ticket=get_object_or_404(KitchenTicketMaster.objects.select_related('order','order__dining_table'),pk=pk,order__in=scoped(request))
-    return render(request,'main/kot_print.html',{'ticket':ticket,'number':display_number(ticket.order)})
+    from .pos_invoices import print_settings
+    ticket = get_object_or_404(
+        KitchenTicketMaster.objects.select_related('order__outlet', 'order__dining_table'),
+        pk=pk, order__in=scoped(request),
+    )
+    return render(request, 'main/kot_print.html', {
+        'ticket': ticket, 'number': display_number(ticket.order), 'settings': print_settings(ticket.order),
+    })
 
 ORDER_PAGE_SIZE = 25
 KITCHEN_STATES = tuple(KitchenTicketMaster._meta.get_field('status').choices)

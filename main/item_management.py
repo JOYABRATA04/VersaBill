@@ -1,4 +1,5 @@
 import hashlib
+from functools import lru_cache
 import logging
 import os
 import re
@@ -13,18 +14,21 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from .access_control import has_permission, workspace_required
+from .services.pricing import (
+    current_gst_rates, gst_billing_active, resolve_item_rates, tax_breakdown,
+)
+from .services.restaurant import enabled as restaurant_enabled
+from .classification_lookup import garment_references, words as tokens
 from .models import (
-    HsnSacMaster,
-    HsnSacTaxRateMaster,
     MenuCategoryMaster,
     MenuItemHsnSacVerificationMaster,
     MenuItemMaster,
@@ -565,32 +569,73 @@ def search_item_images(request):
 # =========================================================
 
 
-def get_available_hsn_sac_rates():
-    """
-    Return centrally maintained HSN/SAC rates that are effective today.
-    """
-
-    today = timezone.localdate()
-
-    return (
-        HsnSacTaxRateMaster.objects
-        .filter(
-            is_active=True,
-            hsn_sac__is_active=True,
-            effective_from__lte=today,
-        )
-        .filter(
-            Q(effective_until__isnull=True)
-            | Q(effective_until__gte=today)
-        )
-        .select_related("hsn_sac")
-        .order_by(
-            "hsn_sac__code",
-            "-effective_from",
-        )
-    )
+def selected_current_rate(value):
+    if not re.fullmatch(r"[0-9]{1,19}", value) or int(value) > 2**63 - 1:
+        raise ValidationError("Please select an HSN/SAC tax rate.")
+    current = current_gst_rates()
+    other = current.filter(hsn_sac_id=OuterRef("hsn_sac_id")).exclude(pk=int(value))
+    rate = current.filter(pk=int(value)).annotate(conflict=Exists(other)).first()
+    if rate is None:
+        raise ValidationError("The selected HSN/SAC tax rate is unavailable or expired.")
+    if rate.conflict:
+        raise ValidationError("Conflicting GST rates. Ask the administrator to review this code.")
+    return rate
 
 
+# Match the item itself, not incidental words in a longer description.
+_CAFE_MENU = frozenset("""
+    coffee espresso americano latte cappuccino mocha macchiato cortado frappuccino
+    tea chai matcha milkshake smoothie lemonade lassi juice mojito mocktail
+    roll rolls momo momos maggi noodles chowmein pizza biryani sandwich burger
+    thali dosa idli paratha samosa pakora pav poha uttapam pasta soup fries
+""".split())
+_RETAIL_MARKERS = frozenset("""
+    pack packs packed packaged packet packets pouch box carton bottled bottle
+    canned can jar tin sachet bag bags bean beans powder grounds ground instant
+    capsule capsules pod pods premix mix concentrate syrup roasted raw frozen
+    maker machine filter grinder cupware mug mugs table spoon cups kettle
+    equipment vending flask tumbler pot strainer kg bulk candle soap shampoo
+    scrub perfume flavour flavor tool tools dispenser
+""".split())
+
+
+_NON_MENU = frozenset("""
+    alcohol alcoholic beer lager wine whisky whiskey gin vodka rum tequila
+    cocktail cocktails liquor brandy catering banquet event equipment retail
+    sealed sachets bottles cans tins jars cartons boxes mixes packets
+    ready uncooked dryware utensils mug merchandise kits concentrate
+""".split())
+_MENU_MODIFIERS = frozenset("""
+    small medium large regular jumbo mini half full single double special
+    classic signature house chef chefs extra spicy mild hot cold iced fresh
+    veg vegetarian non chicken egg paneer cheese butter masala crispy grilled
+    steamed fried plate pcs pieces piece combo meal
+""".split())
+
+
+@lru_cache(maxsize=8)
+def _menu_phrases(keywords):
+    # Key by the imported values, so re-imports take effect on every worker.
+    return frozenset(frozenset(tokens(k)) for k in keywords if k)
+
+
+def _matches_menu(terms, keywords, exact_only=False):
+    if not isinstance(keywords, list):
+        return False
+    phrases = _menu_phrases(tuple(k for k in keywords if isinstance(k, str)))
+    if frozenset(terms) in phrases:
+        return True
+    if exact_only:
+        return False
+    # Keep meaningful words in the dish name when removing size modifiers.
+    sized = terms - {"small", "medium", "large", "regular", "jumbo", "half", "full", "plate", "special"}
+    if sized and frozenset(sized) in phrases:
+        return True
+    base = terms - _MENU_MODIFIERS
+    return bool(base) and frozenset(base) in phrases
+
+
+@never_cache
 @require_GET
 @workspace_required(permission="products.manage", require_outlet=False)
 def search_hsn_sac(request):
@@ -625,17 +670,6 @@ def search_hsn_sac(request):
             "message": "Too many searches. Please wait a moment.",
         }, status=429)
 
-    stop_words = {
-        "and", "or", "the", "a", "an", "with", "for",
-        "of", "in", "on", "to", "item", "product",
-    }
-
-    def tokens(value):
-        return {
-            word for word in re.findall(r"[a-z0-9]+", (value or "").lower())
-            if len(word) > 1 and word not in stop_words
-        }
-
     name = request.GET.get("name", "").strip()[:180].lower()
     name_tokens = tokens(name)
     query_tokens = tokens(query)
@@ -646,70 +680,80 @@ def search_hsn_sac(request):
             "success": True,
             "results": [],
             "low_confidence": True,
-            "message": "Enter a more descriptive search.",
+            "message": "Try a catalogue description or a verified code.",
+            "restaurant_hint": restaurant_enabled(request.workspace_organisation),
         })
 
-    restaurant_food = bool(query_tokens & {"roll", "momo", "momos", "maggi", "noodles", "chowmein", "pizza", "biryani", "sandwich", "burger", "thali"}) and bool(re.search(r"restaurant|café|cafe|food", request.workspace_organisation.business_category, re.I))
-    # This is a candidate for restaurant service, not an automatic tax decision.
-    service_code = "996331" if restaurant_food else ""
-    from .classification_lookup import online_candidates
-
-    def no_rate_response(message):
-        candidates, warning = online_candidates(query, service_code=service_code)
+    numeric = query_lower.isascii() and query_lower.isdigit()
+    terms = name_tokens or query_tokens
+    # Ambiguous words (filter coffee, mix veg, Kit Kat shake) require a
+    # complete imported phrase. Other retail markers always take precedence.
+    exact_only = bool(terms & {"filter", "mix", "kit"})
+    blocked = bool(terms & ((_RETAIL_MARKERS - {"filter", "mix"}) | _NON_MENU))
+    menu_item = not numeric and not blocked and not exact_only and bool(terms & _CAFE_MENU)
+    if terms <= {"packaged", "goods", "services", "service", "food", "products"}:
         return JsonResponse({"success": True, "results": [], "low_confidence": True,
-            "message": message, "unverified_results": candidates, "lookup_warning": warning})
+                             "message": "Enter a specific item name or classification code."})
+    restaurant = restaurant_enabled(request.workspace_organisation)
+    service = menu_item and restaurant
+    menu_rates = None
+    if restaurant and not numeric and not blocked and not service:
+        # Read only the indexed restaurant code. Two rows signal a conflict.
+        menu_rates = list(current_gst_rates().filter(
+            hsn_sac__code="996331", hsn_sac__classification_type="services",
+        )[:2])
+        service = bool(menu_rates) and _matches_menu(terms, menu_rates[0].hsn_sac.search_keywords, exact_only)
+    if exact_only and not service:
+        blocked = True
+    hints = garment_references(query_tokens) if not numeric and not service else []
+    headings = {row["code"] for row in hints}
+    skirt_prefixes = tuple(code + "5" for code in headings)
+    # Exact codes and menu service lookups use the code index. Do not fall
+    # back to ingredient codes for a prepared dish or a beverage.
+    if service:
+        candidate_filter = Q(hsn_sac__code="996331", hsn_sac__classification_type="services")
+    elif numeric:
+        candidate_filter = Q(hsn_sac__code__startswith=query_lower)
+    elif headings:
+        # Restrict subheadings to skirts. Other garments also share 6104/6204.
+        candidate_filter = Q(hsn_sac__code__in=headings)
+        for prefix in skirt_prefixes:
+            candidate_filter |= Q(hsn_sac__code__startswith=prefix)
+        candidate_filter &= Q(hsn_sac__classification_type="goods")
+    else:
+        description_filter = Q()
+        keyword_filter = Q()
+        for term in sorted(terms, key=lambda word: (-len(word), word))[:8]:
+            description_filter &= (Q(hsn_sac__description__icontains=term)
+                                   | Q(hsn_sac__search_keywords__icontains=term))
+            keyword_filter |= Q(hsn_sac__search_keywords__icontains=term)
+        candidate_filter = description_filter | keyword_filter
 
-    if not HsnSacMaster.objects.filter(is_active=True).exists():
-        return no_rate_response("The local HSN/SAC catalogue is empty. Online codes below are references only; ask the platform administrator to import verified rates.")
-    if not get_available_hsn_sac_rates().exists():
-        return no_rate_response("No currently effective tax rates are configured. Online codes below are references only.")
-
-    # Narrow the catalogue in the database instead of loading every row.
-    candidate_filter = Q(code__icontains=query_lower)
-    if service_code:
-        candidate_filter |= Q(code=service_code)
-
-    lookup_tokens = sorted(name_tokens, key=lambda word: (-len(word), word))
-    lookup_tokens += sorted(query_tokens - name_tokens, key=lambda word: (-len(word), word))
-    for token in lookup_tokens[:8]:
-        candidate_filter |= (
-            Q(description__icontains=token)
-            | Q(code__icontains=token)
-            | Q(search_keywords__icontains=token)
-        )
-
-    catalogue = list(
-        HsnSacMaster.objects
-        .filter(is_active=True)
-        .filter(candidate_filter)
-        .only(
-            "id",
-            "code",
-            "classification_type",
-            "description",
-            "search_keywords",
-        )[:400]
-    )
-
-    # Keep only the latest effective rate for each candidate classification.
+    # Limit the joined result, including when a large catalogue has many
+    # inactive or expired entries. Never choose between concurrent rates.
+    if service and menu_rates is not None:
+        rates = menu_rates
+    else:
+        rates = list(current_gst_rates().filter(candidate_filter)
+                     .order_by("hsn_sac__code", "-effective_from", "-pk")[:101])
     rate_map = {}
-
-    for rate in (
-        get_available_hsn_sac_rates()
-        .filter(hsn_sac_id__in=[c.pk for c in catalogue])
-        .order_by("hsn_sac_id", "-effective_from", "-pk")
-    ):
-        rate_map.setdefault(rate.hsn_sac_id, rate)
+    for rate in rates:
+        key = rate.hsn_sac_id
+        rate_map[key] = None if key in rate_map else rate
+    if len(rates) == 101:
+        rate_map.pop(rates[-1].hsn_sac_id, None)
 
     ranked = []
 
-    for classification in catalogue:
-        rate = rate_map.get(classification.pk)
-
-        # Do not suggest a classification without a current tax treatment.
-        if not rate:
+    for rate in rate_map.values():
+        if rate is None:
             continue
-
+        classification = rate.hsn_sac
+        if classification.code == "996331":
+            if classification.classification_type != "services":
+                continue
+            if not (service or numeric or (not blocked and terms & {"restaurant", "service"}) or query_lower in {"cafe", "café"}):
+                continue
         description = classification.description or ""
         keywords = classification.search_keywords or []
         if isinstance(keywords, str):
@@ -723,7 +767,21 @@ def search_hsn_sac(request):
         searchable_tokens = tokens(f"{description} {keyword_text}")
         code_lower = classification.code.lower()
 
-        score = 35 if service_code and classification.code == service_code else 0
+        garment = bool(hints)
+        # Match whole reviewed keyword phrases inside branded or longer names.
+        # Never treat a single shared description word as a classification.
+        alias = False
+        if not numeric and not service and not garment:
+            for keyword in keywords:
+                if not isinstance(keyword, str):
+                    continue
+                phrase = tokens(keyword)
+                if phrase and phrase <= terms and (len(phrase) > 1 or len(terms) == 1):
+                    alias = True
+                    break
+        score = 35 if service else 0
+        if garment or alias:
+            score = 24 if garment else 20
 
         if query_lower in description.lower():
             score += 10
@@ -738,18 +796,15 @@ def search_hsn_sac(request):
 
         overlap = query_tokens.intersection(searchable_tokens)
         # A raw ingredient match must not masquerade as a prepared dish.
-        if not (service_code and classification.code == service_code) and not query_lower.isdigit():
-            if name_tokens and not name_tokens.issubset(searchable_tokens):
-                continue
-            if not name_tokens and not query_tokens.issubset(searchable_tokens):
-                continue
+        if not (service or numeric or garment or alias or terms.issubset(searchable_tokens)):
+            continue
         score += len(overlap) * 4
         score += 6 * len(name_tokens.intersection(searchable_tokens))
-        if name and (name in description.lower() or name in keyword_text.lower()):
+        if not numeric and name and (name in description.lower() or name in keyword_text.lower()):
             score += 14
 
         # Reward a strong proportion of matching search terms.
-        score += int(10 * len(overlap) / len(query_tokens))
+        score += int(10 * len(overlap) / max(1, len(query_tokens)))
 
         if score <= 0:
             continue
@@ -769,24 +824,52 @@ def search_hsn_sac(request):
                 if rate.effective_until else None
             ),
             "score": min(score, 100),
-            "service_context": bool(service_code and classification.code == service_code),
+            "service_context": classification.code == "996331",
+            "garment_context": garment,
         })
 
     ranked.sort(key=lambda result: (-result["score"], result["code"]))
 
     results = ranked[:5]
     low_confidence = not results or results[0]["score"] < 30
-    if not results or low_confidence:
-        return no_rate_response("No strong match with an effective verified rate. Check the online code references or search by exact code.")
+    if results:
+        return JsonResponse({
+            "success": True, "results": results, "low_confidence": low_confidence,
+            "message": "Partial match. Check the full description and rate before confirming."
+                       if low_confidence else "Review the description and rate before confirming.",
+        })
 
+    references, warning = hints, ""
+    if any(rate is None for rate in rate_map.values()):
+        message = "Conflicting GST rates. Ask the platform administrator to review the effective dates."
+    elif hints:
+        message = "Possible skirt headings only. Check construction and sale value. Ask the administrator to add the applicable reviewed rate."
+    elif service or query_lower == "996331":
+        message = ("No active restaurant service rate for SAC 996331. Ask the platform "
+                   "administrator to check this code and its effective dates.")
+    elif not current_gst_rates().exists():
+        message = "No active GST rates. Ask the platform administrator to import reviewed rates."
+    else:
+        message = "No current match. Try the exact code or a shorter description."
+
+    # Only an explicit reference lookup may download the external catalogue.
+    can_lookup = not service
+    if can_lookup and request.GET.get("references") == "1":
+        from .classification_lookup import online_candidates
+        online, warning = online_candidates(query)
+        seen = {row["code"] for row in references}
+        references = (references + [row for row in online if row["code"] not in seen])[:5]
+        if online and not hints:
+            message = "Reference matches found. Only current, reviewed rates can be confirmed."
+        elif not references and not warning:
+            message = "No catalogue reference found. Try a product description or exact code."
     return JsonResponse({
-        "success": True,
-        "results": results,
-        "low_confidence": low_confidence,
-        "message": (
-            "Review the classifications before confirming."
-            if results and not low_confidence
-            else ("Matching classifications exist but have no currently effective tax rate." if catalogue and not rate_map else "No strong match found in the local catalogue. Search by verified HSN/SAC code or ask the administrator to add relevant keywords.")
+        "success": True, "results": [], "low_confidence": True,
+        "message": message, "unverified_results": references, "lookup_warning": warning,
+        "can_lookup": can_lookup,
+        "restaurant_hint": can_lookup and not hints and not numeric and not blocked and (
+            restaurant
+            or (menu_item and not request.workspace_organisation.business_category.strip())
         ),
     })
 
@@ -796,7 +879,7 @@ def search_hsn_sac(request):
 # =========================================================
 
 
-def get_item_price_breakdown(item, selling_price=None, price_mode=None, *, gst_enabled=None):
+def get_item_price_breakdown(item, selling_price=None, price_mode=None, *, gst_enabled=None, rates=None):
     """
     Calculate item price, GST, cess and packaging charge.
 
@@ -809,7 +892,6 @@ def get_item_price_breakdown(item, selling_price=None, price_mode=None, *, gst_e
     """
 
     ZERO = Decimal("0.00")
-    ONE_HUNDRED = Decimal("100")
 
     price = _money(
         selling_price if selling_price is not None
@@ -838,32 +920,17 @@ def get_item_price_breakdown(item, selling_price=None, price_mode=None, *, gst_e
     taxable_value = price
     final_price = price
 
-    applies_gst = bool(gst_enabled and item.apply_gst and item.hsn_sac_tax_rate_id)
-    if applies_gst:
-        tax_rate = item.hsn_sac_tax_rate
-
-        gst_rate = Decimal(tax_rate.gst_rate or ZERO)
-        cess_rate = Decimal(tax_rate.cess_rate or ZERO)
-        total_rate = gst_rate + cess_rate
-
-        if price_mode == OrganisationGSTSettingsMaster.PRICE_INCLUSIVE:
-            # Extract GST and cess from the entered price. The taxable value
-            # is rounded first and the tax is what remains, so
-            # taxable + GST + cess always equals the entered price exactly.
-            if total_rate:
-                taxable_value = _money(price * ONE_HUNDRED / (ONE_HUNDRED + total_rate))
-                total_tax = price - taxable_value
-
-                gst_amount = _money(total_tax * gst_rate / total_rate)
-                cess_amount = total_tax - gst_amount
-
-            final_price = price
-
-        else:
-            taxable_value = price
-            gst_amount = _money(taxable_value * gst_rate / ONE_HUNDRED)
-            cess_amount = _money(taxable_value * cess_rate / ONE_HUNDRED)
-            final_price = _money(taxable_value + gst_amount + cess_amount)
+    needs_rate = bool(gst_enabled and item.apply_gst)
+    if needs_rate and rates is None:
+        rates = resolve_item_rates([item], strict=False)
+    tax_rate = (rates.get(item.hsn_sac_tax_rate.hsn_sac_id)
+                if needs_rate and item.hsn_sac_tax_rate_id else None)
+    if tax_rate:
+        gst_rate = tax_rate.gst_rate
+        cess_rate = tax_rate.cess_rate
+        taxable_value, gst_amount, cess_amount, final_price = tax_breakdown(
+            price, gst_rate, cess_rate, price_mode == OrganisationGSTSettingsMaster.PRICE_INCLUSIVE,
+        )
 
     # Packaging is configured exclusively at item level.
     packaging_charge = _money(
@@ -881,7 +948,8 @@ def get_item_price_breakdown(item, selling_price=None, price_mode=None, *, gst_e
         "packaging_charge": packaging_charge,
         "total_with_packaging": _money(final_price + packaging_charge),
         "price_mode": price_mode,
-        "applies_gst": applies_gst,
+        "applies_gst": bool(tax_rate),
+        "rate_missing": needs_rate and not tax_rate,
     }
 
 
@@ -958,9 +1026,15 @@ def items_page(request):
 
     item_list = list(page_obj.object_list)
 
+    gst_active = gst_billing_active(gst_settings)
+    rates = resolve_item_rates(item_list, strict=False) if gst_enabled else {}
     for item in item_list:
         item.price_details = get_item_price_breakdown(
-            item, price_mode=price_mode, gst_enabled=gst_enabled,
+            item, price_mode=price_mode, gst_enabled=gst_enabled, rates=rates,
+        )
+        # Keep the GST preview even if the default bill is non-GST.
+        item.price_details["default_price"] = (
+            item.price_details["final_price"] if gst_active else item.selling_price
         )
 
     # Pagination links keep the active filters.
@@ -985,6 +1059,7 @@ def items_page(request):
             "next_url": page_url(page_obj.next_page_number()) if page_obj.has_next() else "",
             "categories": categories,
             "gst_enabled": gst_enabled,
+            "gst_active": gst_active,
             "gst_settings": gst_settings,
             "price_mode": price_mode,
             "can_manage_items": has_permission(request.workspace_membership, "products.manage"),
@@ -1015,12 +1090,17 @@ def edit_item(request, item_id):
     if request.method != "GET":
         return JsonResponse({"success": False, "message": "Method not allowed."}, status=405)
     rate = item.hsn_sac_tax_rate
+    if item.apply_gst and rate:
+        current = resolve_item_rates([item], strict=False).get(rate.hsn_sac_id)
+        if current is None or current.pk != rate.pk:
+            rate = None  # Never silently change a saved verification.
     return JsonResponse({"success": True, "item": {
         "name": item.name, "description": item.description, "category": item.category_id,
         "category_name": item.category.name,
         "selling_price": str(item.selling_price), "apply_gst": item.apply_gst,
         "hsn_sac_tax_rate": rate.pk if rate else None,
         "hsn_label": f"{rate.hsn_sac.code} — {rate.hsn_sac.description} | GST {rate.gst_rate}%" if rate else "",
+        "review_code": item.hsn_sac_tax_rate.hsn_sac.code if item.hsn_sac_tax_rate_id and not rate else "",
         "packaging_charge": str(item.packaging_charge or Decimal("0.00")),
         "track_inventory": item.track_inventory, "stock_unit": item.stock_unit, "sku":item.sku or "", "barcode":item.barcode or "",
         "image_url": item.image_url, "image_license": item.image_license,
@@ -1097,16 +1177,10 @@ def _save_item(request, existing=None):
         if not gst_enabled:
             return _form_error(request, "GST billing is not enabled for this organisation.")
 
-        if not tax_rate_id.isdecimal():
-            return _form_error(request, "Please select an HSN/SAC tax rate.")
-
-        tax_rate = get_available_hsn_sac_rates().filter(pk=int(tax_rate_id)).first()
-
-        if tax_rate is None:
-            return _form_error(
-                request,
-                "The selected HSN/SAC tax rate is unavailable or expired.",
-            )
+        try:
+            tax_rate = selected_current_rate(tax_rate_id)
+        except ValidationError as exc:
+            return _form_error(request, exc.messages[0])
     elif not gst_enabled and existing and existing.apply_gst:
         # An organisation-wide pause should not erase the item's saved classification.
         apply_gst = existing.apply_gst

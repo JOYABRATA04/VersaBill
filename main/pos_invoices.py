@@ -14,7 +14,9 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .access_control import workspace_required
 from .models import (InvoiceMaster, InvoiceSequenceMaster, OrderMaster, ReceiptDispatch,
                      OrganisationPaymentTypeMaster, OrganisationPrintSettingsMaster, OutletPrintSettingsMaster)
-from .printing import receipt_logo_source
+from .printing import (
+    get_print_preview_business_details, receipt_logo_source, resolve_print_values, sample_receipt,
+)
 
 CENT = Decimal('0.01')
 ZERO = Decimal('0.00')
@@ -32,15 +34,14 @@ def print_settings(order):
 
 def outlet_print_settings(organisation_id, outlet_id):
     base = OrganisationPrintSettingsMaster.objects.filter(organisation_id=organisation_id).first() or OrganisationPrintSettingsMaster()
-    override = OutletPrintSettingsMaster.objects.filter(outlet_id=outlet_id).first()
-    fields = ('bill_type','paper_size','template_style','header_message','footer_message','show_address','show_gstin','show_customer','show_tax','print_method','printer_name','auto_print_bill','number_of_copies','allow_reprint','duplicate_watermark')
-    result = {f: getattr(override,f) if override and getattr(override,f) is not None else getattr(base,f) for f in fields}
-    logo = override.logo if override and override.logo else (None if override and override.remove_organisation_logo else base.logo)
-    result['logo'] = logo
-    if result['paper_size'] not in ('58mm','80mm','A4','A5'):
-        result['paper_size']='80mm'
-    result['number_of_copies']=max(1,min(5,result['number_of_copies']))
-    return result
+    override = OutletPrintSettingsMaster.objects.filter(
+        outlet_id=outlet_id, outlet__organisation_id=organisation_id,
+    ).first()
+    return resolve_print_values(base, override)
+
+
+def printer_preferences(settings):
+    return {key: settings[key] for key in ('print_method', 'paper_size', 'printer_name')}
 
 
 def receipt_payment_methods(data, order=None):
@@ -138,20 +139,30 @@ def issue_invoice(order, *, local_confirmed=False, lines=None, payments=None, lo
 
 from .services.order_numbering import display_number
 
-def receipt_info(order, *, settings=None, invoice=None):
+def kitchen_print_job(order, ticket, settings):
+    if not ticket or not settings['auto_print_kot']:
+        return {}
+    url = reverse('main:pos_receipt', kwargs={'order_id': order.public_id})
+    return {
+        'kot_url': f'{url}?outlet_id={order.outlet_id}&kot={ticket.pk}',
+        **printer_preferences(settings),
+    }
+
+
+def receipt_info(order, *, settings=None, invoice=None, ticket=None):
     if invoice is None:
         invoice = getattr(order, "invoice", None)
     if settings is None:
         settings = print_settings(order)
     return {
+        **kitchen_print_job(order, ticket, settings),
         'order_number': display_number(order),
         'business_date': order.business_date,
         'invoice_number': invoice.number if invoice else '',
         'receipt_url': reverse('main:pos_receipt', kwargs={'order_id': order.public_id}) + '?outlet_id=' + str(order.outlet_id),
         'auto_print': settings['auto_print_bill'],
         'allow_reprint': settings['allow_reprint'],
-        'print_method': settings['print_method'],
-        'paper_size': settings['paper_size'],
+        **printer_preferences(settings),
     }
 
 
@@ -164,7 +175,7 @@ def printer_test(request):
         raise Http404('Outlet changed.')
     settings = outlet_print_settings(organisation.pk, outlet.pk)
     if request.GET.get('format') == 'preferences':
-        response = JsonResponse({key: settings[key] for key in ('print_method', 'paper_size')})
+        response = JsonResponse(printer_preferences(settings))
         response['Cache-Control'] = 'private, no-store'
         return response
     return render(request, 'main/invoice_print.html', {
@@ -173,12 +184,8 @@ def printer_test(request):
         'receipt_logo_src': receipt_logo_source(settings['logo']),
         'payment_methods': ('Cash',),
         'data': {
+            **sample_receipt(get_print_preview_business_details(organisation, outlet)),
             'document_type': 'Printer test',
-            'seller': {'organisation': organisation.name},
-            'currency': 'INR',
-            'lines': [{'item_name': 'Sample item', 'quantity': 1, 'subtotal': 100}],
-            'subtotal': 100, 'total': 100, 'packaging': 0, 'discount': 0,
-            'gst_amount': 0, 'cess_amount': 0,
         },
     })
 
@@ -230,6 +237,23 @@ def receipt_page(request, order_id):
 
     if request.GET.get('outlet_id') != str(request.workspace_outlet.pk):
         raise Http404('Outlet changed.')
+    if request.method == 'GET' and 'kot' in request.GET:
+        token = request.GET['kot']
+        if not token.isascii() or not token.isdecimal() or len(token) > 19:
+            raise Http404
+        order = cashier_orders(request).filter(
+            public_id=order_id, status__in=[OrderMaster.Status.COMPLETED, OrderMaster.Status.HELD],
+        ).select_related('outlet', 'dining_table').first()
+        if not order:
+            raise Http404
+        settings = print_settings(order)
+        ticket = order.kitchen_tickets.filter(pk=int(token)).first() if settings['auto_print_kot'] else None
+        if not ticket:
+            raise Http404
+        return render(request, 'main/kot_print.html', {
+            'ticket': ticket, 'number': display_number(order), 'settings': settings,
+            'embedded': request.GET.get('embedded') == '1',
+        })
     order = cashier_orders(request).filter(public_id=order_id, status=OrderMaster.Status.COMPLETED).first()
     if not order:
         raise Http404('Sale unavailable.')
@@ -242,6 +266,7 @@ def receipt_page(request, order_id):
     bluetooth = request.method == 'POST' and request.GET.get('output') == 'bluetooth'
     if bluetooth and (
         not invoice or settings['print_method'] != 'automatic'
+        or settings['printer_name'] == 'default'
         or settings['paper_size'] not in ('58mm', '80mm')
         or request.POST.get('paper_size') != settings['paper_size']
     ):

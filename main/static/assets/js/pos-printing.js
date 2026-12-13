@@ -23,7 +23,7 @@
   const systemButton = byId('posUseSystemPrinter');
   const sendButton = byId('posSendReceipt');
   const supported = window.isSecureContext && Boolean(navigator.bluetooth);
-  const preferences = {print_method: dialog.dataset.method, paper_size: dialog.dataset.paper};
+  const preferences = {printer_name: dialog.dataset.printer, print_method: dialog.dataset.method, paper_size: dialog.dataset.paper};
   const storageKey = 'minty:pos-printer:' + dialog.dataset.organisationId + ':' + dialog.dataset.outletId;
   const systemPrinter = 'system';
   const bluetoothProfiles = [
@@ -45,7 +45,7 @@
   }
 
   function isDirect(settings) {
-    return settings.print_method === 'automatic' && isThermal(settings);
+    return settings.printer_name !== 'default' && settings.print_method === 'automatic' && isThermal(settings);
   }
 
   function remember(id) {
@@ -72,6 +72,8 @@
       : '';
     bluetoothHelp.textContent = !supported
       ? 'This browser cannot connect directly over Bluetooth. Use a system printer.'
+      : preferences.printer_name === 'default'
+        ? 'POS uses the system print dialog. Choose This device in Print preferences for direct Bluetooth printing.'
       : isDirect(preferences)
         ? ''
         : 'You can connect and test a Bluetooth printer here. Set Printing method to Automatic in Print Preferences to send POS receipts directly to it.';
@@ -90,6 +92,10 @@
   }
 
   function showReceiptStatus(job, message, phase = 'idle') {
+    if (job.kitchen) {
+      if (phase === 'error') window.VersaBill?.toast('Check kitchen token printing in Kitchen.', 'warning');
+      return;
+    }
     if (receipt !== job || !receiptPanel) return;
     receiptPanel.dataset.phase = phase;
     receiptPanel.hidden = !message;
@@ -163,7 +169,7 @@
   }
 
   async function restoreConnection() {
-    if (!isThermal(preferences) || !supported || !usesBluetooth() || device?.gatt.connected || busy) return;
+    if (!isDirect(preferences) || !supported || !usesBluetooth() || device?.gatt.connected || busy) return;
     await withPrinter(() => setDevice(null), async () => {
       const printer = await savedPrinter();
       await writableEndpoint(printer);
@@ -442,8 +448,9 @@
     });
   }
 
-  function printInBrowser(job) {
+  function printInBrowser(job, done = () => {}) {
     if (browserJob) {
+      done();
       showReceiptStatus(job, 'A browser print request is already open. Use View / print receipt.', 'error');
       return;
     }
@@ -455,12 +462,18 @@
     frame.className = 'pos-print-frame';
     frame.title = 'Receipt printing';
     frame.tabIndex = -1;
-    frame.src = url.href;
+    // Post directly for bills. The receipt endpoint checks CSRF and locks the
+    // invoice before rendering, avoiding a second fetch and logo conversion.
+    const csrf = root?.querySelector('[name="csrfmiddlewaretoken"]');
+    const submitBill = !job.kitchen && csrf && url.origin === location.origin;
+    if (submitBill) frame.name = 'minty-bill-' + Date.now();
+    else frame.src = url.href;
     const cleanup = () => {
       clearTimeout(timeout);
       window.removeEventListener('message', receive);
       frame.remove();
       browserJob = null;
+      done();
     };
     const receive = event => {
       if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== 'minty-receipt-print') return;
@@ -482,13 +495,43 @@
     browserJob = frame;
     window.addEventListener('message', receive);
     document.body.append(frame);
+    if (submitBill) {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = url.href;
+      form.target = frame.name;
+      form.hidden = true;
+      form.append(csrf.cloneNode());
+      document.body.append(form);
+      form.submit();
+      form.remove();
+    }
   }
 
   sendButton?.addEventListener('click', () => {
     if (receipt && !busy && !receipt.thermalAttempted) void printThermal(receipt, false);
   });
 
+  async function printKitchen(job) {
+    if (!job.kot_url || job.replayed) return;
+    const warn = () => window.VersaBill?.toast('Check the kitchen token. Use Kitchen to print it manually if needed.', 'warning');
+    if (!isDirect(job) || !usesBluetooth()) {
+      if (browserJob) return warn();
+      await new Promise(resolve => printInBrowser({...job, receipt_url: job.kot_url, kitchen: true}, resolve));
+      return;
+    }
+    if (restoringConnection) await restoringConnection;
+    if (busy) return warn();
+    await withPrinter(warn, async () => {
+      const printer = await savedPrinter();
+      const sheet = await receiptSheet(job.kot_url, job.paper_size);
+      const bands = await rasterize(sheet, job.paper_size);
+      await sendThermal(await writableEndpoint(printer), bands, 1);
+    });
+  }
+
   window.mintyPosPrinting = {
+    printKitchen,
     addCompletedSaleAction(job, row) {
       if (!job.invoice_number || !isDirect(job) || !usesBluetooth()) return;
       const button = document.createElement('button');
@@ -504,12 +547,14 @@
       });
       row.append(button, message);
     },
-    afterCheckout(result) {
+    async afterCheckout(result) {
       receipt = result;
-      Object.assign(preferences, {paper_size: result.paper_size, print_method: result.print_method});
+      Object.assign(preferences, {printer_name: result.printer_name, paper_size: result.paper_size, print_method: result.print_method});
       showReceiptStatus(result, '');
       updateControls();
-      if (!result.auto_print || result.replayed) return;
+      if (result.replayed) return;
+      if (result.kot_url) await printKitchen(result);
+      if (!result.auto_print) return;
       if (isDirect(result) && usesBluetooth()) void printThermal(result, true);
       else printInBrowser(result);
     },

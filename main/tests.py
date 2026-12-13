@@ -162,6 +162,134 @@ class WorkspaceScopeIntegrationTests(TestCase):
         import json
         return self.client.post(reverse("main:switch_outlet"), data=json.dumps(payload), content_type="application/json")
 
+    @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+    def test_imported_restaurant_menu(self):
+        from pathlib import Path
+        from django.core.management import call_command
+        from .models import HsnSacMaster, HsnSacTaxRateMaster, PermissionMaster
+        path = str(Path(__file__).resolve().parents[1] / "minty_restaurant_service.csv")
+        self.membership.role.permissions.add(PermissionMaster.objects.create(
+            code="products.manage", name="Items", module="Test"))
+        self.org.business_category = "Restaurant & Café"
+        self.org.save(update_fields=["business_category"])
+        call_command("import_verified_hsn", path)
+        self.assertFalse(HsnSacMaster.objects.filter(code="996331").exists())
+        for _ in range(2):
+            call_command("import_verified_hsn", path, apply=True)
+        rate = HsnSacTaxRateMaster.objects.get(hsn_sac__code="996331")
+        self.assertEqual(rate.gst_rate, 5)
+        keywords = rate.hsn_sac.search_keywords
+        self.assertEqual(len(keywords), len(set(keywords)))
+        def codes(q):
+            payload = self.client.get(reverse("main:search_hsn_sac"), {"q": q, "name": q}).json()
+            return [row["code"] for row in payload["results"]]
+        for q in ("Black Coffee", "Large Cold Brew", "Filter Coffee", "Butter Chicken",
+                  "Kosha Mangsho", "Paneer Butter Masala", "Rasmalai", "Masala Dosa"):
+            self.assertEqual(codes(q), ["996331"], q)
+        for q in ("Packaged coffee", "Frozen butter chicken", "Beer", "Coffee machine",
+                  "Coffee beans", "Rum coffee", "Filter coffee powder", "Bottled juice"):
+            self.assertNotIn("996331", codes(q), q)
+        self.org.business_category = "Retail & Grocery"
+        self.org.save(update_fields=["business_category"])
+        self.assertEqual(codes("Butter Chicken"), [])
+
+    @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+    def test_cafe_service_suggestion_requires_confirmation_and_current_rate(self):
+        from .models import (HsnSacMaster, HsnSacTaxRateMaster, MenuItemMaster,
+                             MenuItemHsnSacVerificationMaster, OrganisationGSTSettingsMaster,
+                             PermissionMaster)
+        permission = PermissionMaster.objects.create(code="products.manage", name="Items", module="Test")
+        self.membership.role.permissions.add(permission)
+        OrganisationGSTSettingsMaster.objects.create(organisation=self.org)
+        self.org.business_category = "Restaurant & Café"
+        self.org.save(update_fields=["business_category"])
+        url = reverse("main:search_hsn_sac")
+        search = {"q": "Black Coffee", "name": "Black Coffee"}
+        with patch("main.classification_lookup.online_candidates") as remote:
+            missing = self.client.get(url, search).json()
+            self.assertEqual(missing["results"], [])
+            self.assertIn("996331", missing["message"])
+            remote.assert_not_called()
+
+        service = HsnSacMaster.objects.create(code="996331", classification_type="services",
+                                               description="Restaurant service")
+        rate = HsnSacTaxRateMaster.objects.create(hsn_sac=service, gst_rate=5,
+                                                  effective_from=timezone.localdate())
+        for params in (search, {"q": "Black Coffee made from beans", "name": "Black Coffee"},
+                       {"q": "Iced Latte"}, {"q": "996331"}, {"q": "Masala chai"}):
+            self.assertEqual(self.client.get(url, params).json()["results"][0]["id"], rate.pk)
+        for q in ("packaged coffee", "coffee powder", "coffee machine", "coffee beans"):
+            self.assertEqual(self.client.get(url, {"q": q}).json()["results"], [])
+
+        item = MenuItemMaster.objects.get(organisation=self.org)
+        edit = reverse("main:edit_item", args=[item.pk])
+        self.assertFalse(item.apply_gst)
+        payload = {"name": "Black Coffee", "selling_price": "100", "category": item.category_id,
+                   "apply_gst": "on", "hsn_sac_tax_rate": rate.pk}
+        ajax = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
+        self.assertTrue(self.client.post(edit, payload, **ajax).json()["success"])
+        item.refresh_from_db()
+        self.assertEqual(item.hsn_sac_tax_rate_id, rate.pk)
+        self.assertTrue(MenuItemHsnSacVerificationMaster.objects.filter(
+            item=item, tax_rate=rate, verified_by=self.owner).exists())
+        self.org.business_category = "Retail & Grocery"
+        self.org.save(update_fields=["business_category"])
+        self.assertEqual(self.client.get(url, search).json()["results"], [])
+        rate.is_active = False
+        rate.save()
+        self.assertEqual(self.client.get(url, {"q": "996331"}).json()["results"], [])
+        self.assertEqual(self.client.post(edit, payload, **ajax).status_code, 400)
+
+    @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+    def test_classification_search_and_tax_mode(self):
+        from .models import (HsnSacMaster, HsnSacTaxRateMaster, MenuItemMaster, PermissionMaster)
+        for code in ("products.manage", "settings.manage"):
+            self.membership.role.permissions.add(PermissionMaster.objects.create(code=code, name=code, module="Test"))
+        today = timezone.localdate()
+        tax, search = reverse("main:tax"), reverse("main:search_hsn_sac")
+        item = MenuItemMaster.objects.get(organisation=self.org)
+        self.assertNotContains(self.client.get(tax), "categorySuggestionForm")
+        query = {"q": "Lehenga", "name": "Lehenga"}
+        with patch("main.classification_lookup.online_candidates", return_value=([], "Offline")) as online:
+            local = self.client.get(search, query).json()
+            online.assert_not_called()
+            self.assertFalse(local["results"])
+            self.assertEqual({r["code"] for r in local["unverified_results"]}, {"6104", "6204"})
+            fallback = self.client.get(search, {**query, "references": 1}).json()
+            self.assertEqual(fallback["unverified_results"], local["unverified_results"])
+        code = HsnSacMaster.objects.create(code="6204", classification_type="goods", description="Woven skirts")
+        rate = HsnSacTaxRateMaster.objects.create(hsn_sac=code, gst_rate=5, effective_from=today)
+        for name in ("Lehenga", "Bridal lehnga", "woven skirt", "6204"):
+            result = self.client.get(search, {"q": name, "name": name}).json()["results"][0]
+            self.assertEqual(result["id"], rate.pk)
+        for name in ("Knitted lehenga", "Lehenga choli set", "Unstitched lehenga material"):
+            self.assertFalse(self.client.get(search, {"q": name}).json()["results"])
+        settings = dict(action="save_billing_preferences", enable_gst_billing="on",
+                        enable_non_gst_billing="on", default_billing_mode="gst", price_mode="exclusive")
+        self.client.post(tax, settings)
+        item.refresh_from_db()
+        self.assertFalse(item.apply_gst)
+        item.selling_price, item.apply_gst, item.hsn_sac_tax_rate = 100, True, rate
+        item.save()
+
+        def price():
+            return self.client.get(reverse("main:items")).context["items"][0].price_details
+
+        self.assertEqual(price()["final_price"], Decimal("105.00"))
+        self.client.post(tax, {**settings, "default_billing_mode": "non_gst"})
+        self.assertEqual(price()["default_price"], Decimal("100.00"))
+        self.assertEqual(price()["final_price"], Decimal("105.00"))
+        self.client.post(tax, {**settings, "price_mode": "inclusive"})
+        self.assertEqual(price()["gst_amount"], Decimal("4.76"))
+        rate.is_active = False
+        rate.save()
+        self.assertTrue(price()["rate_missing"])
+        new = HsnSacTaxRateMaster.objects.create(hsn_sac=code, gst_rate=12, effective_from=today-timedelta(days=1))
+        self.assertEqual(price()["gst_rate"], Decimal("12"))
+        self.assertEqual(self.client.get(search, query).json()["results"][0]["id"], new.pk)
+        item.refresh_from_db()
+        self.assertEqual(item.hsn_sac_tax_rate_id, rate.pk)
+
     def test_pos_quote_uses_item_tax_coupon_and_configured_payments(self):
         import json
         from .models import (PermissionMaster, MenuItemMaster, HsnSacMaster, HsnSacTaxRateMaster,
@@ -200,10 +328,74 @@ class WorkspaceScopeIntegrationTests(TestCase):
         offer = baseline.json()['recommendation']
         self.assertEqual(offer['code'], 'TEN')
         self.assertEqual(Decimal(offer['savings']), Decimal(baseline.json()['total']) - Decimal(response.json()['total']))
+        self.assertEqual(offer["discount"], "10.10")
         stale = self.client.get(reverse('main:pos_products'), {'outlet_id': self.b.pk})
         self.assertEqual(stale.status_code, 409)
         payload['code'] = 'INVALID'
         self.assertEqual(self.client.post(reverse('main:pos_quote'), json.dumps(payload), content_type='application/json').status_code, 400)
+
+    def test_coupon_reprices_gst_through_checkout(self):
+        import uuid
+        from .models import (PermissionMaster, MenuItemMaster, HsnSacMaster, HsnSacTaxRateMaster,
+                             CouponMaster, CouponCodeMaster, OrganisationPaymentTypeMaster, InvoiceMaster,
+                             GSTRegistrationMaster, OrganisationGSTSettingsMaster, OutletGSTRegistrationMaster)
+
+        self.membership.role.permissions.add(PermissionMaster.objects.create(code="pos.use", name="POS", module="POS"))
+        reg = GSTRegistrationMaster.objects.create(
+            organisation=self.org, gstin="27ABCDE1234F1Z2", legal_name="Shop",
+            registered_address="Test street", state_name="Maharashtra")
+        OutletGSTRegistrationMaster.objects.create(organisation=self.org, outlet=self.a, gst_registration=reg)
+        self.a.default_gst_registration = reg
+        self.a.save(update_fields=["default_gst_registration"])
+        prefs = OrganisationGSTSettingsMaster.objects.create(organisation=self.org)
+        code = HsnSacMaster.objects.create(code="1234", classification_type="goods", description="Test")
+        rate = HsnSacTaxRateMaster.objects.create(hsn_sac=code, gst_rate=5, effective_from=timezone.localdate())
+        item = MenuItemMaster.objects.create(organisation=self.org, category=self.org.menu_categories.first(),
+            name="Test product", selling_price=100, apply_gst=True, hsn_sac_tax_rate=rate)
+        coupon = CouponMaster.objects.create(organisation=self.org, name="Ten", discount_value=10,
+            per_customer_limit=None, valid_from=timezone.now()-timedelta(days=1), valid_until=timezone.now()+timedelta(days=1))
+        CouponCodeMaster.objects.create(organisation=self.org, coupon=coupon, code="TEN")
+        cash = OrganisationPaymentTypeMaster.objects.create(organisation=self.org, name="Cash", category="cash")
+        payload = dict(outlet_id=self.a.pk, mode="walk_in", items=[dict(id=item.pk, quantity=1)], compact=True)
+
+        def quote(**extra):
+            return self.client.post(reverse("main:pos_quote"), {**payload, **extra}, content_type="application/json").json()
+
+        self.assertEqual(quote()["tax"], "5.00")
+        prefs.price_mode = "inclusive"
+        prefs.save()
+        inclusive = quote(code="TEN")
+        self.assertEqual((inclusive["taxable_value"], inclusive["tax"], inclusive["total"]), ("85.71","4.29","90.00"))
+        prefs.price_mode = "exclusive"
+        prefs.save()
+        net = quote(code="TEN")
+        self.assertEqual((net["discount"], net["taxable_value"], net["tax"], net["total"]),
+                         ("10.00", "90.00", "4.50", "94.50"))
+        # A coupon restricted to one item must not reduce the other GST band.
+        other_code = HsnSacMaster.objects.create(code="5678", classification_type="goods", description="Other")
+        other_rate = HsnSacTaxRateMaster.objects.create(hsn_sac=other_code, gst_rate=18, effective_from=timezone.localdate())
+        other = MenuItemMaster.objects.create(organisation=self.org, category=item.category, name="Other",
+            selling_price=100, apply_gst=True, hsn_sac_tax_rate=other_rate)
+        coupon.item_scope = CouponMaster.SCOPE_ITEMS
+        coupon.save()
+        coupon.applicable_items.add(item)
+        mixed = quote(code="TEN", items=payload["items"] + [dict(id=other.pk, quantity=1)])
+        self.assertEqual((mixed["discount"], mixed["tax"], mixed["total"]), ("10.00", "22.50", "212.50"))
+        coupon.item_scope = CouponMaster.SCOPE_CATEGORIES
+        coupon.save()
+        coupon.applicable_categories.add(item.category)
+        self.assertEqual(quote(code="TEN")["tax"], "4.50")
+        self.assertEqual(quote()["tax"], "5.00")
+        sale = dict(payload, id=str(uuid.uuid4()), code="TEN", quote_fingerprint=net["quote_fingerprint"],
+                    confirmed=True, local_supply_confirmed=True, payments=[dict(method_id=str(cash.pk),
+                    name="Cash", category="cash", amount="94.50", received="94.50")])
+        for _ in range(2):
+            response = self.client.post(reverse("main:pos_checkout"), sale, content_type="application/json")
+            self.assertEqual(response.status_code, 200, response.content)
+        snapshot = InvoiceMaster.objects.get(order__organisation=self.org).snapshot
+        self.assertEqual(Decimal(snapshot["gst_amount"]), Decimal("4.50"))
+        self.assertEqual(Decimal(snapshot["discount"]), Decimal("10"))
+        self.assertEqual(Decimal(snapshot["total"]), Decimal("94.50"))
 
     def test_users_inventory_and_coupons_follow_selected_scope(self):
         response = self.switch({"scope": "organisation"})

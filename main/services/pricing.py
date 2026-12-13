@@ -13,7 +13,7 @@ from ..coupon_management import validate_coupon
 from ..models import (MenuItemMaster, MenuItemOutletPriceMaster, HsnSacTaxRateMaster,
     OrganisationGSTSettingsMaster, OutletGSTRegistrationMaster, GSTRegistrationMaster,
     OrganisationPOSSettingsMaster, OutletPOSSettingsMaster, OutletSettingsMaster,
-    CouponMaster, CustomerMaster, OrderMaster, OrganisationMaster, OutletMaster)
+    CustomerMaster, OrderMaster, OrganisationMaster, OutletMaster)
 
 CENT = Decimal('0.01')
 ZERO = Decimal('0.00')
@@ -141,6 +141,31 @@ class PreparedQuote:
     rates: dict
 
 
+def gst_billing_active(settings):
+    return bool(settings and settings.enable_gst_billing and settings.default_billing_mode == settings.MODE_GST)
+
+
+def current_gst_rates():
+    today = timezone.localdate()
+    return HsnSacTaxRateMaster.objects.filter(
+        is_active=True, hsn_sac__is_active=True, effective_from__lte=today,
+    ).filter(Q(effective_until__isnull=True) | Q(effective_until__gte=today)).select_related("hsn_sac")
+
+
+def resolve_item_rates(items, *, strict=True):
+    keys = {item.hsn_sac_tax_rate.hsn_sac_id for item in items
+            if item.apply_gst and item.hsn_sac_tax_rate_id}
+    rates = {}
+    for rate in current_gst_rates().filter(hsn_sac_id__in=keys).order_by():
+        if rate.hsn_sac_id in rates:
+            if strict:
+                raise ValidationError('Overlapping current GST rates require administrator review.')
+            rates[rate.hsn_sac_id] = None
+        else:
+            rates[rate.hsn_sac_id] = rate
+    return rates
+
+
 def prepare_quote(*, organisation, outlet, entries, mode='walk_in', parsed_cart=None):
     if outlet.organisation_id != organisation.pk or not outlet.is_active:
         raise ValidationError('Invalid outlet.')
@@ -157,7 +182,7 @@ def prepare_quote(*, organisation, outlet, entries, mode='walk_in', parsed_cart=
             raise ValidationError(f'{item.name} requires a whole-number quantity.')
     currency = currency_for(outlet)
     settings = OrganisationGSTSettingsMaster.objects.filter(organisation=organisation).first()
-    gst_on = bool(settings and settings.enable_gst_billing and settings.default_billing_mode == settings.MODE_GST)
+    gst_on = gst_billing_active(settings)
     inclusive = bool(gst_on and settings.price_mode == settings.PRICE_INCLUSIVE)
     registration = None
     if gst_on and items:
@@ -171,17 +196,7 @@ def prepare_quote(*, organisation, outlet, entries, mode='walk_in', parsed_cart=
         if currency != 'INR':
             raise ValidationError('GST quotations currently support INR only.')
     amounts = {item.pk: money(item.pos_price * quantities[item.pk]) for item in items}
-    rates = {}
-    if gst_on:
-        # Resolve current rates by classification without re-querying for every offer.
-        classifications = {item.hsn_sac_tax_rate.hsn_sac_id for item in items if item.apply_gst and item.hsn_sac_tax_rate_id}
-        today = timezone.localdate()
-        for rate in HsnSacTaxRateMaster.objects.filter(hsn_sac_id__in=classifications, is_active=True,
-                hsn_sac__is_active=True, effective_from__lte=today).filter(
-                Q(effective_until__isnull=True) | Q(effective_until__gte=today)).select_related('hsn_sac'):
-            if rate.hsn_sac_id in rates:
-                raise ValidationError('Overlapping current GST rates require administrator review.')
-            rates[rate.hsn_sac_id] = rate
+    rates = resolve_item_rates(items) if gst_on else {}
     return PreparedQuote(organisation, outlet, mode, quantities, items, amounts, sum(amounts.values(), ZERO),
         currency, gst_on, inclusive, registration, rates)
 
@@ -204,16 +219,12 @@ def price_quote(prepared, *, code='', customer='', first_order=_CHECK_FIRST_ORDE
         result = validate_coupon(organisation=prepared.organisation, outlet=prepared.outlet, code=code,
             bill_subtotal=prepared.subtotal, cart_items=cart, customer_reference=customer,
             is_first_order=first_order, preview_candidate=preview_candidate)
-        coupon = result['coupon']
         discount = result['discount_amount']
-        if coupon.item_scope == CouponMaster.SCOPE_ALL:
-            eligible = set(amounts)
-        elif coupon.item_scope == CouponMaster.SCOPE_ITEMS:
-            eligible = set(coupon.applicable_items.values_list('pk', flat=True))
-        else:
-            categories = set(coupon.applicable_categories.values_list('pk', flat=True))
-            eligible = {i.pk for i in items if i.category_id in categories}
-        shares = allocate_discount({k: v for k, v in amounts.items() if k in eligible}, discount)
+        eligible = result['eligible_item_ids']
+        eligible_amounts = amounts if eligible is None else {k: amounts[k] for k in eligible}
+        if sum(eligible_amounts.values(), ZERO) != result['eligible_subtotal']:
+            raise ValidationError('Coupon eligibility changed. Recalculate the bill.')
+        shares = allocate_discount(eligible_amounts, discount)
     lines = []
     for item in items:
         quantity = prepared.quantities[item.pk]
@@ -233,14 +244,25 @@ def price_quote(prepared, *, code='', customer='', first_order=_CHECK_FIRST_ORDE
         cess_rate = rate.cess_rate if rate else ZERO
         # Preview assumption: packaging is ancillary to the item and follows its
         # tax rate/price mode. Independent packaging supply needs a separate rule.
-        taxable, gst, cess, total = tax_breakdown(amounts[item.pk] - share + packaging, gst_rate, cess_rate, inclusive)
+        # Discount only eligible merchandise. Taxes are rounded per line, after
+        # allocation, so item-specific GST and cess rates are never averaged.
+        discounted_amount = amounts[item.pk] - share
+        taxable, gst, cess, total = tax_breakdown(
+            discounted_amount + packaging, gst_rate, cess_rate, inclusive,
+        )
         lines.append({'item_id': item.pk, 'item_name': item.name, 'quantity': quantity,
             'stock_unit': item.stock_unit, 'unit_price': item.pos_price, 'subtotal': amounts[item.pk],
             'packaging': packaging, 'discount': share, 'hsn_sac_code': rate.hsn_sac.code if rate else '',
             'tax_treatment': rate.tax_treatment if rate else '', 'gst_rate': gst_rate, 'cess_rate': cess_rate,
             'taxable_value': taxable, 'gst_amount': gst, 'cess_amount': cess, 'total': total})
     totals = {key: sum((line[key] for line in lines), ZERO) for key in ('subtotal', 'packaging', 'discount', 'gst_amount', 'cess_amount', 'total', 'taxable_value')}
-    return {**totals, 'tax': totals['gst_amount'] + totals['cess_amount'], 'inclusive': inclusive,
+    tax = totals['gst_amount'] + totals['cess_amount']
+    if code:
+        net = prepared.subtotal - discount + totals['packaging']
+        if (totals['discount'] != discount or totals['total'] != net + (ZERO if inclusive else tax)
+                or totals['taxable_value'] + tax != totals['total']):
+            raise ValidationError('Coupon totals do not reconcile. Recalculate the bill.')
+    return {**totals, 'tax': tax, 'inclusive': inclusive,
         'billing_mode': 'gst' if gst_on else 'non_gst', 'currency': currency, 'mode': mode,
         'outlet_id': prepared.outlet.pk,
         'gst_registration_id': prepared.registration.pk if prepared.registration else None, 'lines': lines}

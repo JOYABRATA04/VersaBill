@@ -1,6 +1,7 @@
 """Read-only online classification references, never authoritative tax rates."""
 import logging
 import re
+import unicodedata
 import requests
 from django.core.cache import cache
 
@@ -10,7 +11,24 @@ logger = logging.getLogger(__name__)
 
 
 def words(text):
-    return set(re.findall(r'[a-z0-9]+', text.lower())) - {'a', 'an', 'the', 'of', 'for', 'and', 'with', 'in'}
+    text = unicodedata.normalize("NFKC", text).casefold().replace("é", "e")
+    return {term for term in re.findall(r"[^\W_]+", text)
+            if len(term) > 1 and term not in {"an", "the", "of", "for", "and", "with", "in", "on", "to", "or", "item", "product"}}
+
+
+# Tariff headings are search hints only. A set, fabric or tailoring service
+# cannot be classified as a finished skirt from the trade name alone.
+def garment_references(terms):
+    if not terms & {"lehenga", "lehengas", "lehnga", "lahenga", "lengha", "ghagra", "chaniya", "skirt", "skirts"}:
+        return []
+    if terms & {"fabric", "material", "unstitched", "stitching", "tailoring", "rental", "rent", "set", "choli", "dupatta"}:
+        return []
+    headings = []
+    if not terms & {"knit", "knitted", "crocheted"} or terms & {"non", "not", "woven"}:
+        headings.append(("6204", "Finished women’s or girls’ skirt, not knitted or crocheted"))
+    if not terms & {"woven", "non", "not"}:
+        headings.append(("6104", "Finished women’s or girls’ skirt, knitted or crocheted"))
+    return [dict(code=code, description=description, type="goods") for code, description in headings]
 
 
 def online_candidates(query, *, service_code=''):
@@ -37,6 +55,8 @@ def online_candidates(query, *, service_code=''):
                         for r in payload if isinstance(r, dict) and isinstance(r.get('code'), str)
                         and re.fullmatch(r'\d{4}|\d{6}|\d{8}', r['code']) and isinstance(r.get('desc'), str)
                         and r.get('type') in ('goods', 'services')]
+                if not rows:
+                    raise ValueError('No usable reference rows')
                 cache.set(KEY, rows, 86400)
             except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
                 logger.warning('Online HSN catalogue unavailable: %s', type(exc).__name__)
@@ -44,6 +64,8 @@ def online_candidates(query, *, service_code=''):
                 rows = []
                 warning = 'Online catalogue temporarily unavailable.'
     terms = words(query)
+    hints = garment_references(terms)
+    prefixes = tuple(row["code"] + "5" for row in hints)
     ranked = []
     seen = set()
     if service_code == '996331':
@@ -52,6 +74,11 @@ def online_candidates(query, *, service_code=''):
     for row in rows:
         code = row['code']
         if code in seen:
+            continue
+        if prefixes and (code.startswith(prefixes) or code in ("6204", "6104")):
+            if code.startswith(prefixes) and row["type"] == "goods":
+                ranked.append((60, row))
+                seen.add(code)
             continue
         text = row['description']
         overlap = terms & words(text)

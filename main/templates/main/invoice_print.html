@@ -11,28 +11,44 @@
         .tools { margin: 16px auto; text-align: center; font: 12px Arial, sans-serif; padding: 0 12px; }
         .tools button { background: #18392f; color: white; border: 0; border-radius: 8px; padding: 10px 20px; cursor: pointer; }
         .tools button:disabled { opacity: .5; cursor: not-allowed; }
-        .sheet { width: 280px; max-width: calc(100% - 20px); margin: 12px auto; padding: 20px 17px; background: white; box-shadow: 0 5px 20px #203a2b14; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-        .sheet[data-paper="58mm"] { width: 215px; font-size: 10px; padding: 14px 10px; }
-        .sheet[data-paper="A5"] { width: 360px; }
-        .sheet[data-paper="A4"] { width: 420px; }
-        .r-brand, .r-footer { text-align: center; }
-        .r-brand h1 { font: 800 14px/1.4 Arial, sans-serif; letter-spacing: 2px; color: #1d3027; text-transform: uppercase; margin: 0 0 6px; }
-        .r-brand p, .r-footer { margin: 0; color: #6c7970; font-size: .95em; }
-        .r-brand img { max-width: 60px; max-height: 44px; object-fit: contain; margin-bottom: 6px; }
-        .r-divider { border-top: 1px dashed #aab4ac; margin: 10px 0; }
-        .r-row { display: flex; justify-content: space-between; gap: 6px; margin: 4px 0; }
-        .r-row > :last-child { text-align: right; }
-        .amount { white-space: nowrap; }
-        table { width: 100%; border-collapse: collapse; font: inherit; }
-        th, td { text-align: left; vertical-align: top; padding: 3px 0; }
-        th:last-child, td:last-child { text-align: right; padding-left: 6px; }
-        .r-total { font-weight: 800; font-size: 1.18em; color: #1d3027; }
-        .tax-detail { font-size: .86em; line-height: 1.4; }
-        .notice { font-size: .9em; text-align: center; }
-        .classic { border: 3px double #9fb0a4; font-family: Georgia, serif; }
-        .classic .r-divider, .professional .r-divider { border-top-style: solid; }
-        .professional { font-family: Arial, sans-serif; border-top: 4px solid #315b49; }
-        .professional .r-total { background: #eef3ed; padding: 5px; }
+        {% partialdef receipt_styles inline %}
+        .sheet, .sheet * { box-sizing: border-box; }
+        .sheet { width: 72mm; max-width: calc(100% - 20px); margin: 12px auto; padding: 2mm; background: white; box-shadow: 0 5px 20px #203a2b14; font: 9pt/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+        .sheet[data-paper="58mm"] { width: 48mm; font-size: 8pt; padding: 1mm; }
+        .sheet[data-paper="A5"] { width: 132mm; font-size: 10pt; }
+        .sheet[data-paper="A4"] { width: 194mm; font-size: 10pt; }
+        .sheet .r-brand, .sheet .r-footer { text-align: center; }
+        .sheet .r-brand h1 { font: 800 14px/1.4 Arial, sans-serif; letter-spacing: 2px; color: #1d3027; text-transform: uppercase; margin: 0 0 6px; }
+        .sheet .r-brand p, .sheet .r-footer { margin: 0; color: #6c7970; font-size: .95em; }
+        .sheet .r-brand img { max-width: 60px; max-height: 44px; object-fit: contain; margin-bottom: 6px; }
+        .sheet .r-divider { border-top: 1px dashed #aab4ac; margin: 10px 0; }
+        .sheet .r-row { display: flex; justify-content: space-between; gap: 6px; margin: 4px 0; }
+        .sheet .r-row > :last-child { text-align: right; }
+        .sheet .amount { white-space: nowrap; }
+        .sheet table { margin: 0; color: inherit; width: 100%; border-collapse: collapse; font: inherit; }
+        .sheet th, .sheet td { text-align: left; vertical-align: top; padding: 3px 0; }
+        .sheet th:last-child, .sheet td:last-child { text-align: right; padding-left: 6px; }
+        .sheet .r-total { font-weight: 800; font-size: 1.18em; color: #1d3027; }
+        .sheet .tax-detail { font-size: .86em; line-height: 1.4; }
+        .sheet .notice { font-size: .9em; text-align: center; }
+        .sheet.classic { border: 3px double #9fb0a4; font-family: Georgia, serif; }
+        .sheet.classic .r-brand h1 { font-variant: small-caps; text-transform: none; letter-spacing: 3px; }
+        .sheet.classic .r-divider, .sheet.professional .r-divider { border-top-style: solid; }
+        .sheet.professional { font-family: "DM Sans", Arial, sans-serif; }
+        .sheet.professional[data-paper] { padding-top: 0; }
+        .sheet.professional .r-brand {
+            margin: 0 -2mm 12px; padding: 3mm 2mm; background: #18392f;
+            print-color-adjust: exact; -webkit-print-color-adjust: exact;
+        }
+        .sheet.professional[data-paper="58mm"] .r-brand { margin-inline: -1mm; padding-inline: 1mm; }
+        .sheet.professional .r-brand h1 { color: #d9f477; text-transform: none; }
+        .sheet.professional .r-brand p { color: #b4c4b8; }
+        .sheet.professional .r-total {
+            background: #f1f5f0; color: #18392f; padding: 6px 8px; border-radius: 6px;
+            print-color-adjust: exact; -webkit-print-color-adjust: exact;
+        }
+        .sheet.professional .notice:first-child { margin: 0; padding: 6px 0; }
+        {% endpartialdef %}
         .copy { display: none; }
         @page { size: {% if settings.paper_size == 'A4' %}A4{% elif settings.paper_size == 'A5' %}A5{% else %}auto{% endif %}; margin: {% if settings.paper_size == 'A4' or settings.paper_size == 'A5' %}8mm{% else %}0{% endif %}; }
         @media print {
@@ -42,7 +58,8 @@
             .sheet[data-paper="58mm"] { width: 48mm; padding: 1mm; font-size: 8pt; }
             .sheet[data-paper="A4"], .sheet[data-paper="A5"] { width: 100%; font-size: 10pt; }
             .sheet:last-of-type { break-after: auto; }
-            .r-brand h1, .r-brand p, .r-footer, .r-total { color: black; }
+            .sheet .r-brand h1, .sheet .r-brand p, .sheet .r-footer, .sheet .r-total { color: black; }
+            .sheet.classic { border-color: black; }
             .copy { display: block; }
             tr, .r-row, header { break-inside: avoid; }
         }
@@ -70,32 +87,36 @@
         {% endif %}
     </div>
 
+    {% partialdef receipt_body inline %}
     {% with gst=data.billing_mode %}
-    <article class="sheet {{ settings.template_style }}" data-paper="{{ settings.paper_size|default:'80mm' }}" id="receiptSheet">
+    <article class="sheet {{ settings.template_style|default:"simple" }}" data-paper="{{ settings.paper_size|default:'80mm' }}" id="{% if preview %}printReceipt{% else %}receiptSheet{% endif %}">
         {% if duplicate and settings.duplicate_watermark %}
             <p class="notice"><strong>DUPLICATE COPY</strong></p>
         {% endif %}
         <header class="r-brand">
-            {% if receipt_logo_src %}
-                <img src="{{ receipt_logo_src }}" alt="Business logo">
+            {% if preview or receipt_logo_src %}
+                <img {% if preview %}id="receiptLogo"{% endif %} {% if receipt_logo_src %}src="{{ receipt_logo_src }}"{% else %}style="display:none"{% endif %} alt="Business logo">
             {% endif %}
             <h1>{% firstof data.seller.organisation data.seller.legal_name %}</h1>
             {% if gst == 'gst' and not legacy and data.seller.legal_name and data.seller.legal_name != data.seller.organisation %}
                 <p>{{ data.seller.legal_name }}</p>
             {% endif %}
-            {% if settings.header_message %}<p>{{ settings.header_message }}</p>{% endif %}
-            {% if settings.show_address or gst == 'gst' and not legacy %}
-                <p>{% firstof data.seller.registered_address data.seller.address %}</p>
+            {% if preview or settings.header_message %}<p {% if preview %}id="receiptHeaderPreview"{% endif %}>{{ settings.header_message }}</p>{% endif %}
+            {% if preview or settings.show_address or gst == 'gst' and not legacy %}
+                <p {% if preview %}id="receiptAddress"{% endif %}>{% firstof data.seller.registered_address data.seller.address %}</p>
             {% endif %}
             {% firstof data.seller.phone data.seller.phone_number order.outlet.phone_number order.organisation.phone_number as business_phone %}
             {% if business_phone %}<p>{{ business_phone }}</p>{% endif %}
-            {% if settings.show_gstin or gst == 'gst' and not legacy %}
-                {% if data.seller.gstin %}<p>GSTIN: {{ data.seller.gstin }}</p>{% endif %}
+            {% if preview or settings.show_gstin or gst == 'gst' and not legacy %}
+                {% if preview %}<p id="receiptGstin">{% if data.seller.gstin %}GSTIN: {{ data.seller.gstin }}{% endif %}</p>
+                {% elif data.seller.gstin %}<p>GSTIN: {{ data.seller.gstin }}</p>{% endif %}
             {% endif %}
             {% if gst == 'gst' and not legacy %}<p><strong>TAX INVOICE</strong></p>{% endif %}
         </header>
         <div class="r-divider"></div>
-        {% if printer_test %}
+        {% if preview %}
+            <div class="r-row"><span>Bill No: #2048</span><span>{% now "d/m/Y" %}</span></div>
+        {% elif printer_test %}
             <p class="notice">MINTY PRINTER TEST</p>
         {% elif legacy %}
             <p class="notice">Historical receipt — not a tax invoice.</p>
@@ -103,8 +124,8 @@
         {% else %}
             <div class="r-row"><span>Bill No: {{ invoice.number }}</span><span>{{ invoice.issued_at|date:'d/m/Y' }}</span></div>
         {% endif %}
-        {% if settings.show_customer or gst == 'gst' and not legacy and data.customer.gstin %}
-            <div>Customer: {{ data.customer.name|default:'Walk-in Customer' }}</div>
+        {% if preview or settings.show_customer or gst == 'gst' and not legacy and data.customer.gstin %}
+            <div {% if preview %}id="receiptCustomer"{% endif %}>Customer: {{ data.customer.name|default:'Walk-in Customer' }}</div>
             {% if settings.show_customer and data.customer.phone %}<div>{{ data.customer.phone }}</div>{% endif %}
             {% if gst == 'gst' and not legacy and data.customer.gstin %}
                 <div>GSTIN: {{ data.customer.gstin }}</div>
@@ -135,9 +156,9 @@
             <div class="r-row"><span>Subtotal</span><strong class="amount">{% if currency == 'INR' %}₹{% else %}{{ currency }} {% endif %}{{ data.subtotal|floatformat:2 }}</strong></div>
             {% if data.packaging|floatformat:'2u' != '0.00' %}<div class="r-row"><span>Packaging</span><strong>{{ data.packaging|floatformat:2 }}</strong></div>{% endif %}
             {% if data.discount|floatformat:'2u' != '0.00' %}<div class="r-row"><span>Discount</span><strong>−{{ data.discount|floatformat:2 }}</strong></div>{% endif %}
-            {% if settings.show_tax or gst == 'gst' and not legacy %}
+            {% if preview or settings.show_tax or gst == 'gst' and not legacy %}
                 {% if gst == 'gst' or data.gst_amount|floatformat:'2u' != '0.00' %}
-                    <div class="r-row">
+                    <div class="r-row" {% if preview %}id="receiptTax"{% endif %}>
                         <span>GST</span>
                         <strong>{{ data.gst_amount|floatformat:2 }}</strong>
                     </div>
@@ -146,7 +167,7 @@
                     <div class="r-row"><span>Cess</span><strong>{{ data.cess_amount|floatformat:2 }}</strong></div>
                 {% endif %}
             {% endif %}
-            {% if data.price_mode == 'inclusive' and gst == 'gst' %}<div class="tax-detail">Taxes included in prices.</div>{% endif %}
+
             <div class="r-row r-total"><span>TOTAL</span><span class="amount">{% if currency == 'INR' %}₹{% else %}{{ currency }} {% endif %}{{ data.total|floatformat:2 }}</span></div>
         {% endwith %}
         {% if payment_methods %}
@@ -157,13 +178,31 @@
             
             <!-- <div class="tax-detail">Authorised signature: __________</div> -->
         {% endif %}
-        {% if settings.footer_message %}
-            <div class="r-divider"></div>
-            <footer class="r-footer">{{ settings.footer_message }}</footer>
+        {% if preview or settings.footer_message %}
+            <div class="r-divider" {% if preview and not settings.footer_message %}hidden{% endif %}></div>
+            <footer class="r-footer" {% if preview %}id="receiptFooterPreview"{% endif %}>{{ settings.footer_message }}</footer>
         {% endif %}
     </article>
     {% endwith %}
+    {% endpartialdef %}
 
+    {% partialdef roll_size inline %}
+    <script>
+        (() => {
+            const sheet = document.getElementById('receiptSheet');
+            const paper = sheet.dataset.paper;
+            if (!['58mm', '80mm'].includes(paper)) return;
+            const rule = document.createElement('style');
+            document.head.append(rule);
+            function sizeRoll() {
+                const height = Math.ceil(sheet.offsetHeight * 25.4 / 96) + 4;
+                rule.textContent = '@page {size: ' + paper + ' ' + height + 'mm; margin: 0}';
+            }
+            window.addEventListener('load', sizeRoll, {once: true});
+            window.addEventListener('beforeprint', sizeRoll);
+        })();
+    </script>
+    {% endpartialdef %}
     <script>
         (() => {
             const form = document.getElementById('printForm');
@@ -187,6 +226,7 @@
 
             function printReceipt() {
                 const sheet = document.getElementById('receiptSheet');
+                document.querySelectorAll('.sheet.copy').forEach(node => node.remove());
                 const copies = Math.max(1, Math.min(5, Number('{{ settings.number_of_copies|unlocalize }}') || 1));
                 for (let i = 1; i < copies; i++) {
                     const copy = sheet.cloneNode(true);

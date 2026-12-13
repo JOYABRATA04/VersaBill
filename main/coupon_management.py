@@ -290,9 +290,9 @@ def _money(value):
     return Decimal(str(value or "0")).quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
 
 
-def _eligible_cart_amount(coupon, organisation, cart_items, fallback_subtotal):
+def _eligible_cart(coupon, organisation, cart_items, fallback_subtotal):
     if coupon.item_scope == CouponMaster.SCOPE_ALL:
-        return fallback_subtotal
+        return fallback_subtotal, None
     if not cart_items:
         raise ValidationError("Cart line items are required to validate this item-restricted coupon.")
 
@@ -310,23 +310,21 @@ def _eligible_cart_amount(coupon, organisation, cart_items, fallback_subtotal):
         item_ids.add(item_id)
         normalized.append((item_id, quantity, unit_price))
 
-    item_map = {
-        item.pk: item
-        for item in MenuItemMaster.objects.filter(
-            organisation=organisation,
-            pk__in=item_ids,
-            is_active=True,
-        ).select_related("category")
-    }
+    # Bound the lookup to this cart. Reuse this exact eligibility decision
+    # for allocation so validation and tax cannot disagree about eligible lines.
+    item_map = dict(MenuItemMaster.objects.filter(
+        organisation=organisation, pk__in=item_ids, is_active=True,
+    ).values_list("pk", "category_id"))
     if len(item_map) != len(item_ids):
         raise ValidationError("The cart contains an item that is unavailable in this organisation.")
 
     if coupon.item_scope == CouponMaster.SCOPE_ITEMS:
-        allowed_ids = set(coupon.applicable_items.values_list("pk", flat=True))
-        eligible_ids = allowed_ids
+        eligible_ids = set(coupon.applicable_items.filter(pk__in=item_ids).values_list("pk", flat=True))
     else:
-        allowed_categories = set(coupon.applicable_categories.values_list("pk", flat=True))
-        eligible_ids = {item.pk for item in item_map.values() if item.category_id in allowed_categories}
+        allowed_categories = set(coupon.applicable_categories.filter(
+            pk__in=set(item_map.values()),
+        ).values_list("pk", flat=True))
+        eligible_ids = {pk for pk, category in item_map.items() if category in allowed_categories}
 
     eligible_total = sum(
         (quantity * unit_price for item_id, quantity, unit_price in normalized if item_id in eligible_ids),
@@ -334,7 +332,7 @@ def _eligible_cart_amount(coupon, organisation, cart_items, fallback_subtotal):
     )
     if eligible_total <= 0:
         raise ValidationError("This coupon does not apply to any items in the current bill.")
-    return _money(eligible_total)
+    return _money(eligible_total), eligible_ids
 
 
 def validate_coupon(
@@ -407,7 +405,7 @@ def validate_coupon(
         if customer_uses >= coupon.per_customer_limit:
             raise ValidationError("This customer has already reached the coupon usage limit.")
 
-    eligible_subtotal = _eligible_cart_amount(coupon, organisation, cart_items, subtotal)
+    eligible_subtotal, eligible_ids = _eligible_cart(coupon, organisation, cart_items, subtotal)
     if coupon.discount_type == CouponMaster.DISCOUNT_PERCENTAGE:
         discount = (eligible_subtotal * coupon.discount_value / Decimal("100")).quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
         if coupon.max_discount is not None:
@@ -426,6 +424,7 @@ def validate_coupon(
         "code": code_obj.code,
         "bill_subtotal": subtotal,
         "eligible_subtotal": eligible_subtotal,
+        "eligible_item_ids": eligible_ids,
         "discount_amount": _money(discount),
         "payable_subtotal": _money(subtotal - discount),
     }

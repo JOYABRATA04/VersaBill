@@ -1180,16 +1180,38 @@ class HsnSacTaxRateMaster(models.Model):
 # =========================================================
 
 
+MAX_PRINT_LOGO_BYTES = 200 * 1024
+MAX_PRINT_LOGO_PIXELS = 12_000_000
+
+
 def validate_print_logo_size(value):
-    """Limit receipt logo uploads to 2 MB."""
-    if value and value.size > 2 * 1024 * 1024:
-        raise ValidationError("Logo size cannot exceed 2 MB.")
+    if value and not getattr(value, "_committed", False) and value.size > MAX_PRINT_LOGO_BYTES:
+        raise ValidationError("Logo size cannot exceed 200 KB.")
 
 
-PRINT_LOGO_VALIDATORS = [
-    FileExtensionValidator(allowed_extensions=["jpg", "jpeg", "png"]),
-    validate_print_logo_size,
-]
+def read_print_logo(value):
+    from PIL import Image, ImageOps
+    validate_print_logo_size(value)
+    FileExtensionValidator(allowed_extensions=["webp"])(value)
+    try:
+        value.seek(0)
+        with Image.open(value, formats=("WEBP",)) as image:
+            if image.width * image.height > MAX_PRINT_LOGO_PIXELS:
+                raise ValidationError("Logo dimensions are too large.")
+            return ImageOps.exif_transpose(image)
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        raise ValidationError("Upload a readable WebP logo.") from error
+    finally:
+        value.seek(0)
+
+
+def validate_print_logo(value):
+    # Previously stored logos remain valid when editing other preferences.
+    if value and not getattr(value, "_committed", False):
+        read_print_logo(value).close()
+
+
+PRINT_LOGO_VALIDATORS = [validate_print_logo]
 
 
 class OrganisationPrintSettingsMaster(models.Model):
@@ -1501,6 +1523,12 @@ class MenuCategoryMaster(models.Model):
     )
 
     name = models.CharField(max_length=120)
+
+    # A suggestion only. Items retain their independently confirmed rate.
+    suggested_classification = models.ForeignKey(
+        HsnSacMaster, null=True, blank=True, editable=False,
+        on_delete=models.PROTECT, related_name="+",
+    )
 
     slug = models.SlugField(
         max_length=140,

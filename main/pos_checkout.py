@@ -110,11 +110,11 @@ def parse_payments(order, rows, total, currency):
     return result
 
 
-def receipt(order, replay=False, *, invoice=None, payments=None):
+def receipt(order, replay=False, *, invoice=None, payments=None, ticket=None):
     if payments is None:
         payments = list(order.payments.all())
     return JsonResponse({'ok':True,'replayed':replay,'id':str(order.public_id),'total':str(order.total),
-        **receipt_info(order, invoice=invoice),'currency':order.currency,'completed_at':order.completed_at.isoformat(),
+        **receipt_info(order, invoice=invoice, ticket=ticket),'currency':order.currency,'completed_at':order.completed_at.isoformat(),
         'change':str(sum((p.change_given or ZERO for p in payments),ZERO)),
         'payments':[{'method':p.method_name,'amount':str(p.amount)} for p in payments]})
 
@@ -172,8 +172,8 @@ def checkout(request,data):
         result = _complete_checkout(request, data, public_id, fingerprint, parsed_cart)
     if isinstance(result, JsonResponse):
         return result
-    order, replayed, invoice, payments = result
-    return receipt(order, replayed, invoice=invoice, payments=payments)
+    order, replayed, invoice, payments, ticket = result
+    return receipt(order, replayed, invoice=invoice, payments=payments, ticket=ticket)
 
 
 def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
@@ -188,7 +188,7 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
     if order:
         if order.status==OrderMaster.Status.COMPLETED:
             if order.idempotency_key==public_id and order.checkout_fingerprint==fingerprint:
-                return order, True, None, None
+                return order, True, None, None, None
             return checkout_conflict(order)
         if order.status not in (OrderMaster.Status.DRAFT,OrderMaster.Status.HELD):
             return JsonResponse({'ok':False,'error':'This order was cancelled or is no longer open. Reconcile any money received before starting another sale.', 'closed_order':True},status=409)
@@ -260,8 +260,9 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
     assign_number(order)
     order.full_clean();order.save()
     deduct_sale_stock(order, result['lines'], checked_balances=checked_balances)
+    ticket = None
     if enabled(org) and order.mode!='walk_in':
-        send_delta(order, result['lines'], sent=sent)
+        ticket = send_delta(order, result['lines'], sent=sent)
     if order_has_saved_lines:
         order.lines.all().delete()
     lines = OrderItemMaster.objects.bulk_create([OrderItemMaster(order=order, **line) for line in result['lines']])
@@ -275,7 +276,7 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
         record_audit("payment.cash_recorded", org.pk, request.user.pk, order.public_id)
     if any(row["cashier_confirmed_upi"] for row in payments):
         record_audit("payment.upi_cashier_confirmed", org.pk, request.user.pk, order.public_id)
-    return order, False, invoice, recorded_payments
+    return order, False, invoice, recorded_payments, ticket
 
 
 @endpoint(require_GET)

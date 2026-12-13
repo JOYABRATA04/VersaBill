@@ -46,5 +46,7 @@ def best_coupon(*, prepared, customer, baseline):
             continue
         savings = baseline['total'] - result['total']
         if savings > 0 and (best is None or savings > best['savings']):
-            best = {'code':row.code, 'name':row.coupon.name, 'savings':savings}
+            # Rank on total savings, but label the coupon with its face value.
+            best = {'code': row.code, 'name': row.coupon.name, 'savings': savings,
+                    'discount': result['discount']}
     return best

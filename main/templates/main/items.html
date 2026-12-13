@@ -367,13 +367,17 @@
 
 
                         <div class="im-price">
-                            <strong>₹{{ item.price_details.final_price|floatformat:2 }}</strong>
-                            {% if item.price_details.applies_gst and price_mode == 'exclusive' %}<span>Before tax ₹{{ item.selling_price|floatformat:2 }}</span>{% endif %}
+                            <strong>₹{{ item.price_details.default_price|floatformat:2 }}</strong>
+                            {% if gst_active and item.price_details.applies_gst and price_mode == 'exclusive' %}<span>Before tax ₹{{ item.selling_price|floatformat:2 }}</span>{% endif %}
                         </div>
 
 
                         <div class="im-chips">
-                            {% if item.price_details.applies_gst %}
+                            {% if item.price_details.rate_missing %}
+                            <span class="im-chip">Review GST rate</span>
+                            {% elif item.price_details.applies_gst and not gst_active %}
+                            <span class="im-chip">Non-GST · GST preview ₹{{ item.price_details.final_price|floatformat:2 }}</span>
+                            {% elif item.price_details.applies_gst %}
                             <span class="im-chip gst"><i class="bi bi-percent"></i> GST {{ item.price_details.gst_rate }}%</span>
                             {% else %}
                             <span class="im-chip">No GST</span>
@@ -445,8 +449,8 @@
                             <td>{{ item.category.name }}</td>
                             <td>₹{{ item.selling_price|floatformat:2 }}</td>
                             <td>
-                                <b>₹{{ item.price_details.final_price|floatformat:2 }}</b>
-                                <span class="im-sub">{% if item.price_details.applies_gst %}GST {{ item.price_details.gst_rate }}%{% else %}No GST{% endif %}</span>
+                                <b>₹{{ item.price_details.default_price|floatformat:2 }}</b>
+                                <span class="im-sub">{% if item.price_details.rate_missing %}Review GST rate{% elif item.price_details.applies_gst and not gst_active %}Non-GST · GST preview ₹{{ item.price_details.final_price|floatformat:2 }}{% elif item.price_details.applies_gst %}GST {{ item.price_details.gst_rate }}%{% else %}No GST{% endif %}</span>
                             </td>
                             <td>₹{{ item.price_details.packaging_charge|floatformat:2 }}</td>
                             <td>
@@ -704,7 +708,7 @@
                                     <div>
                                         <b>Apply GST to this item</b>
                                         <small>
-                                            {% if gst_enabled %}Choose a verified HSN/SAC classification for GST billing.{% else %}GST billing is turned off for your organisation.{% endif %}
+                                            {% if gst_enabled %}Choose a verified HSN/SAC classification for GST billing.{% if not gst_active %} POS currently uses non-GST billing.{% endif %}{% else %}GST billing is turned off for your organisation.{% endif %}
                                         </small>
                                     </div>
                                     <div class="form-check form-switch m-0 p-0"><input class="form-check-input"
@@ -944,6 +948,16 @@
 
         let hsnSearchTimeout = null;
         let hsnRequestNumber = 0;
+        let hsnController = null;
+        let hsnPendingUrl = "";
+
+        function cancelHsnSearch() {
+            clearTimeout(hsnSearchTimeout);
+            hsnRequestNumber += 1;
+            hsnController?.abort();
+            hsnController = null;
+            hsnPendingUrl = "";
+        }
 
 
         function clearHsnSelection() {
@@ -956,16 +970,6 @@
 
         function renderHsnResults(results) {
             hsnResults.innerHTML = "";
-
-
-            if (!results.length) {
-                hsnResults.innerHTML =
-                    '<div class="alert alert-light mb-0">' +
-                    'No matching current classification found. ' +
-                    'Try another description or enter the HSN/SAC code.' +
-                    '</div>';
-                return;
-            }
 
 
             results.forEach(function (result) {
@@ -982,14 +986,15 @@
                     '<span class="badge bg-light text-dark">' + escapeHtml(type) + '</span>' +
                     '</div>' +
                     '<div class="mt-2">' + escapeHtml(result.description) + '</div>' +
-                    (result.service_context ? '<div class="small text-warning mt-2">Restaurant service candidate only. Confirm that the service and rate apply to this supply.</div>' : '') +
+                    (result.garment_context ? '<div class="small text-muted mt-2">Check fabric, construction and sale value. Confirm only for a finished skirt sold separately.</div>' : '') +
+                    (result.service_context ? '<div class="small text-warning mt-2">Confirm this is prepared restaurant or café service and the rate applies at every outlet selling this item. Check specified premises and input tax credit conditions.</div>' : '') +
                     '<div class="small text-muted mt-2">' +
                     'Tax treatment: ' + escapeHtml(result.tax_treatment_label) +
                     ' · GST: ' + escapeHtml(result.gst_rate) + '%' +
                     ' · Cess: ' + escapeHtml(result.cess_rate) + '%' +
                     '</div>' +
                     '<div class="small text-muted">Effective from: ' + escapeHtml(result.effective_from) + '</div>' +
-                    '<button type="button" class="btn btn-sm btn-outline-primary mt-3">' +
+                    '<button type="button" class="btn btn-sm btn-primary-soft mt-3">' +
                     'Confirm this classification</button>';
 
 
@@ -1021,9 +1026,8 @@
         }
 
 
-        async function searchHsnSac() {
-            if (hsnGroup.hidden) return;
-            const requestNumber = ++hsnRequestNumber;
+        async function searchHsnSac(references = false) {
+            if (hsnGroup.hidden || !applyGst.checked) return;
 
 
             const itemName = nameInput.value.trim();
@@ -1039,19 +1043,25 @@
             }
 
 
-            hsnStatus.textContent = "Searching the HSN/SAC catalogue...";
-            hsnResults.innerHTML = "";
-
+            const params = new URLSearchParams({q: query});
+            if (!manualQuery && itemName) params.set("name", itemName);
+            if (references) params.set("references", "1");
+            const searchUrl = "{% url 'main:search_hsn_sac' %}?" + params;
+            if (hsnPendingUrl === searchUrl) return;
+            cancelHsnSearch();
+            const requestNumber = hsnRequestNumber;
+            hsnPendingUrl = searchUrl;
+            hsnController = new AbortController();
+            hsnStatus.textContent = "Searching the HSN/SAC catalogue…";
+            hsnResults.replaceChildren();
 
             try {
-                const url = "{% url 'main:search_hsn_sac' %}" + "?q=" + encodeURIComponent(query);
-                const searchUrl = url + (manualQuery ? "" : "&name=" + encodeURIComponent(itemName));
                 const response = await fetch(searchUrl, {
                     headers: { "X-Requested-With": "XMLHttpRequest" },
-                    credentials: "same-origin"
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    signal: hsnController.signal
                 });
-
-
                 const data = await response.json();
 
 
@@ -1068,9 +1078,33 @@
                     (data.unverified_results || []).forEach(function (row) {
                         const card = document.createElement("div");
                         card.className = "border rounded-3 p-3 mt-2";
-                        card.textContent = row.code + " — " + row.description + " (reference only; rate not verified)";
+                        const title = document.createElement("strong");
+                        title.textContent = row.code;
+                        const note = document.createElement("small");
+                        note.className = "d-block text-muted";
+                        note.textContent = "Reference only · No verified rate";
+                        card.append(title, " — " + row.description, note);
                         hsnResults.appendChild(card);
                     });
+                    if (data.restaurant_hint) {
+                        const cafe = document.createElement("button");
+                        cafe.type = "button";
+                        cafe.className = "btn btn-light-soft btn-sm mt-2 me-2";
+                        cafe.textContent = "Check café service (996331)";
+                        cafe.onclick = () => {
+                            hsnSearch.value = "996331";
+                            searchHsnSac();
+                        };
+                        hsnResults.appendChild(cafe);
+                    }
+                    if (!references && data.can_lookup) {
+                        const lookup = document.createElement("button");
+                        lookup.type = "button";
+                        lookup.className = "btn btn-light-soft btn-sm mt-2 me-2";
+                        lookup.textContent = "Check online references";
+                        lookup.onclick = () => searchHsnSac(true);
+                        hsnResults.appendChild(lookup);
+                    }
                     const link = document.createElement("a");
                     link.href = "https://services.gst.gov.in/services/searchhsnsac";
                     link.target = "_blank";
@@ -1098,6 +1132,11 @@
                     escapeHtml(error.message || "HSN/SAC search is temporarily unavailable. Please try again.") +
                     '</div>';
                 hsnStatus.textContent = "Search unavailable.";
+            } finally {
+                if (requestNumber === hsnRequestNumber) {
+                    hsnController = null;
+                    hsnPendingUrl = "";
+                }
             }
         }
 
@@ -1106,12 +1145,11 @@
             const enabled = applyGst.checked && !applyGst.disabled;
 
 
-            hsnGroup.hidden = applyGst.disabled;
+            hsnGroup.hidden = !enabled;
 
 
             if (!enabled) {
-                clearTimeout(hsnSearchTimeout);
-                hsnRequestNumber += 1;
+                cancelHsnSearch();
                 hsnSearch.value = "";
                 hsnResults.innerHTML = "";
                 hsnStatus.textContent = "Enter an item name or description to search.";
@@ -1133,21 +1171,19 @@
             if (event.key === "Enter") { event.preventDefault(); findHsnButton.click(); }
         });
         function scheduleHsnSearch() {
-            clearTimeout(hsnSearchTimeout);
-            hsnRequestNumber += 1;
-            hsnResults.innerHTML = "";
-            if (!hsnGroup.hidden && applyGst.checked) hsnSearchTimeout = setTimeout(searchHsnSac, 350);
+            cancelHsnSearch();
+            hsnResults.replaceChildren();
+            if (!hsnGroup.hidden && applyGst.checked) {
+                hsnSearchTimeout = setTimeout(searchHsnSac, 350);
+            }
         }
-        hsnSearch.addEventListener("input", function () { clearTimeout(hsnSearchTimeout); hsnRequestNumber += 1; });
+        hsnSearch.addEventListener("input", scheduleHsnSearch);
         [nameInput, descriptionInput].forEach(input => input.addEventListener("input", function () {
             if (hsnGroup.hidden) return;
             hsnSearch.value = "";
             clearHsnSelection();
-            clearTimeout(hsnSearchTimeout);
-            hsnRequestNumber += 1;
-            hsnResults.innerHTML = "";
+            scheduleHsnSearch();
         }));
-        [nameInput, descriptionInput].forEach(input => input.addEventListener("change", scheduleHsnSearch));
 
         // =====================================================
         // Images
@@ -1382,9 +1418,8 @@
             saveButton.innerHTML = originalSaveMarkup;
             categorySelect.querySelectorAll("[data-edit-only]").forEach(option => option.remove());
             clearTimeout(searchTimeout);
-            clearTimeout(hsnSearchTimeout);
+            cancelHsnSearch();
             currentSearch += 1;
-            hsnRequestNumber += 1;
 
 
             form.reset();
@@ -1451,6 +1486,10 @@
                     document.getElementById("stockUnit").value = item.stock_unit;
                     applyGst.checked = item.apply_gst && !applyGst.disabled;
                     updateGstFields();
+                    if (applyGst.checked && item.review_code) {
+                        hsnSearch.value = item.review_code;
+                        hsnStatus.textContent = "The saved rate changed or expired. Confirm a current rate.";
+                    }
                     if (applyGst.checked && item.hsn_sac_tax_rate) {
                         hsnRate.value = item.hsn_sac_tax_rate;
                         hsnSelected.textContent = "Selected: " + item.hsn_label;
@@ -1463,7 +1502,7 @@
                     itemModal.show();
                     if (item.apply_gst && applyGst.disabled) {
                         const status = document.getElementById("savedGstStatus");
-                        status.textContent = "Saved classification retained while GST billing is off: " + item.hsn_label;
+                        status.textContent = "Saved classification retained while GST billing is off: " + (item.hsn_label || item.review_code);
                         status.hidden = false;
                     }
                 } catch(error) { window.alert(error.message || "Cannot load item."); }
@@ -1472,9 +1511,8 @@
         });
         modalElement.addEventListener("hide.bs.modal", function () {
             clearTimeout(searchTimeout);
-            clearTimeout(hsnSearchTimeout);
+            cancelHsnSearch();
             currentSearch += 1;
-            hsnRequestNumber += 1;
         });
         modalElement.addEventListener("shown.bs.modal", function () {
             nameInput.focus();

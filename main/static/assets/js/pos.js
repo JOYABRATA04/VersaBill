@@ -17,7 +17,6 @@
   const AUTOSAVE_DELAY = 650;
   let quoteVersion = 0;
   let quotePending = false;
-  let displayedQuote = null;
   let preserveRecoveredBill = false;
   let quoteTimer, quoteController, autoTimer, lastSaved='', autoBlocked=false, paymentOpen=false;
   const quoteStatus = $('#quoteStatus');
@@ -53,7 +52,6 @@
     clearTimeout(quoteTimer);
     quoteController?.abort();
     state.quote = null;
-    if (!cart.size) displayedQuote = null;
     clearTimeout(autoTimer);
     const modeAvailable = orderModeAvailable();
     quotePending = modeAvailable && cart.size > 0;
@@ -82,14 +80,13 @@
       if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to calculate the bill.');
       quotePending = false;
       offersAvailable = result.offers !== false;
-      state.quote = displayedQuote = result;
+      state.quote = result;
       for (const line of result.lines || []) {
         const item = cart.get(String(line.item_id));
         if (item) item.price = Number(line.unit_price);
       }
       setText(quoteStatus, result.stock_error || result.invoice_error || '');
       scheduleAutoSave();
-      $('#taxMode').textContent = result.inclusive ? '(included)' : '';
       setText(couponHint, state.couponCode ? 'Coupon applied.' : '');
       render();
       measureBilling('versabill.cart_quote', started);
@@ -225,10 +222,10 @@
     const discount = Number(totals?.discount || 0);
     const applied = state.couponCode && discount > 0;
     const action = applied ? 'remove' : recommendation ? 'apply' : 'code';
-    const savings = money(applied ? discount : Number(recommendation?.savings || 0));
-    const detail = applied ? `Remove · ${savings} off` : recommendation ? `Apply · Save ${savings}` : 'Promo code';
-    const label = applied ? `Remove coupon ${state.couponCode}, currently saving ${savings}`
-      : recommendation ? `Apply best available offer ${recommendation.name}, save ${savings}` : 'Enter a promo code';
+    const savings = money(applied ? discount : Number(recommendation?.discount || 0));
+    const detail = applied ? `Remove · ${savings} off` : recommendation ? `Apply · ${savings} off` : 'Promo code';
+    const label = applied ? `Remove coupon ${state.couponCode}, discount ${savings}`
+      : recommendation ? `Apply best available offer ${recommendation.name}, discount ${savings}` : 'Enter a promo code';
     billOffer.dataset.action = action;
     billOffer.title = label;
     billOffer.setAttribute('aria-label', label);
@@ -238,20 +235,33 @@
     setText(billOfferDetail, detail);
   }
 
-  function render() {
-    renderCart();
-    const totals = state.quote;
-    renderBillOffer(totals);
-    const breakdown = displayedQuote;
+  function renderBreakdown(breakdown) {
     $('#billTaxRow').hidden = !breakdown || (Number(breakdown.tax) === 0 && breakdown.billing_mode !== 'gst');
     $('#billDiscountRow').hidden = !breakdown || Number(breakdown.discount) === 0;
     $('#billPackagingRow').hidden = !breakdown || Number(breakdown.packaging || 0) === 0;
     setText(nodes.subtotal, breakdown ? money(breakdown.subtotal) : cart.size ? '—' : money(0));
     if (breakdown) {
+      const discounted = Number(breakdown.discount) > 0 && breakdown.billing_mode === 'gst';
+      const basis = discounted && breakdown.taxable_value != null ? 'on ' + money(breakdown.taxable_value) : '';
+      setText($('#taxMode'), [breakdown.inclusive ? '(included)' : '', basis].filter(Boolean).join(' '));
       setText(nodes.tax, money(breakdown.tax));
       setText($('#cartPackaging'), money(breakdown.packaging || 0));
       setText(nodes.discount, `−${money(breakdown.discount)}`);
     }
+  }
+
+  function render() {
+    renderCart();
+    const totals = state.quote;
+    renderBillOffer(totals);
+    // Preserve the row positions during a reprice, never a previous tax amount.
+    if (quotePending) {
+      for (const field of [nodes.subtotal, nodes.tax, nodes.discount, $('#cartPackaging')]) setText(field, '—');
+      setText($('#taxMode'), '');
+    } else {
+      renderBreakdown(totals);
+    }
+
     renderTotal(pendingPayment ? due / 100 : totals ? Number(totals.total) : (cart.size ? null : 0));
     const count = `${cart.size} ${cart.size === 1 ? 'item' : 'items'}`;
     setText(nodes.mobileCount, count);
@@ -840,6 +850,7 @@
       state.draftVersion=result.version;lastSaved=signature;
       $('#shortOrder').textContent=result.order_number;
       setDraftIndicator(cart.size && draftSignature() === signature ? 'saved' : 'pending');
+      if (result.kot_url) void window.mintyPosPrinting?.printKitchen(result);
       if (status === 'held' && !automatic) { resetTicket(); notify('Order held.', 'success'); }
     }catch(e){
       if(epoch!==ticketEpoch || state.draftId!==payload.id)return;

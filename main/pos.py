@@ -97,7 +97,7 @@ def quote(request):
         if data.get('compact') is True:
             # The counter displays totals and unit prices. Checkout still uses the
             # fingerprint of the full server quote, including every priced field.
-            quote_fields = ('subtotal', 'discount', 'tax', 'total', 'packaging', 'billing_mode', 'inclusive', 'mode')
+            quote_fields = ('subtotal', 'discount', 'taxable_value', 'tax', 'total', 'packaging', 'billing_mode', 'inclusive', 'mode')
             payload = {field: result[field] for field in quote_fields}
             payload['lines'] = [
                 {'item_id': line['item_id'], 'unit_price': line['unit_price']}

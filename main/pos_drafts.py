@@ -247,7 +247,11 @@ def save_draft(request, data):
         ticket = send_delta(order, lines, sent=sent) if send_to_kitchen else None
         if ticket is not None and not order_changed:
             order.save(update_fields=['updated_at'])
-    return JsonResponse({'ok':True,'id':str(order.public_id),'version':version(order),'order_number':display_number(order),'total':str(order.total),'kot_id':ticket.pk if ticket else None})
+    job = {}
+    if ticket:
+        from .pos_invoices import kitchen_print_job, print_settings
+        job = kitchen_print_job(order, ticket, print_settings(order))
+    return JsonResponse({**job,'ok':True,'id':str(order.public_id),'version':version(order),'order_number':display_number(order),'total':str(order.total),'kot_id':ticket.pk if ticket else None})
 
 
 @endpoint(require_GET)

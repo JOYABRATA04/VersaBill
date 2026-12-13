@@ -400,7 +400,7 @@ def get_gst_settings_data(
             pk__in=allowed_outlets.values("pk")
         )
 
-    outlets = outlets.order_by("name")
+    outlets = outlets.select_related("default_gst_registration").order_by("name")
 
     assignments = (
         OutletGSTRegistrationMaster.objects.filter(
