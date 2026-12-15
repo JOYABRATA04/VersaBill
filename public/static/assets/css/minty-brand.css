@@ -31,3 +31,83 @@
    color: #a9c2b3;
    margin-bottom: 5px
 }
+
+/* Shared with sign-in and subscription screens, which do not load global.css. */
+dialog.minty-print-warning {
+  --mpw-pine: var(--pine-900, #18392f);
+  --mpw-lime: var(--citron, #d9f477);
+  --mpw-pad: clamp(18px, 5vw, 26px);
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(430px, calc(100% - 28px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: white;
+  color: var(--mpw-pine);
+  box-shadow: 0 10px 28px #08221838;
+  font: 400 15px/1.55 "DM Sans", sans-serif;
+  text-align: left;
+}
+.minty-print-warning::backdrop { background: #09241cb3; }
+.minty-print-warning header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px var(--mpw-pad);
+  background: linear-gradient(100deg, var(--mpw-pine) 40%, transparent),
+              radial-gradient(#d9f47733 1px, transparent 1.3px) 0 0 / 13px 13px, #204d3e;
+  color: var(--mpw-lime);
+}
+.minty-print-warning header span { font-size: 11px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; }
+.minty-print-warning h2 { margin: 6px 0 0; font: 800 clamp(23px, 6vw, 28px)/1.12 Manrope, sans-serif; letter-spacing: -.04em; color: white; }
+.minty-print-warning header svg { width: 28%; height: auto; }
+.minty-print-warning .mpw-body { padding: 20px var(--mpw-pad) 10px; }
+.minty-print-warning p { margin: 0 0 20px; color: #486157; font: inherit; }
+.minty-print-warning strong { color: var(--mpw-pine); }
+.minty-print-warning .workspace-printer-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.minty-print-warning button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--mpw-pine);
+  font: 700 14px/1.3 "DM Sans", sans-serif;
+  cursor: pointer;
+}
+.minty-print-warning .btn-light-soft { flex: 1; background: #eff3ef; }
+.minty-print-warning .btn-primary-soft { flex: 2 0 auto; background: var(--mpw-pine); color: white; }
+.minty-print-warning .btn-primary-soft svg { color: var(--mpw-lime); }
+.minty-print-warning button:focus-visible { outline: 3px solid #50896f; outline-offset: 2px; }
+.minty-print-warning .mpw-copy {
+  margin-top: 18px;
+  padding-top: 8px;
+  border-top: 1px dashed #d6e1d9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #536b60;
+  font-size: 13px;
+}
+.minty-print-warning .mpw-copy button { padding: 4px; font-size: 13px; white-space: nowrap; }
+.minty-print-warning .mpw-copy button:hover { text-decoration: underline; }
+@media (max-width: 767px), (pointer: coarse) {
+  dialog.minty-print-warning { box-shadow: none; }
+  .minty-print-warning header { background: var(--mpw-pine); }
+}
+@media (max-width: 359px) {
+  .minty-print-warning button { padding-inline: 8px; font-size: 13px; }
+  .minty-print-warning .btn-primary-soft svg { display: none; }
+}
+@media print { .minty-print-warning, .minty-print-warning::backdrop { display: none; } }

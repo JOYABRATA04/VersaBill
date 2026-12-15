@@ -4,6 +4,132 @@
 (() => {
   'use strict';
 
+  function showChromeWarning() {
+    if (window.self !== window.top) return;
+    const ua = navigator.userAgent;
+    const brands = navigator.userAgentData?.brands;
+    const other = navigator.brave || /Edg(?:A|iOS|e)?\/|OPR\/|OPiOS\/|SamsungBrowser|Vivaldi|YaBrowser|DuckDuckGo|UCBrowser|MiuiBrowser|HuaweiBrowser|Chromium\/|; wv\)|FBAN|FBAV|Instagram/i.test(ua);
+    const chrome = brands?.length
+      ? brands.some(({ brand }) => brand === 'Google Chrome')
+      : /(?:Chrome|CriOS)\//.test(ua);
+    if (chrome && !other) return;
+
+    const key = 'minty.printWarning.dismissed';
+    try {
+      if (sessionStorage.getItem(key)) return;
+    } catch { /* Storage may be disabled. */ }
+
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'minty-print-warning workspace-printer-dialog';
+    dialog.setAttribute('aria-labelledby', 'printWarningTitle');
+    dialog.setAttribute('aria-describedby', 'printWarningText');
+    dialog.innerHTML = `
+      <header>
+        <div>
+          <span>Minty · Printing</span>
+          <h2 id="printWarningTitle">Printing may<br>be limited</h2>
+        </div>
+        <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true" fill="none">
+          <path d="M23 36V9l6 4 6-4 6 4 6-4 6 4 6-4 6 4v23" fill="white"/>
+          <path d="M31 21h25M31 27h15" stroke="#89ad9e" stroke-width="3" stroke-linecap="round"/>
+          <rect x="9" y="33" width="70" height="37" rx="10" fill="#8bb4a2"/>
+          <rect x="9" y="31" width="70" height="34" rx="10" fill="#d9f477"/>
+          <circle cx="20" cy="41" r="2.5" fill="#18392f"/>
+          <path d="M20 54h48" stroke="#18392f" stroke-width="5" stroke-linecap="round"/>
+          <path d="M24 55h40v26l-5-3-5 3-5-3-5 3-5-3-5 3-5-3-5 3Z" fill="white"/>
+          <path d="M32 63h24M32 69h13" stroke="#89ad9e" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="74" cy="23" r="16" fill="#245644" stroke="#d9f477" stroke-width="2"/>
+          <path d="m69 18 10 10-5 4V14l5 4-10 10" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </header>
+      <div class="mpw-body">
+        <p id="printWarningText">For Bluetooth thermal printing, use <strong>Google Chrome</strong> on a device that supports Web Bluetooth. You can keep billing here.</p>
+        <div class="workspace-printer-actions">
+          <button type="button" class="btn btn-light-soft" autofocus>Ignore</button>
+          <button type="button" class="btn btn-primary-soft">Open in Chrome
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+        <div class="mpw-copy">
+          <span role="status">Prefer to switch manually?</span>
+          <button type="button">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="9" height="9" rx="2"/><path d="M10 4V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v5.5A1.5 1.5 0 0 0 3 10h1"/>
+            </svg>
+            <span>Copy URL</span>
+          </button>
+        </div>
+      </div>`;
+    const [ignore, launch, copy] = dialog.querySelectorAll('button');
+    const status = dialog.querySelector('[role="status"]');
+    if (ios) {
+      dialog.querySelector('p').textContent = 'Bluetooth printing may still be unavailable in Chrome on iPhone or iPad. You can keep billing here or print from a supported device.';
+    }
+    const dismiss = () => {
+      try { sessionStorage.setItem(key, '1'); } catch { /* Still allow dismissal. */ }
+      dialog.remove();
+    };
+    dialog.addEventListener('close', dismiss);
+    ignore.onclick = () => dialog.close ? dialog.close() : dismiss();
+
+    // Share only known page routes. Never forward filters, tokens, fragments,
+    // record IDs or action endpoints to another app or the clipboard.
+    function pageUrl() {
+      const url = new URL(location.href);
+      const local = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      if (!window.isSecureContext || (url.protocol !== 'https:' && !local) || url.username || url.password) {
+        status.textContent = 'Use a secure Minty connection to share this page.';
+        return null;
+      }
+      const page = /^\/main\/(?:auth|dashboard|pos|orders|kitchen|reservation|categories|items|inventory|addons|coupons|tables|customers|invoices|payments|users|permissions|reports|store-settings|tax|print-settings|payment-types|delivery|notifications|organisation-settings)\/$/;
+      return new URL(page.test(url.pathname) ? url.pathname : '/main/auth/', url.origin);
+    }
+
+    copy.onclick = async () => {
+      const url = pageUrl();
+      if (!url) return;
+      const label = copy.querySelector('span');
+      try {
+        await navigator.clipboard.writeText(url.href);
+        label.textContent = 'Copied!';
+        status.textContent = 'Paste into Chrome’s address bar.';
+      } catch {
+        label.textContent = 'Copy URL';
+        status.textContent = 'Copy unavailable. Open Minty directly in Chrome.';
+      }
+    };
+
+    launch.onclick = () => {
+      const url = pageUrl();
+      if (!url) return;
+      const { href, protocol } = url;
+      const rest = href.slice(protocol.length);
+      status.textContent = 'If Chrome stays closed, copy and paste the link into Chrome.';
+      let target;
+      if (/Android/i.test(ua)) {
+        target = `intent:${rest}#Intent;scheme=${protocol.slice(0, -1)};package=com.android.chrome;end`;
+      } else if (ios) {
+        target = (protocol === 'https:' ? 'googlechromes:' : 'googlechrome:') + rest;
+      } else {
+        target = 'google-chrome://' + href;
+      }
+      // Keep the user gesture. External protocol handling depends on the OS.
+      try { location.assign(target); } catch {
+        status.textContent = 'Launch blocked. Copy the link and paste it into Chrome.';
+      }
+    };
+    document.body.append(dialog);
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+
+  showChromeWarning();
+  // Standalone pages share the warning without binding workspace interactions.
+  if (document.currentScript?.hasAttribute('data-print-warning-only')) return;
+
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
   const money = (value) => new Intl.NumberFormat('en-IN', {
