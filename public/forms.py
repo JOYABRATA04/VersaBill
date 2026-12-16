@@ -30,7 +30,7 @@ class ContactEnquiryForm(forms.ModelForm):
             }),
             "email": forms.EmailInput(attrs={
                 "class": "form-control form-control-vb", "autocomplete": "email",
-                "placeholder": "you@business.com",
+                "placeholder": "you@example.com",
             }),
             "phone": forms.TextInput(attrs={
                 "class": "form-control form-control-vb", "autocomplete": "tel",

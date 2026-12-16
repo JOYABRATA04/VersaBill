@@ -1,120 +1,75 @@
 {% extends 'public/base.html' %}
 {% block content %}
-{% load static %}
-
-    <main id="main-content" tabindex="-1">
-        <section class="page-hero about-page-hero">
-            <div class="page-hero-inner">
-                <div class="breadcrumb-vb"><a href="{% url 'home' %}">Home</a><i
-                        class="bi bi-chevron-right"></i><span>Contact</span></div><span class="eyebrow">We would like to
-                    hear from you</span>
-                <h1>Let's talk about<br /><em>your business.</em></h1>
-                <p>Tell us what you sell, how your team works and what you would like to make easier. We will help you
-                    find the right next step.</p>
-            </div>
-        </section>
-        <section class="section">
-            <div class="container-vb contact-grid">
-                <aside class="contact-panel reveal"><span class="eyebrow" style="color:#d9f477">Get in touch</span>
-                    <h2>A real conversation can make the next step clearer.</h2>
-                    <p>Questions about features, plans or getting started? Send a note and share a little about your
-                        business.</p>
-                    <div class="contact-method"><i class="bi bi-envelope"></i>
-                        <div><small>EMAIL</small><b><a href="mailto:hello@minty.com">hello@minty.com</a></b>
-                        </div>
-                    </div>
-                    <div class="contact-method"><i class="bi bi-globe2"></i>
-                        <div><small>WEBSITE</small><b>{{ seo.display_host }}</b></div>
-                    </div>
-                    <div class="contact-method"><i class="bi bi-clock"></i>
-                        <div><small>ENQUIRY HOURS</small><b>Monday – Friday</b><small>For product, plan and onboarding
-                                enquiries.</small></div>
-                    </div>
-                    <div class="mt-5 pt-3"
-                        style="position:relative;z-index:1;color:rgba(255,255,255,.53);font-size:10px;line-height:1.7">
-                        For urgent account or transaction issues, use the support channel shown inside your
-                        authenticated Minty workspace.</div>
-                </aside>
-                <div class="contact-form-card reveal reveal-delay-1" id="contact-form">
-                    <span class="eyebrow">Send an enquiry</span>
-                    <h2 class="section-title" style="font-size:30px">What can we help you with?</h2>
-                    {% if enquiry_received %}
-                        <div class="form-feedback show mb-3" role="status">
-                            Thank you. The Minty team has received your enquiry.
-                        </div>
-                    {% endif %}
-                    <p class="section-lead" style="font-size:12px;margin-bottom:25px">
-                        Fill in the details below. Fields marked * are required.
-                    </p>
-                    <form method="post" action="{% url 'contact' %}#contact-form" data-contact-submit>
-                        {% csrf_token %}
-                        {{ form.submission_id }}
-                        {% if form.submission_id.errors %}
-                            <p class="text-danger small" role="alert">Reload this page and try again.</p>
-                        {% endif %}
-                        {% if form.non_field_errors %}
-                            <div class="text-danger small" role="alert">{{ form.non_field_errors }}</div>
-                        {% endif %}
-                        <div class="row g-3">
-                            {% for field in form.visible_fields %}
-                                {% if field.name == 'consent' %}
-                                    <div class="col-12">
-                                        <div class="form-check">
-                                            {{ field }}
-                                            <label class="form-check-label" for="{{ field.id_for_label }}"
-                                                style="font-size:10px;color:#758278">{{ field.label }} *</label>
-                                        </div>
-                                        {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
-                                        <div class="form-hint">
-                                            See our <a href="{% url 'privacy_policy' %}" style="text-decoration:underline">Privacy Policy</a>
-                                            for more information.
-                                        </div>
-                                    </div>
-                                {% else %}
-                                    <div class="{% if field.name == 'subject' or field.name == 'message' %}col-12{% else %}col-md-6{% endif %}">
-                                        <label class="form-label-vb" for="{{ field.id_for_label }}">
-                                            {{ field.label }}{% if field.field.required %} *{% endif %}
-                                        </label>
-                                        {{ field }}
-                                        {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
-                                    </div>
-                                {% endif %}
-                            {% endfor %}
-                            <div class="col-12">
-                                <button class="btn-vb btn-vb-dark" type="submit">Send enquiry <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-                                <div class="form-feedback" role="status" aria-atomic="true" data-contact-feedback></div>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </section>
-        <section class="section workflow">
-            <div class="container-vb">
-                <div class="section-head center reveal"><span class="eyebrow">A helpful starting point</span>
-                    <h2 class="section-title">A few details help us<br /><em>point you in the right direction.</em></h2>
-                </div>
-                <div class="workflow-grid">
-                    <article class="workflow-card reveal">
-                        <div class="workflow-number"><i class="bi bi-shop"></i></div>
-                        <h3>Your business</h3>
-                        <p>Share your business category, number of outlets and the kind of customers you serve.</p>
-                    </article>
-                    <article class="workflow-card reveal reveal-delay-1">
-                        <div class="workflow-number"><i class="bi bi-list-check"></i></div>
-                        <h3>Your workflow</h3>
-                        <p>Tell us whether you need counter billing, table service, kitchen tickets, inventory or
-                            reporting.</p>
-                    </article>
-                    <article class="workflow-card reveal reveal-delay-2">
-                        <div class="workflow-number"><i class="bi bi-calendar-check"></i></div>
-                        <h3>Your next step</h3>
-                        <p>Let us know whether you are exploring, ready for a trial or looking for a product
-                            walkthrough.</p>
-                    </article>
-                </div>
-            </div>
-        </section>
-    </main>
-
+<main id="main-content" tabindex="-1" class="contact-page">
+  <div class="container-vb section split">
+    <div>
+      <p class="eyebrow">Contact Minty</p>
+      <h1>Tell us about <em>your counter.</em></h1>
+      <p class="lead-copy">What slows you down during a rush? Tell us how you take orders and how many outlets you run. We can walk through your busiest sale or discuss pricing for your team.</p>
+      <aside class="contact-tip">
+        <i class="bi bi-shop" aria-hidden="true"></i>
+        <div><h3>Planning a walkthrough?</h3>
+          <p>Describe one order you’d like to try. For example, “Two guests share a table. One pays ₹100 in cash and the other pays the balance by UPI. How do we issue one receipt?”</p>
+        </div>
+      </aside>
+      <aside class="contact-tip">
+        <i class="bi bi-receipt" aria-hidden="true"></i>
+        <div><h3>Need help with printing?</h3>
+          <p>Include your printer model, paper width, browser and device. Leave out passwords, verification codes and customer data.</p>
+        </div>
+      </aside>
+      <a class="text-link" href="{% url 'home' %}#rush">Try a busy counter demo <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    <section class="contact-form-card panel" id="contact-form">
+      <h2>Send an enquiry</h2>
+      {% if enquiry_received %}
+          <div class="form-feedback show mb-3" role="status">
+              Thank you. The Minty team has received your enquiry.
+          </div>
+      {% endif %}
+      <p class="form-hint">
+          Fields marked * are required.
+      </p>
+      <form method="post" action="{% url 'contact' %}#contact-form" data-contact-submit>
+          {% csrf_token %}
+          {{ form.submission_id }}
+          {% if form.submission_id.errors %}
+              <p class="text-danger small" role="alert">Reload this page and try again.</p>
+          {% endif %}
+          {% if form.non_field_errors %}
+              <div class="text-danger small" role="alert">{{ form.non_field_errors }}</div>
+          {% endif %}
+          <div class="row g-3">
+              {% for field in form.visible_fields %}
+                  {% if field.name == 'consent' %}
+                      <div class="col-12">
+                          <div class="form-check">
+                              {{ field }}
+                              <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }} *</label>
+                          </div>
+                          {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                          <div class="form-hint">
+                              See our <a href="{% url 'privacy_policy' %}">Privacy Policy</a>
+                              for more information.
+                          </div>
+                      </div>
+                  {% else %}
+                      <div class="{% if field.name == 'subject' or field.name == 'message' %}col-12{% else %}col-md-6{% endif %}">
+                          <label class="form-label-vb" for="{{ field.id_for_label }}">
+                              {{ field.label }}{% if field.field.required %} *{% endif %}
+                          </label>
+                          {{ field }}
+                          {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                      </div>
+                  {% endif %}
+              {% endfor %}
+              <div class="col-12">
+                  <button class="btn-vb btn-vb-dark" type="submit">Send enquiry <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                  <div class="form-feedback" role="status" aria-atomic="true" data-contact-feedback></div>
+              </div>
+          </div>
+      </form>
+    </section>
+  </div>
+</main>
 {% endblock content %}

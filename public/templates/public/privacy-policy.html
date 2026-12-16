@@ -1,33 +1,28 @@
 {% extends 'public/base.html' %}
-{% load static %}
 {% block content %}
-    <main id="main-content" tabindex="-1">
-        <section class="page-hero about-page-hero">
-            <div class="page-hero-inner">
-                <div class="breadcrumb-vb"><a href="{% url 'home' %}">Home</a><i class="bi bi-chevron-right"></i><span>Privacy
-                        policy</span></div><span class="eyebrow">Your information matters</span>
-                <h1>Privacy, with <em>care and clarity.</em></h1>
-                <p>This page explains the intended privacy practices for the Minty website and service. Review and
-                    customise it for your actual business, infrastructure and legal obligations before publishing.</p>
-            </div>
-        </section>
-        <section class="section-sm">
+<main id="main-content" tabindex="-1">
+    <section class="dark section">
+        <div class="container-vb center">
+            <p class="eyebrow">Minty · Draft</p>
+            <h1>Privacy policy</h1>
+            <p class="lead-copy">Read how this draft policy covers information used by the Minty website and billing workspace.</p>
+        </div>
+    </section>
+    <section class="section">
             <div class="container-vb">
-                <article class="legal-content reveal"><span class="legal-updated">Template draft · Last updated: 30
+                <article class="legal-content"><span class="legal-updated">Template draft · Last updated: 30
                         October 2026</span>
                     <div class="legal-callout"><strong>Important:</strong> This is a general website template, not legal
                         advice. Replace the bracketed details, confirm the actual data flows and have the final policy
                         reviewed for the laws and markets in which Minty operates.</div>
                     <p>This Privacy Policy describes how <strong>[Legal entity name]</strong> (“Minty”, “we”, “us”
                         or “our”) may collect, use, disclose and protect information when you visit
-                        <strong>www.virsabill.com</strong>, contact us, create an account or use the Minty platform
+                        <strong>{{ seo.display_host }}</strong>, contact us, create an account or use the Minty platform
                         (the “Services”).</p>
                     <h2>1. Who is responsible for your information?</h2>
                     <p>The organisation responsible for the personal information described in this policy is [Legal
                         entity name], having its registered office at [Registered business address]. For privacy
-                        questions, contact <a href="mailto:privacy@virsabill.com">privacy@virsabill.com</a> or use the
-                        contact details shown on our Contact page. Replace these details with the correct legal entity
-                        and monitored contact channel.</p>
+                        questions, use the <a href="{% url 'contact' %}">Minty contact form</a>.</p>
                     <h2>2. Information we may collect</h2>
                     <p>The information collected depends on how you interact with Minty and which features your
                         organisation uses. This may include:</p>
@@ -101,14 +96,10 @@
                     <p>We may update this policy when our practices, Services or legal obligations change. We will
                         update the “Last updated” date and provide additional notice where required.</p>
                     <h2>14. Contact</h2>
-                    <p>For privacy questions or requests, contact [Privacy contact / Data Protection Officer] at <a
-                            href="mailto:privacy@virsabill.com">privacy@virsabill.com</a> or write to [Registered
+                    <p>For privacy questions or requests, contact [Privacy contact / Data Protection Officer] at <a href="{% url 'contact' %}">the Minty contact page</a> or write to [Registered
                         business address]. Ensure this contact is monitored before the policy goes live.</p>
                 </article>
             </div>
         </section>
     </main>
 {% endblock content %}
-    
-
-

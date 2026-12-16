@@ -1,12 +1,20 @@
-<div class="minty-page-loader" role="status">
-  <div class="minty-page-loader__panel">
-    <span class="minty-page-loader__art" aria-hidden="true">
-      <span class="minty-page-loader__paper"><span>₹</span></span>
-      <span class="minty-page-loader__slot"></span>
-    </span>
-    <span class="minty-page-loader__copy">
-      <strong>Minty</strong>
-      <span>Loading page…</span>
-    </span>
+{% if not inline %}<div class="bill-intro" aria-hidden="true">
+  <div class="intro-card">{% endif %}
+    <svg class="mini-printer" width="90" height="90" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+      <rect x="10" y="40" width="76" height="45" rx="12" fill="#10271f"/>
+      <path d="M10 58l6-21q1-5 7-5h50q6 0 7 5l6 21" fill="#294b3e"/>
+      <svg width="96" height="56" overflow="hidden">
+        <g class="mini-slip" stroke="#18392f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M25 58V8l5 3 6-3 6 3 6-3 6 3 6-3 6 3 5-3v50Z" fill="#fffefa" stroke-width="1.5"/>
+          <path d="m40 25 6 6 11-12"/><path opacity=".45" d="M34 39h28m-28 7h17"/>
+        </g>
+      </svg>
+      <rect x="10" y="53" width="76" height="27" rx="8" fill="#d9f477"/>
+      <path stroke="#18392f" stroke-width="4" stroke-linecap="round" d="M22 56h52M23 69h6"/>
+      <circle cx="73" cy="69" r="3" fill="#18392f"/>
+    </svg>
+{% if not inline %}
+    <strong>Minty</strong>
+    <span class="intro-track"></span>
   </div>
-</div>
+</div>{% endif %}

@@ -1,0 +1,95 @@
+<div class="printer-scene" role="img" aria-label="Sample sale at Copper Kettle Brews. A connected thermal printer prints a ₹340 cash receipt for two cappuccinos and a croissant.">
+  <svg viewBox="0 0 610 540" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="lid" x2="0" y2="1">
+        <stop stop-color="#f6f7f1"/><stop offset=".16" stop-color="#cdd9ca"/><stop offset=".68" stop-color="#e6ebe3"/><stop offset="1" stop-color="#fffefa"/>
+      </linearGradient>
+      <linearGradient id="shell">
+        <stop stop-color="#899e8e"/><stop offset=".025" stop-color="#d0dccc"/><stop offset=".12" stop-color="#f6f7f1"/>
+        <stop offset=".72" stop-color="#e6ebe3"/><stop offset=".94" stop-color="#bdcbbd"/><stop offset="1" stop-color="#7b9385"/>
+      </linearGradient>
+      <linearGradient id="recess" x2="0" y2="1">
+        <stop stop-color="#10271f"/><stop offset="1" stop-color="#294b3e"/>
+      </linearGradient>
+      <linearGradient id="paper" x2=".96" y2=".15">
+        <stop stop-color="#d6ded3"/><stop offset=".17" stop-color="#fffefa"/><stop offset=".76" stop-color="#fff"/><stop offset="1" stop-color="#f6f7f1"/>
+      </linearGradient>
+      <linearGradient id="lip" x2="0" y2="1">
+        <stop stop-color="#18392f" stop-opacity="0"/><stop offset="1" stop-color="#18392f" stop-opacity=".42"/>
+      </linearGradient>
+      <radialGradient id="shadow"><stop stop-color="#071811"/><stop offset="1" stop-color="#071811" stop-opacity="0"/></radialGradient>
+      <clipPath id="feed"><path d="M145 0h320v314H145z"/></clipPath>
+      <pattern id="tear" width="10" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 5 1l5 5" fill="#fffefa"/></pattern>
+      <pattern id="grille" width="7" height="16" patternUnits="userSpaceOnUse"><rect x="1" width="3" height="16" rx="1.5" fill="#789081"/></pattern>
+      <!-- Item illustrations for the sample receipts. -->
+      <path id="coffee-mark" d="M3 18h27q0 16-13.5 16T3 18Zm27 2q11-2 7 5-2 4-8 3M3 37h29M10 12q-4-4 0-8m7 8q-4-4 0-10m7 10q-4-4 0-8"/>
+      <path id="bowl-mark" d="M3 20h34q-3 14-17 14T3 20ZM13 37h14M9 15q3-6 7 0t7 0 7 0M20 12 35 3M25 14l13-6"/>
+      <path id="bag-mark" d="M7 13h26l3 23H4ZM13 17V10a7 7 0 0 1 14 0v7M14 24q6 7 12 0"/>
+      <path id="tiffin" d="M2 28h36M5 28a15 15 0 0 1 30 0M4 33h32M17 12a3 3 0 1 1 6 0M9 23q1-4 6-6M3 7l3 3m28 0 3-3"/>
+      <path id="basket-mark" d="M3 16h34l-5 19H8ZM10 16 17 4m13 12L23 4M14 22l1 7m5-7v7m6-7-1 7"/>
+      <path id="crumb" d="M9 33Q0 28 4 19T17 6q12-5 18 3t-3 18Q19 39 9 33ZM10 12q7 1 10 7M18 7q8 2 11 8M6 20q5 1 7 5"/>
+    </defs>
+    <!-- Alignment marks and the printer's signal path. -->
+    <g stroke="#d9f477">
+      <circle cx="305" cy="276" r="239" stroke-opacity=".15"/>
+      <circle cx="305" cy="276" r="207" stroke-opacity=".35" stroke-dasharray="2 8"/>
+      <path d="M120 146l-23-14m40-5-10-26m-18 68-30 1M487 238l24-14m-8 36 31-1" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g fill="#d9f477">
+      <circle cx="78" cy="351" r="4"/><circle cx="517" cy="166" r="4"/>
+      <path d="M546 316q1 18 17 19-16 1-17 19-1-18-17-19 16-1 17-19ZM170 55q1 12 12 13-11 1-12 13-1-12-12-13 11-1 12-13Z"/>
+    </g>
+    <!-- The paper moves behind a fixed cutter and front housing. -->
+    <g id="chassis">
+      <ellipse cx="305" cy="471" rx="233" ry="40" fill="url(#shadow)"/>
+      <rect x="145" y="420" width="320" height="58" rx="22" fill="url(#recess)"/>
+      <path d="M120 348l28-82q7-22 34-22h246q27 0 34 22l28 82v85q0 35-36 35H156q-36 0-36-35Z" fill="url(#shell)"/>
+      <path d="M121 345l28-79q7-22 33-22h246q26 0 33 22l28 79q5 22-20 22H141q-25 0-20-22Z" fill="url(#lid)" stroke="#fffefa" stroke-width="2"/>
+      <path d="M141 331l18-54q6-17 25-17h242q19 0 25 17l18 54" stroke="#a9bcac" stroke-width="2"/>
+      <path d="M164 313l5-17q2-7 10-7h252q8 0 10 7l5 17q1 7-7 7H171q-8 0-7-7Z" fill="#839687" stroke="#fffefa" stroke-width="2"/>
+      <rect x="170" y="298" width="270" height="18" rx="6" fill="#10271f"/>
+    </g>
+    <g clip-path="url(#feed)">
+      <g class="paper-feed">
+        <path d="M193 42h224v280H193z" fill="url(#paper)"/>
+        <path d="M193 36h224v6H193z" fill="url(#tear)"/>
+        <use href="#coffee-mark" data-shop-mark="" transform="translate(290.6 44) scale(.72)" stroke="#18392f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <g fill="#18392f" font-family="monospace" font-size="14">
+          <text data-shop-name="" text-anchor="middle" font-family="Manrope,sans-serif" font-weight="800" font-size="21" letter-spacing="-.7">
+            <tspan x="305" y="98">Copper Kettle</tspan> <tspan x="305" y="119">Brews</tspan>
+          </text>
+          <text x="305" y="139" data-bill-number="" text-anchor="middle" font-size="12">Bill No. N2627-0042</text>
+          <path d="M210 153h190m-190 61h190m-190 38h190" stroke="#6b7971" stroke-dasharray="4 3"/>
+          <text x="210" y="176" data-item="">2 Cappuccino</text><text x="400" y="176" data-amount="" text-anchor="end">240.00</text>
+          <text x="210" y="198" data-item="">1 Croissant</text><text x="400" y="198" data-amount="" text-anchor="end">100.00</text>
+          <g font-weight="bold" font-size="19"><text x="210" y="240">TOTAL</text><text x="400" y="240" data-total="" text-anchor="end">₹340.00</text></g>
+          <text x="305" y="274" data-method="" text-anchor="middle" font-size="13">PAID · CASH</text>
+          <text x="305" y="294" text-anchor="middle" font-size="12">Thank you!</text>
+        </g>
+      </g>
+    </g>
+    <g id="cutter">
+      <path d="M193 284h224v30H193z" fill="url(#lip)"/>
+      <path d="M172 315h266" stroke="#10271f" stroke-width="4" stroke-linecap="round"/>
+      <path d="M120 353q3 16 23 16h324q20 0 23-16" stroke="#758a7c" stroke-width="3"/>
+      <path d="M123 363q5 10 20 10h324q15 0 20-10" stroke="#fffefa" stroke-width="2"/>
+      <rect x="393" y="334" width="56" height="18" rx="9" fill="#9dad9e"/>
+      <rect x="395" y="334" width="52" height="15" rx="7.5" fill="#f6f7f1"/>
+      <path d="M414 341h14m-14 3h14" stroke="#a3b5a7" stroke-linecap="round"/>
+      <rect x="155" y="336" width="34" height="12" rx="6" fill="#18392f"/>
+      <rect class="led" x="160" y="339" width="24" height="6" rx="3" fill="#d9f477"/>
+      <text x="305" y="427" fill="#294b3e" text-anchor="middle" font-family="Manrope,sans-serif" font-size="27" font-weight="800" letter-spacing="-1.6">Minty</text>
+      <rect x="398" y="400" width="50" height="28" fill="url(#grille)"/>
+    </g>
+  </svg>
+  <div class="toast-note connection">
+    <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">
+      <path d="M5 6l13 11-6 5V2l6 5L5 18"/>
+    </svg>
+    <span><span class="connecting">Connecting…</span><span class="connected">Printer connected</span></span>
+  </div>
+  <div class="toast-note sale">
+    <i class="bi bi-check-circle-fill"></i>
+    <span>Sale recorded<small>₹340.00 · Cash</small></span>
+  </div>
+</div>

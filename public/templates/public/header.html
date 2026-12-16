@@ -1,32 +1,23 @@
-  <div class="scroll-progress" aria-hidden="true"></div>
-  <div class="announcement"><span class="announcement-dot"></span> A clearer way to run your counter <span
-      class="announcement-separator">·</span> <a href="{% url 'pricing' %}">Explore the 10-day free trial <i
-        class="bi bi-arrow-up-right"></i></a></div>
-  <header class="site-header">
-    <div class="nav-shell">
-      <a class="brand" href="{% url 'home' %}" aria-label="Minty home">
-        <span class="brand-lockup">
-          {% include 'public/marketing_logo.html' %}
-
-        </span>
-      </a>
-      <nav class="main-navigation" aria-label="Main navigation">
-        <button class="mobile-toggle" type="button" data-mobile-toggle aria-label="Open navigation"
-          aria-expanded="false" aria-controls="publicNavigation"><i class="bi bi-list"></i></button>
-        <ul class="nav-links" id="publicNavigation" data-nav-links>
-          <li><a{% if seo.page == 'home' %} class="active" aria-current="page"{% endif %} href="{% url 'home' %}">Home</a></li>
-          <li><a href="{% url 'home' %}#product-tour">Product</a></li>
-          <li><a{% if seo.page == 'about' %} class="active" aria-current="page"{% endif %} href="{% url 'about' %}">About us</a></li>
-          <li><a{% if seo.page == 'pricing' %} class="active" aria-current="page"{% endif %} href="{% url 'pricing' %}">Pricing</a></li>
-          <li><a{% if seo.page == 'contact' %} class="active" aria-current="page"{% endif %} href="{% url 'contact' %}">Contact</a></li>
-          <li class="mobile-menu-login"><a  href="{% url 'main:auth' %}" target="_blank">Sign in to your workspace <i
-                class="bi bi-arrow-up-right"></i></a></li>
-        </ul>
-      </nav>
-      <div class="nav-actions">
-        <a class="nav-login" target="_blank"  href="{% url 'main:auth' %}">Sign in</a>
-        <a class="btn-vb nav-trial" target="_blank" href="{% url 'main:auth' %}">Try 10 days <i
-            class="bi bi-arrow-up-right"></i></a>
-      </div>
+<span id="top" tabindex="-1"></span>
+<header class="site-header">
+  <div class="container-vb nav-shell">
+    <a class="brand" href="{% url 'home' %}" aria-label="Minty home">{% include 'public/marketing_logo.html' %}</a>
+    <nav class="main-navigation" aria-label="Main">
+      <button class="mobile-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="publicNavigation">
+        <span aria-hidden="true"></span>
+      </button>
+      <ul class="nav-links" id="publicNavigation">
+        <li><a{% if seo.page == 'home' %} aria-current="page"{% endif %} href="{% url 'home' %}">Home</a></li>
+        <li><a href="{% url 'home' %}#product-tour">Product</a></li>
+        <li><a{% if seo.page == 'about' %} aria-current="page"{% endif %} href="{% url 'about' %}">About us</a></li>
+        <li><a{% if seo.page == 'pricing' %} aria-current="page"{% endif %} href="{% url 'pricing' %}">Pricing</a></li>
+        <li><a{% if seo.page == 'contact' %} aria-current="page"{% endif %} href="{% url 'contact' %}">Contact</a></li>
+        <li class="mobile-login"><a href="{% url 'main:auth' %}">Sign in</a></li>
+      </ul>
+    </nav>
+    <div class="nav-actions">
+      <a class="nav-login" href="{% url 'main:auth' %}">Sign in</a>
+      <a class="btn-vb" href="{% url 'main:auth' %}">Start free trial <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
     </div>
-  </header>
+  </div>
+</header>

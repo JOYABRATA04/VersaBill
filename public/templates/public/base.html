@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,6 +9,7 @@
   <meta name="description" content="{{ seo.description }}">
   <meta name="robots" content="{% if seo.indexable %}index,follow,max-image-preview:large{% else %}noindex,follow{% endif %}">
   <link rel="canonical" href="{{ seo.url }}">
+  <meta property="og:locale" content="en_IN">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Minty">
   <meta property="og:title" content="{{ seo.title }}">
@@ -23,29 +24,20 @@
   <meta name="twitter:description" content="{{ seo.description }}">
   <meta name="twitter:image" content="{{ seo.image }}">
   <meta name="twitter:image:alt" content="Minty logo">
-  <link rel="icon" type="image/svg+xml" sizes="48x48" href="{% static 'assets/img/versabill-mark.svg' %}">
-  {% include 'public/preloader_head.html' %}
+  <link rel="icon" type="image/png" sizes="48x48" href="{% static 'assets/img/minty-mark-48.png' %}">
+  <link rel="preload" as="font" type="font/woff2" href="{% static 'assets/fonts/dm-sans-latin-wght-normal.woff2' %}" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="{% static 'assets/fonts/manrope-latin-wght-normal.woff2' %}" crossorigin>
   <link rel="stylesheet" href="{% static 'assets/css/public-vendor.min.css' %}">
   <link rel="stylesheet" href="{% static 'assets/css/public.css' %}">
   <link rel="stylesheet" href="{% static 'assets/css/minty-brand.css' %}">
   <script type="application/ld+json">{{ seo.json_ld|safe }}</script>
   <script src="{% static 'assets/js/public.js' %}" defer></script>
-  <noscript><style>
-    @media (max-width: 980px) {
-      .nav-shell { height: auto; flex-wrap: wrap; }
-      .main-navigation { flex-basis: 100%; }
-      .mobile-toggle { display: none; }
-      .nav-links { position: static; width: 100%; max-height: none; opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
-    }
-  </style></noscript>
 </head>
 <body data-page="{{ seo.page }}">
-  {% include 'public/preloader.html' %}
-  <div id="minty-public-page">
-    <a class="visually-hidden-focusable skip-to-content" href="#main-content">Skip to content</a>
-    {% include 'public/header.html' %}
-    {% block content %}{% endblock content %}
-    {% include 'public/footer.html' %}
-  </div>
+  <a class="skip-to-content" href="#main-content">Skip to content</a>
+  {% if seo.page == 'home' %}{% include 'public/preloader.html' %}{% endif %}
+  {% include 'public/header.html' %}
+  {% block content %}{% endblock content %}
+  {% include 'public/footer.html' %}
 </body>
 </html>

@@ -1,39 +1,39 @@
-{% load static %}
 <footer class="site-footer">
-  <div class="footer-inner">
+  <div class="container-vb">
     <div class="footer-grid">
-      <div class="footer-brand"><a class="brand" href="{% url 'home' %}">
-          <span class="brand-lockup">
-            {% include 'public/marketing_logo.html' with lazy=True %}
-            <div class="footer-col">
-              <h3>Fresh bill everytime</h3>
-            </div>
-            
-          </span>
-        </a>
-        <p>One thoughtful workspace for billing, orders, customer details and the everyday work that keeps your
-          business moving.</p>
+      <div class="footer-brand">
+        <a class="brand" href="{% url 'home' %}" aria-label="Minty home">{% include 'public/marketing_logo.html' with lazy=True %}</a>
+        <p>Fresh bill <em>everytime.</em></p>
+        <a class="footer-login" href="{% url 'main:auth' %}">Workspace sign in <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
       </div>
-      <div class="footer-col">
-        <h3>Explore</h3><a href="{% url 'home' %}#product-tour">Product tour</a><a href="{% url 'about' %}">About
-          Minty</a><a href="{% url 'pricing' %}">Plans & pricing</a><a href="{% url 'contact' %}">Contact sales</a>
-      </div>
-      <div class="footer-col">
-        <h3>Get started</h3><a href="{% url 'pricing' %}">10-day free trial</a><a
-          href="{% url 'main:auth' %}">Sign
-          in</a><a href="{% url 'contact' %}">Talk to our team</a><a href="{% url 'home' %}#faq">Frequently asked questions</a>
-      </div>
-      <div class="footer-col">
-        <h3>Contact</h3><a href="mailto:hello@virsabill.com">hello@virsabill.com</a><a
-          href="{% url 'contact' %}">Enquiries &
-          support</a><a href="{% url 'privacy_policy' %}">Privacy policy</a><a href="{% url 'terms_of_service' %}">Terms
-          & conditions</a>
-      </div>
+      <nav aria-label="Product">
+        <strong>Explore Minty</strong>
+        <a href="{% url 'home' %}#product-tour">Billing demo</a>
+        <a href="{% url 'home' %}#rush">Peak hours</a>
+        <a href="{% url 'home' %}#day">A day with Minty</a>
+        <a href="{% url 'pricing' %}">Pricing</a>
+      </nav>
+      <nav aria-label="Company and help">
+        <strong>Company &amp; help</strong>
+        <a href="{% url 'about' %}">About us</a>
+        <a href="{% url 'contact' %}">Contact us</a>
+        <a href="{% url 'home' %}#faq">FAQs</a>
+        <a href="{% url 'contact' %}?subject=demo">Book a demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+      </nav>
     </div>
-    <div class="footer-bottom"><span>© <span data-current-year>2026</span> Minty. All rights reserved.</span><span
-        class="footer-bottom-links"><a href="{% url 'privacy_policy' %}">Privacy</a><a
-          href="{% url 'terms_of_service' %}">Terms</a><a href="{% url 'main:auth' %}">Workspace
-          login</a></span></div>
+    <div class="footer-bottom">
+      <span>© {% now "Y" %} Minty</span>
+      <nav aria-label="Legal">
+        <a href="{% url 'privacy_policy' %}">Privacy policy</a>
+        <a href="{% url 'terms_of_service' %}">Terms of service</a>
+      </nav>
+      <a class="credit" href="https://www.codefy.in/" rel="noopener noreferrer" target="_blank">Developed by <b>Codefy</b> <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+      <a class="back-to-top" href="#top" aria-label="Back to top" title="Back to top">
+        <span>Back to top</span>
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M5 4h14M5 14l7-7 7 7M12 7v14"/>
+        </svg>
+      </a>
+    </div>
   </div>
 </footer>
-<button class="back-to-top" type="button" aria-label="Back to top"><i class="bi bi-arrow-up"></i></button>

@@ -1,27 +1,22 @@
 {% extends 'public/base.html' %}
-{% load static %}
-
 {% block content %}
-
 <main id="main-content" tabindex="-1">
-    <section class="page-hero about-page-hero">
-        <div class="page-hero-inner">
-            <div class="breadcrumb-vb"><a href="{% url 'home' %}">Home</a><i class="bi bi-chevron-right"></i><span>Terms
-                    &amp; conditions</span></div><span class="eyebrow">The agreement in plain sight</span>
-            <h1>Clear terms for a<br /><em>better working relationship.</em></h1>
-            <p>These draft terms describe the intended rules for accessing the Minty website and platform.
-                Finalise them against your actual service, payment, trial and support policies before launch.</p>
+    <section class="dark section">
+        <div class="container-vb center">
+            <p class="eyebrow">Minty · Draft</p>
+            <h1>Terms of service</h1>
+            <p class="lead-copy">Read the draft terms for Minty accounts, subscriptions and use of the billing workspace.</p>
         </div>
     </section>
-    <section class="section-sm">
+    <section class="section">
         <div class="container-vb">
-            <article class="legal-content reveal"><span class="legal-updated">Template draft · Last updated: 30
+            <article class="legal-content"><span class="legal-updated">Template draft · Last updated: 30
                     October 2026</span>
                 <div class="legal-callout"><strong>Important:</strong> This is a general template for review and is
                     not legal advice. Replace all placeholders, align the terms with your subscription model and
                     have the document reviewed by a qualified legal professional before accepting customers.</div>
                 <p>These Terms &amp; Conditions (“Terms”) govern access to and use of the Minty website at
-                    <strong>www.virsabill.com</strong> and the Minty software and related services
+                    <strong>{{ seo.display_host }}</strong> and the Minty software and related services
                     (collectively, the “Services”). The Services are provided by <strong>[Legal entity
                         name]</strong> (“Minty”, “we”, “us” or “our”). By accessing or using the Services, you
                     agree to these Terms. If you use the Services on behalf of an organisation, you confirm that you
@@ -110,8 +105,7 @@
                     jurisdiction, subject to any mandatory legal rights. Complete this section after obtaining legal
                     advice for the entity and customer markets.</p>
                 <h2>16. Contact</h2>
-                <p>Questions about these Terms may be sent to [Legal contact] at <a
-                        href="mailto:legal@virsabill.com">legal@virsabill.com</a> or to [Registered business
+                <p>Questions about these Terms may be sent to [Legal contact] at <a href="{% url 'contact' %}">the Minty contact page</a> or to [Registered business
                     address].</p>
             </article>
         </div>

@@ -77,8 +77,10 @@ def contact(request):
             received = request.get_signed_cookie(CONTACT_RECEIPT, max_age=CONTACT_RECEIPT_AGE) == "1"
         except (KeyError, BadSignature):
             received = False
+        subject = request.GET.get("subject")
+        initial = {"subject": subject} if subject in HotLeadMaster.EnquiryType.values else {}
         response = render(request, "public/contact.html", {
-            "form": ContactEnquiryForm(),
+            "form": ContactEnquiryForm(initial=initial),
             "seo": contact_metadata(request),
             "enquiry_received": received,
         })

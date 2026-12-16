@@ -1,134 +1,306 @@
-/* Minty public website interactions
- */
+/* Public pages only. The demo has no device, API or workspace access. */
 (() => {
   'use strict';
 
-  document.documentElement.classList.add('js-enabled');
-
-  // Accessible compact navigation. Works with the shared nav wrapper on all pages.
-  const mobileToggle = document.querySelector('[data-mobile-toggle]');
-  const navLinks = document.querySelector('[data-nav-links]');
-  const closeMenu = (returnFocus = false) => {
-    if (!mobileToggle || !navLinks) return;
-    navLinks.classList.remove('open');
-    document.body.classList.remove('menu-open');
-    mobileToggle.setAttribute('aria-expanded', 'false');
-    mobileToggle.setAttribute('aria-label', 'Open navigation');
-    mobileToggle.innerHTML = '<i class="bi bi-list" aria-hidden="true"></i>';
-    if (returnFocus) mobileToggle.focus();
-  };
-  const openMenu = () => {
-    if (!mobileToggle || !navLinks) return;
-    navLinks.classList.add('open');
-    document.body.classList.add('menu-open');
-    mobileToggle.setAttribute('aria-expanded', 'true');
-    mobileToggle.setAttribute('aria-label', 'Close navigation');
-    mobileToggle.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
-  };
-  if (mobileToggle && navLinks) {
-    mobileToggle.addEventListener('click', (event) => {
-      event.preventDefault();
-      mobileToggle.getAttribute('aria-expanded') === 'true' ? closeMenu() : openMenu();
-    });
-    navLinks.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => closeMenu()));
-    document.addEventListener('click', (event) => {
-      if (mobileToggle.getAttribute('aria-expanded') === 'true' &&
-          !navLinks.contains(event.target) && !mobileToggle.contains(event.target)) closeMenu();
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && mobileToggle.getAttribute('aria-expanded') === 'true') closeMenu(true);
-    });
-    window.addEventListener('resize', () => {
-      if (window.innerWidth > 980) closeMenu();
-    }, { passive: true });
-  }
-
-  // Product screen tabs (POS / Orders / Kitchen / Dashboard / Reservations).
-  const showcaseTabs = [...document.querySelectorAll('[data-showcase-tab]')];
-  const showcasePanels = [...document.querySelectorAll('[data-showcase-panel]')];
-  const activateShowcase = (key, moveFocus = false) => {
-    showcaseTabs.forEach((tab) => {
-      const active = tab.dataset.showcaseTab === key;
-      tab.classList.toggle('active', active);
-      tab.setAttribute('aria-selected', String(active));
-      tab.tabIndex = active ? 0 : -1;
-      if (active && moveFocus) tab.focus();
-    });
-    showcasePanels.forEach((panel) => {
-      const active = panel.dataset.showcasePanel === key;
-      panel.hidden = !active;
-      panel.classList.toggle('active', active);
-    });
-  };
-  showcaseTabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => activateShowcase(tab.dataset.showcaseTab));
-    tab.addEventListener('keydown', (event) => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
-      let next = index;
-      if (event.key === 'ArrowRight') next = (index + 1) % showcaseTabs.length;
-      if (event.key === 'ArrowLeft') next = (index - 1 + showcaseTabs.length) % showcaseTabs.length;
-      if (event.key === 'Home') next = 0;
-      if (event.key === 'End') next = showcaseTabs.length - 1;
-      activateShowcase(showcaseTabs[next].dataset.showcaseTab, true);
-    });
-  });
-  if (showcaseTabs.length && showcasePanels.length) {
-    const selected = showcaseTabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || showcaseTabs[0];
-    activateShowcase(selected.dataset.showcaseTab);
-  }
-
-  // Scroll progress and back-to-top controls.
-  const progress = document.querySelector('.scroll-progress');
-  const backTop = document.querySelector('.back-to-top');
-  let scrollQueued = false;
-  const updateScrollUI = () => {
-    const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-    const percent = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
-    if (progress) progress.style.width = `${Math.min(100, Math.max(0, percent))}%`;
-    if (backTop) {
-      const visible = window.scrollY > 420;
-      backTop.classList.toggle('show', visible);
-      backTop.setAttribute('aria-hidden', String(!visible));
-      backTop.tabIndex = visible ? 0 : -1;
-    }
-    scrollQueued = false;
-  };
-  window.addEventListener('scroll', () => {
-    if (!scrollQueued) {
-      scrollQueued = true;
-      window.requestAnimationFrame(updateScrollUI);
-    }
-  }, { passive: true });
-  updateScrollUI();
-  if (backTop) backTop.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  });
-
-  // Monthly / yearly plan price toggle.
-  const billingButtons = [...document.querySelectorAll('[data-billing-period]')];
-  if (billingButtons.length) {
-    const priceEls = [...document.querySelectorAll('[data-price-monthly]')];
-    const formatter = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
-    const updatePrices = (period) => {
-      billingButtons.forEach((button) => {
-        const active = button.dataset.billingPeriod === period;
-        button.classList.toggle('active', active);
-        button.setAttribute('aria-pressed', String(active));
-      });
-      priceEls.forEach((price) => {
-        const value = period === 'yearly' ? price.dataset.priceYearly : price.dataset.priceMonthly;
-        if (value !== undefined) price.textContent = formatter.format(Number(value));
-      });
-      document.querySelectorAll('[data-billing-label]').forEach((label) => {
-        label.textContent = period === 'yearly' ? 'effective monthly rate, billed yearly' : 'per month, billed monthly';
-      });
-      document.querySelectorAll('[data-annual-note]').forEach((note) => {
-        note.hidden = period !== 'yearly';
-      });
+  // Don't hold navigation or input for the intro. CSS also dismisses it if JS fails.
+  const intro = document.querySelector('.bill-intro');
+  if (intro) {
+    const dismiss = () => {
+      intro.remove();
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', dismiss);
     };
-    billingButtons.forEach((button) => button.addEventListener('click', () => updatePrices(button.dataset.billingPeriod)));
-    updatePrices('monthly');
+    if (location.hash || matchMedia('(prefers-reduced-motion: reduce)').matches) dismiss();
+    else {
+      document.addEventListener('pointerdown', dismiss);
+      document.addEventListener('keydown', dismiss);
+      intro.addEventListener('animationend', event => {
+        if (event.animationName === 'intro-out') dismiss();
+      });
+      window.addEventListener('pagehide', dismiss, { once: true });
+    }
+  }
+
+  const toggle = document.querySelector('.mobile-toggle');
+  const navigation = toggle.closest('nav');
+  const setOpen = (open) => {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  };
+  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('click', event => {
+    if (toggle.getAttribute('aria-expanded') === 'true' && !toggle.contains(event.target)) setOpen(false);
+  });
+  navigation.addEventListener('focusout', event => {
+    if (!navigation.contains(event.relatedTarget)) setOpen(false);
+  });
+  navigation.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+
+  matchMedia('(max-width: 58rem)').addEventListener('change', () => setOpen(false));
+
+  // The top marker stays at the document origin, independent of the sticky header.
+  const backTop = document.querySelector('.back-to-top');
+  if ('IntersectionObserver' in window) {
+    const topMarker = document.getElementById('top');
+    const topObserver = new IntersectionObserver(([entry]) => {
+      backTop.classList.toggle('visible', !entry.isIntersecting);
+    }, { rootMargin: '400px 0px 0px' });
+    // Dock the control beside the mobile menu, clear of the demo and form controls.
+    const compact = matchMedia('(min-width: 22rem) and (max-width: 58rem) and (min-height: 25rem)');
+    const footer = backTop.parentElement;
+    const placeTopLink = () => {
+      if (compact.matches) navigation.before(backTop);
+      else footer.append(backTop);
+    };
+    backTop.classList.add('floating');
+    placeTopLink();
+    compact.addEventListener('change', placeTopLink);
+    topObserver.observe(topMarker);
+  }
+
+  // Local examples only. Keep the first receipt available without scripting.
+  function cycleReceipts(printer) {
+    // Fixed line breaks keep long names readable without measuring SVG text on each cycle.
+    const examples = [
+      ['Copper Kettle', 'Brews', 'coffee-mark', 'Cash', ['Cappuccino', 2, 120], ['Croissant', 1, 100]],
+      ['Velvet Crumb', 'Roastery', 'crumb', 'UPI', ['Latte', 1, 140], ['Brownie', 1, 80]],
+      ['Saffron & Slate', 'Kitchen', 'tiffin', 'Card', ['Veg biryani', 2, 180], ['Raita', 2, 30]],
+      ['Noodle & Ember', 'Street Bowl', 'bowl-mark', 'Cash', ['Noodles', 1, 170], ['Iced tea', 1, 70]],
+      ['Loom & Ledger', 'Goods', 'bag-mark', 'UPI', ['Tote bag', 1, 295], ['Notebook', 2, 100]],
+      ['Mintleaf', 'Pantry & Mart', 'basket-mark', 'UPI', ['Rice 5 kg', 1, 460], ['Milk 1 L', 5, 60]],
+    ];
+    const paper = printer.querySelector('.paper-feed');
+    const [title, subtitle] = paper.querySelectorAll('[data-shop-name] tspan');
+    const items = paper.querySelectorAll('[data-item]');
+    const amounts = paper.querySelectorAll('[data-amount]');
+    let index = 0;
+
+    // The existing feed cycle resets behind the cutter. No second clock or polling.
+    paper.addEventListener('animationiteration', event => {
+      if (event.animationName !== 'feed') return;
+      index = (index + 1) % examples.length;
+      const [first, second, mark, method, ...lines] = examples[index];
+      paper.querySelector('[data-shop-mark]').setAttribute('href', '#' + mark);
+      title.textContent = first;
+      subtitle.textContent = second;
+      let total = 0;
+      lines.forEach(([name, quantity, unitRupees], row) => {
+        const amount = quantity * unitRupees;
+        items[row].textContent = quantity + ' ' + name;
+        amounts[row].textContent = amount.toFixed(2);
+        total += amount;
+      });
+      const formatted = '₹' + total.toFixed(2);
+      paper.querySelector('[data-bill-number]').textContent = 'Bill No. N2627-' + String(42 + index).padStart(4, '0');
+      paper.querySelector('[data-total]').textContent = formatted;
+      paper.querySelector('[data-method]').textContent = 'PAID · ' + method.toUpperCase();
+      printer.querySelector('.sale small').textContent = formatted + ' · ' + method;
+      printer.querySelector('.printer-scene').setAttribute('aria-label',
+        `Sample ${first} ${second} receipt. ${items[0].textContent}, ${items[1].textContent}. ${formatted} paid by ${method}.`);
+    });
+  }
+
+  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 17.01rem)');
+  const canObserve = 'IntersectionObserver' in window;
+  const printer = document.querySelector('.printer-wrap');
+  if (printer && canObserve) {
+    cycleReceipts(printer);
+    const control = printer.querySelector('.motion');
+    const syncMotion = () => {
+      control.hidden = !motion.matches;
+      printer.classList.toggle('animate', motion.matches);
+    };
+    syncMotion();
+    motion.addEventListener('change', syncMotion);
+    control.addEventListener('click', () => {
+      const paused = printer.classList.toggle('paused');
+      control.setAttribute('aria-label', paused ? 'Resume printer animation' : 'Pause printer animation');
+    });
+  }
+
+  // Keep the reset boundary beyond the entrance transform so slow scrolling
+  // cannot repeatedly cancel and restart a reveal at the viewport edge.
+  if (canObserve) {
+    const reveals = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (target === printer) printer.classList.toggle('offscreen', !isIntersecting);
+        else if (isIntersecting) target.classList.add('running');
+      }
+    });
+    const reset = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) target.classList.remove('running');
+      }
+    }, { rootMargin: '64px 0px' });
+    if (printer) reveals.observe(printer);
+    const targets = document.querySelectorAll(
+      '.cards .panel, .queue, .plans .panel, .shift, .closing, .trial-list li, ' +
+      '.contact-tip, .branch-note, [data-reveal], .footer-grid, .dashboard'
+    );
+    const watch = () => targets.forEach(target => {
+      if (motion.matches) {
+        reveals.observe(target);
+        reset.observe(target);
+      } else {
+        reset.unobserve(target);
+        reveals.unobserve(target);
+        target.classList.remove('running');
+      }
+    });
+    watch();
+    motion.addEventListener('change', watch);
+  }
+
+  // Keep both sample tickets on screen so the visitor can follow the handoff.
+  const shift = document.querySelector('.shift');
+  if (shift) {
+    const next = shift.querySelector('button');
+    const scenes = [...shift.querySelectorAll('[data-scene]')];
+    const states = shift.querySelectorAll('.ticket-state');
+    let current = 0;
+    next.hidden = false;
+    next.addEventListener('click', () => {
+      scenes[current].hidden = true;
+      current = (current + 1) % scenes.length;
+      const scene = scenes[current];
+      shift.dataset.phase = String(current);
+      states[0].textContent = scene.dataset.first;
+      states[1].textContent = scene.dataset.second;
+      scene.hidden = false;
+      next.querySelector('span').textContent = scene.dataset.scene;
+    });
+  }
+
+  // Each progress segment doubles as a clock. Pausing CSS also stops advancement.
+  function playback(root, viewport, label, render) {
+    const tools = root.querySelector('.playback');
+    const button = tools.querySelector('button');
+    const track = tools.querySelector('.play-track');
+    const segments = [...track.children];
+    const count = tools.querySelector('.step-count');
+    let index = 0;
+    let manual = false;
+    let frozen = false;
+    let started = false;
+    let onScreen = false;
+
+    function sync() {
+      const enabled = motion.matches && canObserve;
+      tools.hidden = !enabled;
+      root.classList.toggle('playing', enabled && !manual);
+      root.classList.toggle('sequenced', enabled && started && (!manual || frozen));
+      root.classList.toggle('frozen', frozen);
+      root.classList.toggle('sleeping', !onScreen || document.hidden);
+      button.setAttribute('aria-label', (manual ? 'Play ' : 'Pause ') + label);
+    }
+
+    function show(position) {
+      index = position;
+      segments.forEach((segment, i) => {
+        segment.classList.toggle('complete', i < index);
+        segment.classList.toggle('current', i === index);
+      });
+      count.textContent = (index + 1) + ' / ' + segments.length;
+      render(index);
+    }
+
+    button.addEventListener('click', () => {
+      manual = !manual;
+      frozen = manual;
+      sync();
+    });
+    track.addEventListener('animationend', event => {
+      if (event.animationName === 'advance' && event.target === segments[index] && !manual) {
+        show((index + 1) % segments.length);
+      }
+    });
+    if (canObserve) {
+      // A short landscape viewport may never contain half the entire panel.
+      const observer = new IntersectionObserver(entries => {
+        const entry = entries[entries.length - 1];
+        const available = entry.rootBounds?.height || window.innerHeight;
+        onScreen = entry.isIntersecting &&
+          entry.intersectionRect.height >= Math.min(entry.boundingClientRect.height, available) * .5;
+        if (entry.isIntersecting) started = true;
+        sync();
+      }, { rootMargin: '-48px 0px 0px', threshold: [0, .1, .2, .3, .4, .5, .6] });
+      observer.observe(viewport);
+    }
+    motion.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    show(0);
+    sync();
+    return position => {
+      manual = true;
+      frozen = false;
+      sync();
+      if (position !== undefined && position !== index) show(position);
+    };
+  }
+
+  const day = document.querySelector('.day-story');
+  if (day) {
+    const notes = day.querySelectorAll('article');
+    const controls = [...notes].map(note => {
+      const time = note.querySelector('time');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', 'Show ' + time.textContent + ' · ' + note.querySelector('h3').textContent);
+      time.replaceWith(button);
+      button.append(time);
+      return button;
+    });
+    const choose = playback(day, day.querySelector('.day-art'), 'café story', index => {
+      day.dataset.period = String(index);
+      notes.forEach((note, i) => {
+        note.classList.toggle('current', i === index);
+        controls[i].setAttribute('aria-pressed', String(i === index));
+      });
+    });
+    controls.forEach((button, i) => button.addEventListener('click', () => choose(i)));
+  }
+
+  // No focus or scroll changes on autoplay. A visitor can take over at any step.
+  const tour = document.querySelector('#product-tour');
+  if (tour) {
+    const demo = tour.querySelector('.demo-window');
+    const steps = [...tour.querySelectorAll('.steps a')];
+    const screens = [...demo.querySelectorAll('.screen')];
+    const pause = playback(demo, demo, 'billing demo', index => {
+      steps.forEach((step, i) => {
+        if (i === index) step.setAttribute('aria-current', 'step');
+        else step.removeAttribute('aria-current');
+        screens[i].hidden = i !== index;
+      });
+    });
+    demo.classList.add('ready');
+    const select = (hash, focus) => {
+      const index = screens.findIndex(screen => '#' + screen.id === hash);
+      if (index < 0) return false;
+      pause(index);
+      if (focus) {
+        const heading = screens[index].querySelector('h3');
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        demo.scrollIntoView({ block: 'nearest' });
+      }
+      return true;
+    };
+    if (select(location.hash, false)) demo.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    tour.addEventListener('focusin', event => {
+      if (event.target.closest('.screen, .steps')) pause();
+    });
+    document.querySelector('main').addEventListener('click', event => {
+      const link = event.target.closest('a[href^="#"]');
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (select(link.hash, true)) event.preventDefault();
+    });
+    window.addEventListener('hashchange', () => select(location.hash, true));
   }
 
   // Keep the server-rendered form as a fallback for browsers without fetch.
@@ -180,19 +352,4 @@
     });
   }
 
-  // Demo newsletter confirmation.
-  document.querySelectorAll('[data-newsletter-form]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      if (!form.reportValidity()) return;
-      const message = form.querySelector('[data-newsletter-message]');
-      if (message) message.textContent = 'Thanks for your interest. Connect this form to your mailing list provider before launch.';
-      form.reset();
-    });
-  });
-
-  // Use the correct copyright year on every page.
-  document.querySelectorAll('[data-current-year]').forEach((element) => {
-    element.textContent = String(new Date().getFullYear());
-  });
 })();
