@@ -18,6 +18,7 @@ from main.models import HotLeadMaster, PlatformSettingMaster
 
 from .contact_limits import contact_rate_limited
 from .forms import ContactEnquiryForm
+from .marketing import protect_public_html
 from .seo import indexable_pages, page_metadata, public_origin
 
 
@@ -68,6 +69,7 @@ def contact_metadata(request):
     return page_metadata("contact", public_origin(request), "contact" in indexable_pages())
 
 
+@protect_public_html
 @never_cache
 @require_http_methods(["GET", "HEAD", "POST"])
 def contact(request):

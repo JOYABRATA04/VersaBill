@@ -105,8 +105,9 @@
                     jurisdiction, subject to any mandatory legal rights. Complete this section after obtaining legal
                     advice for the entity and customer markets.</p>
                 <h2>16. Contact</h2>
-                <p>Questions about these Terms may be sent to [Legal contact] at <a href="{% url 'contact' %}">the Minty contact page</a> or to [Registered business
-                    address].</p>
+                <p>For questions about these Terms, use the <a href="{% url 'contact' %}">Minty contact form</a>
+                    or reach us by phone or email.</p>
+                {% include 'public/footer.html#contact_links' only %}
             </article>
         </div>
     </section>

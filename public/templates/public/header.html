@@ -6,18 +6,20 @@
       <button class="mobile-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="publicNavigation">
         <span aria-hidden="true"></span>
       </button>
-      <ul class="nav-links" id="publicNavigation">
-        <li><a{% if seo.page == 'home' %} aria-current="page"{% endif %} href="{% url 'home' %}">Home</a></li>
-        <li><a href="{% url 'home' %}#product-tour">Product</a></li>
-        <li><a{% if seo.page == 'about' %} aria-current="page"{% endif %} href="{% url 'about' %}">About us</a></li>
-        <li><a{% if seo.page == 'pricing' %} aria-current="page"{% endif %} href="{% url 'pricing' %}">Pricing</a></li>
-        <li><a{% if seo.page == 'contact' %} aria-current="page"{% endif %} href="{% url 'contact' %}">Contact</a></li>
-        <li class="mobile-login"><a href="{% url 'main:auth' %}">Sign in</a></li>
-      </ul>
+      <div class="nav-menu" id="publicNavigation">
+        <ul class="nav-links">
+          <li><a{% if seo.page == 'home' %} aria-current="page"{% endif %} href="{% url 'home' %}">Home</a></li>
+          <li><a href="{% url 'home' %}#product-tour">Product</a></li>
+          <li><a{% if seo.page == 'about' %} aria-current="page"{% endif %} href="{% url 'about' %}">About us</a></li>
+          <li><a{% if seo.page == 'pricing' %} aria-current="page"{% endif %} href="{% url 'pricing' %}">Pricing</a></li>
+          <li><a{% if seo.page == 'contact' %} aria-current="page"{% endif %} href="{% url 'contact' %}">Contact</a></li>
+        </ul>
+        <div class="nav-actions">
+          <a class="nav-login" href="{% url 'main:auth' %}">Sign in</a>
+          <a class="btn-vb" href="{% url 'main:auth' %}">Start free trial <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </div>
+        {% include 'public/footer.html#contact_links' only %}
+      </div>
     </nav>
-    <div class="nav-actions">
-      <a class="nav-login" href="{% url 'main:auth' %}">Sign in</a>
-      <a class="btn-vb" href="{% url 'main:auth' %}">Start free trial <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-    </div>
   </div>
 </header>

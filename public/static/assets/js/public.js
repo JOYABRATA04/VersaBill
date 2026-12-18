@@ -41,25 +41,17 @@
     }
   });
 
-  matchMedia('(max-width: 58rem)').addEventListener('change', () => setOpen(false));
+  const compactNav = matchMedia('(max-width: 65rem), (max-width: 86rem) and (pointer: coarse)');
+  compactNav.addEventListener('change', () => setOpen(false));
 
   // The top marker stays at the document origin, independent of the sticky header.
   const backTop = document.querySelector('.back-to-top');
   if ('IntersectionObserver' in window) {
     const topMarker = document.getElementById('top');
     const topObserver = new IntersectionObserver(([entry]) => {
-      backTop.classList.toggle('visible', !entry.isIntersecting);
+      backTop.classList.toggle('is-visible', !entry.isIntersecting);
     }, { rootMargin: '400px 0px 0px' });
-    // Dock the control beside the mobile menu, clear of the demo and form controls.
-    const compact = matchMedia('(min-width: 22rem) and (max-width: 58rem) and (min-height: 25rem)');
-    const footer = backTop.parentElement;
-    const placeTopLink = () => {
-      if (compact.matches) navigation.before(backTop);
-      else footer.append(backTop);
-    };
     backTop.classList.add('floating');
-    placeTopLink();
-    compact.addEventListener('change', placeTopLink);
     topObserver.observe(topMarker);
   }
 

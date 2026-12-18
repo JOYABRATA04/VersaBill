@@ -20,6 +20,16 @@
         <a href="{% url 'home' %}#faq">FAQs</a>
         <a href="{% url 'contact' %}?subject=demo">Book a demo <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
       </nav>
+      <div class="footer-contact">
+        <strong>Get in touch</strong>
+        {% partialdef contact_links inline %}
+        <address class="contact-links">
+          <a href="tel:+919832399343"><i class="bi bi-phone" aria-hidden="true"></i>+91 9832399343</a>
+          <a href="tel:+917679113359"><i class="bi bi-phone" aria-hidden="true"></i>+91 7679113359</a>
+          <a href="mailto:codefywork@gmail.com"><i class="bi bi-envelope" aria-hidden="true"></i>codefywork@gmail.com</a>
+        </address>
+        {% endpartialdef %}
+      </div>
     </div>
     <div class="footer-bottom">
       <span>© {% now "Y" %} Minty</span>

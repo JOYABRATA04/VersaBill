@@ -1,4 +1,5 @@
-from functools import lru_cache
+import re
+from functools import lru_cache, wraps
 from hashlib import sha256
 from xml.sax.saxutils import escape
 
@@ -11,8 +12,64 @@ from django.views.decorators.cache import cache_control
 from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_safe
 from django.views.decorators.vary import vary_on_headers
+from redis.exceptions import RedisError
+
+from main.request_limits import client_ip, hash_key, rate_limit
 
 from .seo import PAGES, indexable_pages, page_metadata, public_origin
+
+
+# These are traffic hints, never proof of identity or grounds for granting access.
+COPY_TOOLS = re.compile(
+    r"\b(?:httrack|winhttrack|webhttrack|sitesucker|webcopier|webzip|webreaper|"
+    r"(?:cyotek ?)?webcopy|webstripper|sitesnagger|teleport pro|offline explorer|"
+    r"website ?(?:copier|downloader|extractor)|site ?ripper|scrapy)\b",
+    re.ASCII,
+)
+SCRIPT_CLIENTS = (
+    "curl/", "wget/", "wget2/", "python-requests/", "python-httpx/", "python-urllib/",
+    "go-http-client/", "libwww-perl/", "axios/", "node-fetch/", "aiohttp/", "python/",
+)
+SCRIPT_LIMIT = 12
+SCRIPT_WINDOW = 60
+
+
+def copy_receipt(status):
+    response = HttpResponse(
+        "MINTY  |  COPY RECEIPT\n"
+        "1 x website to go ........ sold out\n"
+        "1 x tiny receipt ......... on the house\n"
+        "Fresh bill everytime.\n",
+        status=status, content_type="text/plain; charset=utf-8",
+        headers={"X-Robots-Tag": "noindex, nofollow", "X-Content-Type-Options": "nosniff"},
+    )
+    add_never_cache_headers(response)
+    if status == 429:
+        response["Retry-After"] = str(SCRIPT_WINDOW)
+    return response
+
+
+def protect_public_html(view):
+    """Screen HTML reads before rendering or ETag handling. Leave form submissions alone."""
+    @wraps(view)
+    def guarded(request, *args, **kwargs):
+        if request.method in ("GET", "HEAD"):
+            agent = request.META.get("HTTP_USER_AGENT", "")[:512].lower()
+            if COPY_TOOLS.search(agent):
+                return copy_receipt(403)
+            # Only generic script clients incur shared cache calls. Use one bucket
+            # across pages, independent of the query string and claimed tool name.
+            if agent.startswith(SCRIPT_CLIENTS):
+                key = f"minty:public:read:{hash_key(client_ip(request))}"
+                try:
+                    if rate_limit(key, SCRIPT_LIMIT, SCRIPT_WINDOW):
+                        return copy_receipt(429)
+                except (RedisError, OSError):
+                    # The public content is anonymous. Do not affect auth or contact limits.
+                    pass
+        return view(request, *args, **kwargs)
+
+    return guarded
 
 
 def render_page(page, origin, indexable):
@@ -26,6 +83,7 @@ def render_page(page, origin, indexable):
 cached_page = lru_cache(maxsize=24)(render_page)
 
 
+@protect_public_html
 @gzip_page
 @vary_on_headers('Accept-Encoding')
 @require_safe
