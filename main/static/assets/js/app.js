@@ -572,133 +572,213 @@
 
   const kitchen = $('[data-kitchen]');
   if (kitchen) {
-    const pause = $('[data-kitchen-pause]', kitchen);
+    const sound = $('[data-kitchen-sound]', kitchen);
     const refresh = $('[data-kitchen-refresh]', kitchen);
     const feedback = $('[data-kitchen-feedback]', kitchen);
-    const queue = () => $('[data-kitchen-queue]', kitchen);
-    const refreshInterval = 15000;
+    const description = feedback.textContent;
+    let queue = $('[data-kitchen-queue]', kitchen);
+    let newest = BigInt(queue.dataset.latestTicket);
+    let timer, pending, audio;
     let failures = 0;
-    let timer;
-    let paused = false;
-    let busy = false;
     let submitting = false;
-
-    function interactingWithQueue() {
-      const current = queue();
-      return current.contains(document.activeElement)
-        || $('details[open]', current)
-        || $('.modal.show, .offcanvas.show, dialog[open]');
-    }
+    let muted = false;
 
     function announce(message) {
-      feedback.textContent = message;
-      feedback.hidden = !message;
+      const text = message || description;
+      if (feedback.textContent !== text) feedback.textContent = text;
+    }
+
+    // A suspended context is awaiting browser permission, not a staff mute.
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    const notice = $('[data-kitchen-notice]', kitchen);
+    const unlock = $('[data-kitchen-unlock]', kitchen);
+    function soundState(failed = false) {
+      const running = audio?.state === 'running';
+      const blocked = !muted && !running;
+      sound.hidden = blocked;
+      sound.setAttribute('aria-pressed', String(!muted && running));
+      $('i', sound).className = muted ? 'bi bi-volume-mute' : 'bi bi-volume-up';
+      $('span', sound).textContent = muted ? 'Sound off' : 'Sound on';
+      notice.hidden = !blocked;
+      if (blocked) {
+        unlock.hidden = !Audio;
+        $('span', notice).textContent = !Audio ? 'This browser does not support KOT sounds.'
+          : failed ? 'Check your browser’s sound settings and try again.'
+          : 'Your browser needs a tap to play new KOT alerts.';
+      }
+    }
+    function enableSound(gesture) {
+      muted = false;
+      try {
+        if (!audio || audio.state === 'closed') {
+          audio = new Audio();
+          audio.onstatechange = () => soundState();
+        }
+        // resume() may stay pending until a gesture. Never block queue refreshes.
+        if (gesture && audio.state !== 'running') {
+          audio.resume().then(() => soundState(), () => soundState(true));
+        }
+        soundState();
+      } catch {
+        soundState(true);
+      }
+    }
+    if (Audio) {
+      enableSound(false);
+      unlock.addEventListener('click', () => enableSound(true));
+      sound.addEventListener('click', () => {
+        if (muted || audio?.state !== 'running') return enableSound(true);
+        muted = true;
+        audio.onstatechange = null;
+        audio.close().catch(() => {});
+        audio = null;
+        soundState();
+      });
+    } else {
+      soundState();
+    }
+
+    function chime(start) {
+      for (const [offset, frequency] of [[0, 740], [0.18, 988]]) {
+        const tone = audio.createOscillator();
+        const volume = audio.createGain();
+        const at = start + offset;
+        tone.frequency.value = frequency;
+        volume.gain.setValueAtTime(0, at);
+        volume.gain.linearRampToValueAtTime(0.22, at + 0.012);
+        volume.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
+        tone.connect(volume).connect(audio.destination);
+        tone.start(at);
+        tone.stop(at + 0.35);
+      }
     }
 
     function schedule() {
-      window.clearTimeout(timer);
-      if (!paused && !document.hidden) {
-        timer = window.setTimeout(() => refreshQueue(), Math.min(120000, refreshInterval * 2 ** failures));
-      }
+      clearTimeout(timer);
+      if (document.hidden || pending || submitting) return;
+      const delay = Math.min(60000, 5000 * 2 ** failures);
+      timer = setTimeout(() => refreshQueue(), delay + Math.random() * 500);
     }
 
-    async function loadQueue(automatic = false) {
-      const current = queue();
-      const url = new URL(current.dataset.queueUrl, window.location.href);
+    function showQueue(next, navigating) {
+      const focused = document.activeElement;
+      const restore = queue.contains(focused);
+      let target;
+      if (!navigating) {
+        const previous = new Map($$('[data-ticket-id]', queue).map(row => [row.dataset.ticketId, row]));
+        for (const row of $$('[data-ticket-id]', next)) {
+          const old = previous.get(row.dataset.ticketId);
+          if (!old) continue;
+          if ($('details[open]', old)) $('details', row).open = true;
+          if (old.contains(focused)) target = $(focused.tagName, row);
+        }
+      }
+      const y = window.scrollY;
+      queue.replaceWith(next);
+      queue = next;
+      refresh.href = next.dataset.queueUrl;
+      if (navigating) history.replaceState(history.state, '', refresh.href);
+      if (restore) (target || $('[aria-current="page"]', next))?.focus({preventScroll: true});
+      if (!navigating && Math.abs(window.scrollY - y) > 1) window.scrollTo({top:y, behavior:'instant'});
+    }
+
+    // Only one queue read may update the page. A staff action supersedes any poll.
+    function cancelRead() {
+      clearTimeout(timer);
+      pending?.abort();
+      pending = null;
+    }
+
+    async function refreshQueue(destination, message = '') {
+      if (document.hidden || submitting) return;
+      cancelRead();
+      const controller = new AbortController();
+      pending = controller;
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      const url = new URL(destination || queue.dataset.queueUrl, location.href);
       url.searchParams.set('fragment', 'queue');
-      url.searchParams.set('outlet', current.dataset.outlet);
-      const response = await fetch(url, {
-        cache: 'no-store', redirect: 'error',
-        headers: current.dataset.queueTag ? {'If-None-Match': current.dataset.queueTag} : {},
-      });
-      if (response.status === 304) return;
-      if (!response.ok) throw new Error('Could not refresh the queue.');
-      const html = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const replacement = $('[data-kitchen-queue]', html);
-      if (!replacement || replacement.dataset.outlet !== current.dataset.outlet) {
-        throw new Error('The outlet changed.');
-      }
-      if (automatic && (paused || document.hidden || interactingWithQueue())) return;
-      const restoreFocus = current.contains(document.activeElement);
-      const scrollTop = window.scrollY;
-      current.replaceWith(replacement);
-      if (Math.abs(window.scrollY - scrollTop) > 1) window.scrollTo({top: scrollTop, behavior: 'instant'});
-      if (restoreFocus) {
-        $('[aria-current="page"]', replacement)?.focus({ preventScroll: true });
-      }
-      refresh.href = replacement.dataset.queueUrl;
-    }
-
-    async function refreshQueue(manual = false) {
-      if (busy || document.hidden) {
-        schedule();
-        return;
-      }
-      if (!manual && (paused || interactingWithQueue())) {
-        schedule();
-        return;
-      }
-
-      busy = true;
+      url.searchParams.set('outlet', queue.dataset.outlet);
+      url.searchParams.set('after', newest.toString());
       try {
-        await loadQueue(!manual);
+        const response = await fetch(url, {
+          cache: 'no-store', redirect: 'error', signal: controller.signal,
+          headers: {'If-None-Match': queue.dataset.queueTag},
+        });
+        if (response.status !== 304) {
+          if (!response.ok) throw new Error('Queue unavailable.');
+          const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+          const next = $('[data-kitchen-queue]', doc);
+          if (!next || next.dataset.outlet !== queue.dataset.outlet) throw new Error('Outlet changed.');
+          if (pending !== controller || document.hidden) return;
+          const latest = BigInt(next.dataset.latestTicket);
+          showQueue(next, Boolean(destination));
+          // Compare identities, not counts. Serving the newest KOT must never reset this mark.
+          if (latest > newest) {
+            newest = latest;
+            const arrivals = Number(response.headers.get('X-Kitchen-Arrivals')) || 1;
+            message = arrivals === 1 ? 'New kitchen ticket received.' : `${arrivals} new kitchen tickets received.`;
+            // Keep even a large catch-up batch under two seconds of audio.
+            if (!muted && audio?.state === 'running') {
+              for (let i = 0; i < Math.min(arrivals, 3); i++) chime(audio.currentTime + i * 0.65);
+            }
+          }
+        }
+        if (pending !== controller) return;
         failures = 0;
-        if (!paused) announce('');
+        announce(message);
       } catch {
-        failures = Math.min(3, failures + 1);
-        announce('Could not refresh. Use Refresh to try again.');
+        if (pending !== controller) return;
+        failures = Math.min(4, failures + 1);
+        announce('Could not refresh the queue. Retrying automatically.');
       } finally {
-        busy = false;
-        schedule();
+        clearTimeout(timeout);
+        if (pending === controller) {
+          pending = null;
+          schedule();
+        }
       }
     }
 
-    pause.hidden = false;
-    pause.addEventListener('click', () => {
-      paused = !paused;
-      pause.setAttribute('aria-pressed', String(paused));
-      pause.textContent = paused ? 'Resume' : 'Pause';
-      announce(paused ? 'Live refresh paused.' : 'Live refresh resumed.');
-      schedule();
-    });
-    refresh.addEventListener('click', event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    kitchen.addEventListener('click', event => {
+      const link = event.target.closest('[data-kitchen-refresh], .kt-stages a, .kt-pager a');
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      refreshQueue(true);
+      refreshQueue(link === refresh ? undefined : link.href);
     });
-    document.addEventListener('visibilitychange', schedule);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancelRead();
+      else refreshQueue();
+    });
 
     kitchen.addEventListener('submit', async event => {
       const form = event.target.closest('[data-kitchen-advance]');
       if (!form) return;
       event.preventDefault();
-      if (busy || submitting) return;
-      busy = true;
+      if (submitting) return;
       submitting = true;
-      window.clearTimeout(timer);
+      cancelRead();
       const button = $('button', form);
       button.disabled = true;
-      const body = new FormData(form);
-      let updated = false;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      let message;
       try {
         const response = await fetch(form.action, {
-          method: 'POST', body, headers: { Accept: 'application/json' }, redirect: 'error',
+          method: 'POST', body: new FormData(form), headers: {Accept:'application/json'},
+          redirect: 'error', signal: controller.signal,
         });
         if (!response.ok && response.status !== 409) throw new Error('Update failed.');
-        updated = response.ok;
-        await loadQueue();
-        announce(updated ? 'Ticket updated.' : 'This ticket has already moved.');
+        message = response.ok ? 'Ticket updated.' : 'This ticket has already moved.';
       } catch {
-        announce(updated ? 'Ticket updated. Use Refresh to see the queue.' : 'Update could not be confirmed. Refresh the queue before retrying.');
+        message = 'Update could not be confirmed. Check the ticket before retrying.';
       } finally {
-        button.disabled = false;
-        busy = false;
+        clearTimeout(timeout);
         submitting = false;
-        schedule();
       }
+      await refreshQueue(undefined, message);
+      button.disabled = false;
     });
 
     schedule();
   }
-
 })();

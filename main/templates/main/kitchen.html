@@ -5,24 +5,29 @@
         <div class="page-heading-copy">
             <div class="eyebrow">OPERATIONS</div>
             <h1>Kitchen</h1>
-            <p>Track tickets from preparation to pickup.</p>
+            <p data-kitchen-feedback role="status">Track tickets from preparation to pickup.</p>
         </div>
         <div class="heading-actions">
             <span class="page-scope"><i class="bi bi-shop" aria-hidden="true"></i><span>{{ outlet.name }}</span></span>
-            <button type="button" class="btn btn-light-soft" data-kitchen-pause aria-pressed="false" hidden>Pause</button>
+            <button type="button" class="btn btn-light-soft" data-kitchen-sound aria-label="Kitchen ticket sound" aria-pressed="true" hidden>
+                <i class="bi bi-volume-up" aria-hidden="true"></i><span>Sound on</span>
+            </button>
             <a class="btn btn-primary-soft" href="{{ queue_url }}" data-kitchen-refresh>
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
             </a>
         </div>
     </header>
-    <p class="kt-feedback" data-kitchen-feedback role="status" hidden></p>
+    <div class="kt-sound-notice" data-kitchen-notice hidden>
+        <span role="status"></span>
+        <button type="button" class="btn btn-primary-soft" data-kitchen-unlock>Enable sound</button>
+    </div>
     {% partial queue %}
 </div>
 {% endblock content %}
 
 {% partialdef queue %}
 <section class="panel kt-queue kt-queue--{{ stage }}" data-kitchen-queue data-queue-url="{{ queue_url }}"
-         data-outlet="{{ outlet.pk }}" data-queue-tag="{{ queue_tag }}" aria-label="Kitchen ticket queue">
+         data-outlet="{{ outlet.pk }}" data-latest-ticket="{{ latest_ticket }}" data-queue-tag="{{ queue_tag }}" aria-label="Kitchen ticket queue">
     <nav class="kt-stages" aria-label="Kitchen status">
         {% for item in stages %}
             <a href="{{ item.url }}"{% if item.key == stage %} aria-current="page"{% endif %}>
@@ -39,7 +44,7 @@
         </div>
         <ul class="kt-tickets">
             {% for ticket in tickets %}
-                <li class="kt-ticket">
+                <li class="kt-ticket" data-ticket-id="{{ ticket.pk }}">
                     <div class="kt-ticket-label">
                         <strong>{{ ticket.label }}</strong>
                         <small>KOT {{ ticket.number|stringformat:'02d' }} · {{ ticket.order.dining_table.name|default:ticket.order.get_mode_display }}</small>

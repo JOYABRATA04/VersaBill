@@ -226,6 +226,9 @@ def has_permission(membership, permission_code):
         return True
 
     codes = role_permission_codes(membership)
+    if permission_code == "kitchen.view":
+        # Existing orders viewers retain the kitchen access they already had.
+        return "kitchen.view" in codes or "orders.view" in codes
     if permission_code == "finance.view" and membership.role.code == "admin":
         return bool(codes.intersection(("finance.view", "orders.view")))
 

@@ -27,6 +27,11 @@
   const draftIndicatorText = $('#draftIndicatorText');
   const billOptions = $('#billOptions');
   const billOptionsButton = $('#openBillOptions');
+  const holdButton = $('[data-pos-hold]');
+  const kitchenButton = $('#sendKitchen');
+  let sendingKitchen = false;
+  let hasSentItems = false;
+  const couponForm = $('#billCouponForm');
   const billOffer = $('#billOffer');
   const billOfferDetail = $('#billOfferDetail');
   let billOptionsTrigger;
@@ -131,7 +136,9 @@
     }
     emptyCart.hidden = cart.size > 0;
     let previous = emptyCart;
+    let hasUnsent = false;
     for (const [id, item] of cart) {
+      if (item.qty > (item.sent || 0)) hasUnsent = true;
       let view = cartRows.get(id);
       if (!view) {
         const row = document.createElement('article');
@@ -146,6 +153,11 @@
           <div class="cart-item-price"><b></b><button type="button" data-cart-remove aria-label="Remove item"><i class="bi bi-trash3"></i></button></div>`;
         view = { row, unitPrice: $('.cart-item-copy small', row), amount: $('.cart-item-price b', row),
           input: $('.pos-qty-input', row), quantity: null, price: null };
+        if (item.sent) {
+          view.input.min = String(item.sent);
+          view.decrease = $('[data-qty-change="-1"]', row);
+          $('[data-cart-remove]', row).disabled = true;
+        }
         cartRows.set(id, view);
       }
       if (previous.nextElementSibling !== view.row) previous.after(view.row);
@@ -153,16 +165,21 @@
       const quantityChanged = view.quantity !== item.qty;
       if (quantityChanged) {
         view.input.value = item.qty;
+        if (view.decrease) view.decrease.disabled = item.qty <= item.sent;
         const card = productCards.get(id);
         if (card) updateProductQuantity(card);
       }
-      if (view.price !== item.price) setText(view.unitPrice, `${money(item.price)} each`);
+      if (view.price !== item.price) {
+        const sent = item.sent ? ` · ${item.sent} sent to kitchen` : '';
+        setText(view.unitPrice, `${money(item.price)} each${sent}`);
+      }
       if (quantityChanged || view.price !== item.price) {
         setText(view.amount, money(item.price * item.qty));
         view.price = item.price;
         view.quantity = item.qty;
       }
     }
+    return hasUnsent;
   }
 
   function rollAmount(node, amount, previous, distance) {
@@ -209,9 +226,9 @@
   function renderBillOffer(totals) {
     // Offers only exist while a coupon can be redeemed; an already applied
     // code stays visible so the cashier can remove it.
-    const showOffers = offersAvailable || Boolean(state.couponCode);
-    billOffer.hidden = !showOffers;
-    $('#billCouponForm').hidden = !showOffers;
+    const hideOffers = !offersAvailable && !state.couponCode;
+    if (billOffer.hidden !== hideOffers) billOffer.hidden = hideOffers;
+    if (couponForm.hidden !== hideOffers) couponForm.hidden = hideOffers;
     // Keep the current offer in place during a reprice, but wait for a fresh
     // quote before allowing its action again.
     if (quotePending) {
@@ -226,11 +243,15 @@
     const detail = applied ? `Remove · ${savings} off` : recommendation ? `Apply · ${savings} off` : 'Promo code';
     const label = applied ? `Remove coupon ${state.couponCode}, discount ${savings}`
       : recommendation ? `Apply best available offer ${recommendation.name}, discount ${savings}` : 'Enter a promo code';
-    billOffer.dataset.action = action;
-    billOffer.title = label;
-    billOffer.setAttribute('aria-label', label);
-    if (action === 'code') billOffer.setAttribute('aria-haspopup', 'dialog');
-    else billOffer.removeAttribute('aria-haspopup');
+    if (billOffer.dataset.action !== action) {
+      billOffer.dataset.action = action;
+      if (action === 'code') billOffer.setAttribute('aria-haspopup', 'dialog');
+      else billOffer.removeAttribute('aria-haspopup');
+    }
+    if (billOffer.title !== label) {
+      billOffer.title = label;
+      billOffer.setAttribute('aria-label', label);
+    }
     billOffer.removeAttribute('aria-disabled');
     setText(billOfferDetail, detail);
   }
@@ -250,8 +271,12 @@
     }
   }
 
+  function setDisabled(button, disabled) {
+    if (button.disabled !== disabled) button.disabled = disabled;
+  }
+
   function render() {
-    renderCart();
+    const hasUnsent = renderCart();
     const totals = state.quote;
     renderBillOffer(totals);
     // Preserve the row positions during a reprice, never a previous tax amount.
@@ -272,15 +297,25 @@
     removeCoupon.disabled = Boolean(pendingPayment);
     nodes.coupon.disabled = Boolean(pendingPayment);
     nodes.orderNote.readOnly = Boolean(pendingPayment);
-    $('[data-pos-hold]').disabled = !cart.size || !totals || billLocked || autoBlocked;
+    setDisabled(holdButton, !cart.size || !totals || billLocked || autoBlocked);
+    if (kitchenButton) {
+      const missingTable = requiresDiningTable() && (nodes.table.disabled || !state.tableId);
+      const blocked = !hasUnsent || !totals || !!totals.stock_error || missingTable ||
+        autoBlocked || !!pendingPayment || sendingKitchen || (saving && !automaticSaveInFlight);
+      setDisabled(kitchenButton, blocked);
+      // Keep the last settled appearance while the server reprices the cart.
+      if (!quotePending) kitchenButton.classList.toggle('is-ready', !blocked);
+      setText(kitchenButton, sendingKitchen ? 'Sending…' : !hasSentItems ? 'Send to kitchen' :
+        hasUnsent ? 'Send additions' : 'Sent to kitchen');
+    }
     $('[data-demo-action="clear-cart"]').disabled = !cart.size || billLocked;
 
     const canRetryQuote = cart.size > 0 && !totals && !quotePending && orderModeAvailable() && !autoBlocked && !saving && !pendingPayment;
     const issue = !pendingPayment && totals ? checkoutIssue() : '';
     const canOpenPayment = Boolean(totals && cart.size && (!saving || automaticSaveInFlight) && !issue && !pendingPayment);
-    nodes.checkout.disabled = !(pendingPayment || canOpenPayment);
+    setDisabled(nodes.checkout, !(pendingPayment || canOpenPayment));
     retryQuote.hidden = !canRetryQuote;
-    setText($('#billActionStatus'), !pendingPayment && totals && issue && !quoteStatus.textContent ? issue : '');
+    if (!quotePending) setText($('#billActionStatus'), !pendingPayment && totals && issue && !quoteStatus.textContent ? issue : '');
   }
 
   const addItem = card => {
@@ -514,6 +549,7 @@
     if (qtyButton) {
       const next=Math.min(10000, Math.round((item.qty + Number(qtyButton.dataset.qtyChange))*1000)/1000);
       if(item.tracked && next>Number(item.stock) && next>item.qty)return notify('Not enough stock available.');
+      if (item.sent && next < item.sent) return notify('Items already sent must stay on this bill.');
       item.qty=next;
       if (item.qty <= 0) removeCartItem(row.dataset.cartId);
       else refreshQuote();
@@ -528,6 +564,10 @@
     if(!event.target.matches('.pos-qty-input'))return;
     const id=event.target.closest('[data-cart-id]').dataset.cartId,item=cart.get(id), value=Number(event.target.value);
     if(!item)return;
+    if (item.sent && value < item.sent) {
+      event.target.value = item.qty;
+      return notify(`${item.sent} already sent to the kitchen.`);
+    }
     if(!Number.isFinite(value)||value<=0||value>10000||Math.abs(value*1000-Math.round(value*1000))>1e-7||(['unit','piece'].includes(item.unit)&&!Number.isInteger(value))){notify('Enter a valid quantity for this item.');event.target.value=item.qty;return;}
     if(item.tracked&&value>Number(item.stock)&&value>item.qty){notify('Not enough stock available.');event.target.value=item.qty;return;}
     item.qty=value;refreshQuote();
@@ -549,6 +589,7 @@
   }
 
   nodes.table.addEventListener('click', () => {
+    if (hasSentItems) return notify('The kitchen already has this table number.');
     const choices = document.createDocumentFragment();
     let firstAvailable;
     let selectedChoice;
@@ -631,7 +672,11 @@
   }
 
   modeButtons.forEach(button => button.addEventListener('click', () => {
-    if (button.dataset.orderMode !== state.mode) setOrderMode(button.dataset.orderMode);
+    if (button.dataset.orderMode === state.mode) return;
+    if (hasSentItems && (requiresDiningTable() || button.dataset.orderMode === 'Dine in')) {
+      return notify('The kitchen already has this order. Keep its original table.');
+    }
+    setOrderMode(button.dataset.orderMode);
   }));
 
   // Open the mobile cart as a bottom sheet. Clicking its backdrop closes it.
@@ -687,7 +732,10 @@
     if (saving || pendingPayment) return;
     const epoch = ticketEpoch;
     clearTimeout(autoTimer);
-    if (!await ask('Clear this bill?', 'All items will be removed from the current bill.', 'Clear bill')) return scheduleAutoSave();
+    const accepted = hasSentItems
+      ? await ask('Close this bill?', 'The unpaid order stays in Saved orders. Kitchen tickets will remain active.', 'Close bill')
+      : await ask('Clear this bill?', 'All items will be removed from the current bill.', 'Clear bill');
+    if (!accepted) return scheduleAutoSave();
     if (epoch !== ticketEpoch || pendingPayment) return;
     if (saving) return notify('The draft is saving. Try clearing again.');
     cart.clear();
@@ -822,7 +870,7 @@
     setDraftIndicator('pending');
     autoTimer = setTimeout(() => saveTicket(preserveRecoveredBill ? 'held' : 'draft', true), AUTOSAVE_DELAY);
   }
-  async function saveTicket(status,automatic=false){
+  async function saveTicket(status, automatic = false, sendKitchen = false) {
     clearTimeout(autoTimer);
     if(saving||paymentOpen||pendingPayment||submitting||autoBlocked)return;
     if(scanBusy||scanQueue.length){if(automatic)scheduleAutoSave();else notify('Wait for barcode scans to finish.');return;}
@@ -834,6 +882,7 @@
     if(!state.quote){if(!automatic)notify('Wait for the bill to be ready.');return;}
     if(automatic&&lastSaved===draftSignature())return;
     saving=true;
+    sendingKitchen = sendKitchen;
     automaticSaveInFlight=automatic;
     // A manual hold owns the cart until it finishes. During autosave only
     // cart edits can continue; checkout, clear, and hold still wait.
@@ -842,6 +891,8 @@
     state.draftId ||= newId();
     const payload=draftPayload(status);
     const signature=draftSignature(payload);
+    // A send is an explicit action, never part of the autosave signature.
+    if (sendKitchen) payload.send_kot = true;
     const epoch=ticketEpoch;
     try{
       const result=await request(root.dataset.saveDraftUrl,payload);
@@ -851,26 +902,53 @@
       $('#shortOrder').textContent=result.order_number;
       setDraftIndicator(cart.size && draftSignature() === signature ? 'saved' : 'pending');
       if (result.kot_url) void window.mintyPosPrinting?.printKitchen(result);
-      if (status === 'held' && !automatic) { resetTicket(); notify('Order held.', 'success'); }
+      if (status === 'held' && !automatic) {
+        resetTicket();
+        closeMobileCart();
+        const outcome = result.kot_id ? 'sent to kitchen' : 'already sent';
+        notify(sendKitchen ? `${result.order_number} ${outcome}. Collect payment from Saved orders.` : 'Order held.', 'success');
+      }
     }catch(e){
       if(epoch!==ticketEpoch || state.draftId!==payload.id)return;
+      if (sendKitchen && e.status === 400) {
+        notify(e.message);
+        return;
+      }
       autoBlocked=true;
       failedDraft={id:payload.id,version:payload.version};
       setDraftIndicator('attention');
-      setText(draftStatus, 'Auto-save could not be confirmed. Recover the latest draft to continue.');
+      setText(draftStatus, sendKitchen
+        ? 'Kitchen send unconfirmed. Recover the saved order before trying again.'
+        : 'Auto-save could not be confirmed. Recover the latest draft to continue.');
       recoverCurrentDraft.hidden=false;
       notify(e.message);
     }finally{
+      const sendNext = automatic && sendingKitchen && !autoBlocked && epoch === ticketEpoch;
       saving=false;
+      sendingKitchen=false;
       automaticSaveInFlight=false;
       root.inert=false;
+      if (sendNext) {
+        // Use the version returned by the in-flight autosave, never race it.
+        void saveTicket('held', false, true);
+      }
       render();
       if (automatic && !cart.size && !autoBlocked) discardEmptyDraft();
       if (automatic && checkout.open) openCheckout();
       if (automatic) scheduleAutoSave();
     }
   }
-  $$('[data-pos-hold]').forEach(b=>b.addEventListener('click',()=>saveTicket('held')));
+  holdButton.addEventListener('click', () => saveTicket('held'));
+  kitchenButton?.addEventListener('click', () => {
+    if (kitchenButton.disabled || pendingPayment || paymentOpen || sendingKitchen) return;
+    if (automaticSaveInFlight) {
+      sendingKitchen = true;
+      root.inert = true;
+      render();
+    } else {
+      void saveTicket('held', false, true);
+    }
+  });
   function applyRecoveredDraft(t) {
     resetTicket();
     preserveRecoveredBill = t.status !== 'draft';
@@ -884,7 +962,11 @@
     state.orderNote=t.note;
     nodes.orderNote.value=t.note;
     nodes.deliveryAddress.value=t.address;
-    for(const i of t.items)cart.set(i.id,{...i,price:Number(i.price),qty:Number(i.qty)});
+    for (const i of t.items) {
+      const sent = Number(i.sent || 0);
+      if (sent) hasSentItems = true;
+      cart.set(i.id, {...i, price:Number(i.price), qty:Number(i.qty), sent});
+    }
     const mode={walk_in:'Walk-in',dine_in:'Dine in',takeaway:'Takeaway',delivery:'Delivery'}[t.mode];
     setOrderMode(mode);
     lastSaved=draftSignature();
@@ -927,8 +1009,141 @@
     }
   });
 
-  async function listDrafts(){const host=$('#draftResults');host.textContent='Loading…';try{const data=await request(root.dataset.draftsUrl);host.replaceChildren();for(const o of data.orders){const row=document.createElement('div');row.className='pos-recovery-row';const label=document.createElement('span');label.textContent=`${o.order_number} · ${o.business_date||"Previous sale"} · ${o.customer} · ${o.currency} ${o.total}`;const b=document.createElement('button');b.type='button';b.className='btn btn-primary-soft';b.textContent='Recover';b.onclick=async()=>{if(cart.size)return notify('Save and hold or clear the current ticket first.');b.disabled=true;const epoch=ticketEpoch;try{const r=await request(root.dataset.recoverUrl,null,{id:o.id});const t=r.order;if(cart.size||epoch!==ticketEpoch||t.id!==o.id)return;applyRecoveredDraft(t);draftDialog.close();}catch(e){notify(e.message);}finally{b.disabled=false;}};const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-light-soft';cancel.textContent='Cancel order';cancel.onclick=async()=>{if(!await ask('Cancel this saved order?',`Order ${o.order_number} will be cancelled.`,'Cancel order'))return;cancel.disabled=true;try{await request(root.dataset.cancelDraftUrl,{id:o.id,version:o.version});await listDrafts();}catch(e){notify(e.message);cancel.disabled=false;}};row.append(label,b,cancel);host.append(row);}if(!data.orders.length)host.textContent='No saved orders.';}catch(e){host.textContent=e.message;}}
-  $('#resumeTicket').onclick=()=>{draftDialog.showModal();listDrafts();};
+  function draftActions(order, actions, reload) {
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'btn btn-primary-soft';
+    open.textContent = 'Open bill';
+    open.onclick = async () => {
+      if (cart.size) return notify('Hold or clear the current bill first.');
+      if (draftDialog.inert || saving || pendingPayment) return;
+      const epoch = ticketEpoch;
+      draftDialog.inert = true;
+      try {
+        const result = await request(root.dataset.recoverUrl, null, {id: order.id});
+        if (!draftDialog.open || cart.size || epoch !== ticketEpoch || result.order.id !== order.id) return;
+        applyRecoveredDraft(result.order);
+        draftDialog.close();
+        if (mobileCounter.matches) openMobileCart();
+      } catch (error) { notify(error.message); }
+      finally { draftDialog.inert = false; }
+    };
+    actions.append(open);
+    if (!order.sent_to_kitchen) {
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'btn btn-light-soft';
+      cancel.textContent = 'Cancel order';
+      cancel.onclick = async () => {
+        if (!await ask('Cancel this saved order?', `Order ${order.order_number} will be cancelled.`, 'Cancel order')) return;
+        cancel.disabled = true;
+        try {
+          await request(root.dataset.cancelDraftUrl, {id:order.id, version:order.version});
+          await reload();
+        } catch (error) { notify(error.message); cancel.disabled = false; }
+      };
+      actions.prepend(cancel);
+    }
+  }
+
+  function receiptActions(order, actions) {
+    const link = document.createElement('a');
+    const url = new URL(order.receipt_url, location.href);
+    if (url.origin !== location.origin) throw new Error('Receipt unavailable.');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.className = 'btn btn-primary-soft';
+    link.textContent = 'View receipt';
+    actions.append(link);
+    window.mintyPosPrinting?.addCompletedSaleAction(order, actions);
+  }
+
+  const modes = {walk_in:'Walk-in', dine_in:'Dine in', takeaway:'Takeaway', delivery:'Delivery'};
+  const historyRow = $('#posHistoryRow').content.firstElementChild;
+  let historyDate;
+  function billRow(order, paid, reload) {
+    const row = historyRow.cloneNode(true);
+    const format = value => order.currency === root.dataset.currency ? money(value) : `${order.currency} ${value}`;
+    const badge = $('.badge-soft', row);
+    badge.classList.add(paid ? 'success' : 'warning');
+    badge.textContent = paid ? 'Paid' : order.sent_to_kitchen ? 'Sent to kitchen' : 'Unpaid';
+    $('[data-number]', row).textContent = order.order_number;
+    $('[data-price]', row).textContent = format(order.total);
+    const detail = $('[data-detail]', row);
+    const actions = $('.pos-history-actions', row);
+    if (paid) {
+      const payments = order.payments.map(p => `${p.method} ${format(p.amount)}`);
+      detail.textContent = [order.invoice_number || 'Legacy receipt', ...payments,
+        Number(order.change) > 0 && `Change ${format(order.change)}`].filter(Boolean).join(' · ');
+      receiptActions(order, actions);
+    } else {
+      detail.textContent = [order.table, modes[order.mode], order.customer !== 'Walk-in' && order.customer,
+        order.sent_to_kitchen && 'Unpaid'].filter(Boolean).join(' · ');
+      draftActions(order, actions, reload);
+    }
+    const time = $('time', row);
+    time.dateTime = paid ? order.completed_at : order.version;
+    historyDate ||= new Intl.DateTimeFormat('en-IN', {dateStyle:'medium', timeStyle:'short'});
+    time.textContent = historyDate.format(new Date(time.dateTime));
+    return row;
+  }
+
+  function setupHistory(dialog, trigger, url, paid) {
+    const search = $('input', dialog);
+    const host = $('[role=list]', dialog);
+    const message = $('[data-message]', dialog);
+    const count = $('[data-count]', dialog);
+    let entries = [];
+    let revision = 0;
+    function filter() {
+      const query = search.value.trim().toLowerCase();
+      let visible = 0;
+      for (const {row, text} of entries) {
+        const hidden = !text.includes(query);
+        if (row.hidden !== hidden) row.hidden = hidden;
+        if (!hidden) visible++;
+      }
+      setText(count, query ? `${visible} / ${entries.length}` : String(entries.length));
+      message.hidden = visible > 0;
+      if (!visible) message.textContent = entries.length ? 'No matches. Try a different search.'
+        : paid ? 'No completed sales yet.' : 'No saved orders yet.';
+    }
+    async function load() {
+      if (!dialog.open) return;
+      const current = ++revision;
+      host.replaceChildren();
+      entries = [];
+      count.textContent = '';
+      search.disabled = true;
+      message.hidden = false;
+      message.textContent = paid ? 'Loading sales…' : 'Loading orders…';
+      try {
+        const {orders} = await request(url);
+        if (!dialog.open || current !== revision) return;
+        entries = orders.map(order => {
+          const row = billRow(order, paid, load);
+          const text = [order.order_number, order.total, $('[data-detail]', row).textContent,
+            $('.badge-soft', row).textContent, $('time', row).textContent].join(' ').toLowerCase();
+          return {row, text};
+        });
+        host.replaceChildren(...entries.map(entry => entry.row));
+        search.disabled = !entries.length;
+        filter();
+      } catch (error) {
+        if (current === revision) message.textContent = error.message;
+      }
+    }
+    search.addEventListener('input', filter);
+    trigger.addEventListener('click', () => {
+      search.value = '';
+      dialog.showModal();
+      load();
+    });
+  }
+  setupHistory(draftDialog, $('#resumeTicket'), root.dataset.draftsUrl, false);
+  setupHistory($('#posCompletedDialog'), $('#completedSales'), root.dataset.completedUrl, true);
+
   function removeCartItem(id) {
     cart.delete(id);
     if (cart.size || saving || autoBlocked) refreshQuote();
@@ -954,6 +1169,7 @@
 
   function resetTicket() {
     preserveRecoveredBill = false;
+    hasSentItems = false;
     if (billOptions.open) billOptions.close();
     setText(couponHint, '');
     clearTimeout(autoTimer);lastSaved='';autoBlocked=false;failedDraft=null;recoverCurrentDraft.hidden=true;$('#shortOrder').textContent='New';
@@ -1333,6 +1549,7 @@
   });
   function restorePendingCart(record){
     if(cart.size||!record.cart)return;
+    hasSentItems = record.cart.some(([, item]) => item.sent > 0);
     const p=record.payload;for(const [id,item] of record.cart)cart.set(id,item);
     state.draftId=p.id;state.draftVersion=p.version;state.tableId=String(p.table_id || '');state.customer=record.customer||null;
     nodes.customer.value=state.customer?`${state.customer.name||'Customer'} · ${state.customer.phone}`:'';
@@ -1472,7 +1689,6 @@
       showCheckout();
       checkRecoveredPayment();}
   }catch(e){notify('Unable to read the pending checkout record. Check completed sales before collecting again.');}
-  $('#completedSales').onclick=async()=>{const dialog=$('#posCompletedDialog'),host=$('#completedResults');dialog.showModal();host.textContent='Loading…';try{const data=await request(root.dataset.completedUrl);host.replaceChildren();for(const order of data.orders){const row=document.createElement('div');row.className='pos-recovery-row';const label=document.createElement('span');label.textContent=`${order.order_number} · ${order.currency} ${order.total} · ${new Date(order.completed_at).toLocaleString()} · ${order.payments.map(p=>`${p.method} ${p.amount}`).join(', ')} · Change ${order.change}`;const link=document.createElement('a');link.href=order.receipt_url;link.target='_blank';link.rel='noopener';link.className='btn btn-light-soft';link.textContent=order.invoice_number||'Legacy receipt';row.append(label,link);window.mintyPosPrinting?.addCompletedSaleAction(order, row);host.append(row);}if(!data.orders.length)host.textContent='No completed sales.';}catch(e){host.textContent=e.message;}};
 
   // A modal can be opened from the clear / customer / hold note controls. The demo app
   // keeps these as informative prompts rather than silently pretending to save data.

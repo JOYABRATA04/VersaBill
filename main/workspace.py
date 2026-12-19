@@ -78,6 +78,7 @@ def workspace_context(request):
         "dashboard": "dashboard.view" in codes and (has_outlet or organisation_scope),
         "pos": "pos.use" in codes and has_outlet,
         "orders": "orders.view" in codes and has_outlet,
+        "kitchen": has_outlet and (owner or "kitchen.view" in codes or "orders.view" in codes),
         "products": "products.view" in codes,
         "products_outlet": "products.view" in codes and has_outlet,
         "inventory": "inventory.view" in codes and (has_outlet or organisation_scope),

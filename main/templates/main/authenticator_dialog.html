@@ -8,20 +8,20 @@
             <h2 class="modal-title h5" id="authenticatorTitle">Verify to continue</h2>
         </div>
         <div class="modal-body">
-            <p id="authenticatorHelp"></p>
-            <div id="authenticatorSetup" hidden>
+            <p id="authenticatorHelp" role="status" class="mb-0"></p>
+            <div id="authenticatorSetup" class="mt-3" hidden>
                 <img id="authenticatorQr" class="img-fluid d-block mx-auto" width="200" height="200" alt="Authenticator setup QR code">
                 <details class="mb-3">
                     <summary>Enter setup key manually</summary>
                     <code class="text-break" id="authenticatorSecret"></code>
                 </details>
             </div>
-            <div id="authenticatorInput">
+            <div id="authenticatorInput" class="mt-3">
                 <label class="form-label" for="authenticatorCode">Authenticator or recovery code</label>
                 <input class="form-control" id="authenticatorCode" autocomplete="one-time-code"
                        autocapitalize="off" spellcheck="false" maxlength="24" required>
             </div>
-            <div id="authenticatorRecovery" hidden>
+            <div id="authenticatorRecovery" class="mt-3" hidden>
                 <ul class="list-unstyled font-monospace" id="authenticatorRecoveryList"></ul>
             </div>
             <div class="text-danger mt-2" id="authenticatorError" role="alert" hidden></div>
@@ -29,6 +29,7 @@
         <div class="modal-footer gap-2">
             <button type="button" class="btn btn-light-soft" id="authenticatorCancel">Cancel</button>
             <button type="button" class="btn btn-light-soft" id="authenticatorReplace" hidden>Replace authenticator</button>
+            <button type="button" class="btn btn-light-soft" id="authenticatorResend" hidden>Resend code</button>
             <button type="submit" class="btn btn-primary-soft" id="authenticatorSubmit">Verify</button>
         </div>
     </form>

@@ -70,7 +70,7 @@
             </div>
             {% endif %}
             <nav class="sidebar-nav">
-                {% if workspace_nav.dashboard or workspace_nav.pos or workspace_nav.orders %}
+                {% if workspace_nav.dashboard or workspace_nav.pos or workspace_nav.orders or workspace_nav.kitchen %}
                 <div class="nav-group">
                     <div class="nav-label">
                         MAIN
@@ -103,7 +103,7 @@
                         </span>
                         
                     </a>{% endif %}
-                    {% if workspace_nav.orders and not workspace_organisation_scope %}<a class="side-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
+                    {% if workspace_nav.kitchen and not workspace_organisation_scope %}<a class="side-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
                         href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-fire">
@@ -463,7 +463,7 @@
                             Orders
                         </span>
                     </a>{% endif %}
-                    {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
+                    {% if workspace_nav.kitchen %}<a class="quick-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
                         href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-fire">

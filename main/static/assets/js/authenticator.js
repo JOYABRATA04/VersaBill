@@ -18,11 +18,12 @@
     const submit = byId('authenticatorSubmit');
     const cancel = byId('authenticatorCancel');
     const replace = byId('authenticatorReplace');
+    const resend = byId('authenticatorResend');
     let pending = null;
     let busy = false;
     let mode = '';
     let manage = false;
-    let canReplace = false;
+    let status;
     let previousModal = null;
     let opener = null;
 
@@ -33,21 +34,41 @@
     }
 
     async function call(action, value = '') {
-        const response = await fetch(dialog.dataset.url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken(),
-            },
-            body: JSON.stringify({action, code: value}),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.ok) {
-            throw new Error(result.error || 'Verification could not be completed. Refresh and try again.');
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        try {
+            const response = await fetch(dialog.dataset.url, {
+                method: 'POST', credentials: 'same-origin', redirect: 'error',
+                signal: controller.signal,
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken(),
+                },
+                body: JSON.stringify({action, code: value}),
+            });
+            if (response.status === 401) throw new Error('Your session expired. Sign in again.');
+            const result = await response.json();
+            if (!response.ok || result?.ok !== true) {
+                const error = new Error(result?.error || 'Verification failed. Please try again.');
+                error.code = result?.code;
+                throw error;
+            }
+            if (action === 'status' || action === 'verify_email') {
+                if (['verified', 'enrolled', 'email_recent'].some(key => typeof result[key] !== 'boolean')) {
+                    throw new Error('Unable to check verification. Refresh the page and try again.');
+                }
+            }
+            return result;
+        } catch (error) {
+            if (controller.signal.aborted) throw new Error('Verification timed out. Please try again.');
+            if (error instanceof SyntaxError || error instanceof TypeError) {
+                throw new Error('Could not reach verification. Refresh the page and try again.');
+            }
+            throw error;
+        } finally {
+            clearTimeout(timeout);
         }
-        return result;
     }
 
     function showError(message = '') {
@@ -55,56 +76,125 @@
         errorBox.hidden = !message;
     }
 
-    function setBusy(value) {
-        busy = value;
-        submit.disabled = value;
-        replace.disabled = value;
-        cancel.disabled = value;
+    function clearSetup() {
+        qr.removeAttribute('src');
+        secret.textContent = '';
+        setup.querySelector('details').open = false;
     }
 
-    function showMode(next) {
+    function showMode(next, heading, description, action = '') {
         mode = next;
+        title.textContent = heading;
+        help.textContent = description;
+        help.hidden = !description;
         showError();
         code.value = '';
-        const entering = next === 'verify' || next === 'setup';
+        const entering = ['verify', 'setup', 'email'].includes(next);
         code.required = entering;
-        code.inputMode = next === 'setup' ? 'numeric' : 'text';
+        code.inputMode = next === 'verify' ? 'text' : 'numeric';
+        code.maxLength = next === 'verify' ? 24 : 6;
         input.hidden = !entering;
         setup.hidden = next !== 'setup';
+        if (setup.hidden) clearSetup();
         recovery.hidden = next !== 'recovery';
-        submit.hidden = !entering && next !== 'recovery';
-        replace.hidden = next !== 'manage' || !canReplace;
+        submit.hidden = !action;
+        submit.textContent = action;
+        replace.hidden = next !== 'manage';
+        resend.hidden = next !== 'email';
         cancel.hidden = next === 'recovery';
         cancel.textContent = next === 'manage' || next === 'error' ? 'Close' : 'Cancel';
-        label.textContent = next === 'setup' ? 'Six-digit authenticator code' : 'Authenticator or recovery code';
-        submit.textContent = next === 'recovery' ? 'I saved my codes' :
-            next === 'setup' ? 'Finish setup' : 'Verify';
-        if (entering) code.focus();
+        label.textContent = next === 'email' ? 'Six-digit email code' :
+            next === 'setup' ? 'Six-digit authenticator code' : 'Authenticator or recovery code';
     }
 
-    async function prepare() {
-        setBusy(true);
+    function requestEmail() {
+        if (status?.email_pending) {
+            showMode('email', 'Check your email', 'Enter the most recent code sent to your Minty sign-in email.', 'Verify email');
+            return;
+        }
+        showMode('send', 'Verify your email',
+            'To continue, send a one-time code to your Minty sign-in email.', 'Send email code');
+    }
+
+    function requestAuthenticator() {
+        showMode('verify', 'Verify to continue',
+            'Enter the current code from your authenticator app or use a saved recovery code.', 'Verify');
+    }
+
+    async function run(operation) {
+        if (busy) return;
+        busy = true;
+        form.setAttribute('aria-busy', 'true');
+        for (const button of [submit, replace, resend, cancel]) button.disabled = true;
+        showError();
         try {
-            const result = await call('prepare');
-            title.textContent = 'Set up your authenticator';
-            help.textContent = 'Scan this QR code with your authenticator app, then enter the code it shows.';
-            qr.src = result.qr;
-            secret.textContent = result.secret;
-            showMode('setup');
+            await operation();
         } catch (error) {
-            showMode('error');
-            showError(error.message);
+            if (error.code === 'email_required') {
+                status.email_pending = false;
+                requestEmail();
+                showError(error.message);
+            } else if (error.code === 'authenticator_required') requestAuthenticator();
+            else if (mode === 'loading' || error.code === 'setup_expired') {
+                showMode('error', 'Verification incomplete', '', 'Try again');
+                showError(error.message);
+            } else {
+                showError(error.message);
+                code.select();
+            }
         } finally {
-            setBusy(false);
+            busy = false;
+            form.removeAttribute('aria-busy');
+            for (const button of [submit, replace, resend, cancel]) button.disabled = false;
+            if (dialog.open) (code.required ? code : !submit.hidden ? submit : cancel).focus();
         }
     }
 
-    function showManage() {
-        title.textContent = 'Authenticator';
-        help.textContent = canReplace
-            ? 'Your authenticator is active.'
-            : 'Your authenticator is active. To replace it, sign in with an email code and verify with your current authenticator or a recovery code.';
-        showMode('manage');
+    async function sendEmail() {
+        const previous = mode;
+        const button = previous === 'email' ? resend : submit;
+        const text = button.textContent;
+        button.textContent = 'Sending…';
+        let result;
+        try {
+            result = await call('send_email');
+        } finally {
+            button.textContent = text;
+        }
+        showMode('email', 'Check your email',
+            'Enter the code sent to ' + result.masked_email + '. It expires in five minutes.', 'Verify email');
+    }
+
+    async function prepare() {
+        showMode('loading', 'Set up your authenticator', 'Preparing your QR code…');
+        const result = await call('prepare');
+        if (!result.qr?.startsWith('data:image/png;base64,') || !result.secret) {
+            throw new Error('Unable to load the setup key. Try again.');
+        }
+        showMode('setup', 'Set up your authenticator',
+            'Scan this QR code with your authenticator app, then enter the code it shows.', 'Finish setup');
+        qr.src = result.qr;
+        secret.textContent = result.secret;
+    }
+
+    function continueVerification() {
+        if (!manage) {
+            if (status.verified) return dialog.close('verified');
+            return status.enrolled ? requestAuthenticator() : requestEmail();
+        }
+        if (!status.email_recent) return requestEmail();
+        if (status.enrolled && !status.verified) return requestAuthenticator();
+        return prepare();
+    }
+
+    async function checkStatus(knownStatus) {
+        showMode('loading', 'Verify to continue', 'Checking verification…');
+        status = knownStatus || await call('status');
+        if (manage && status.enrolled) {
+            showMode('manage', 'Authenticator', 'Your authenticator is active.');
+            return;
+        }
+        await continueVerification();
     }
 
     async function open(management, knownStatus = null) {
@@ -121,40 +211,15 @@
             });
         }
         dialog.returnValue = '';
-        title.textContent = 'Verify to continue';
-        help.textContent = 'Checking verification…';
-        showMode('loading');
         dialog.showModal();
-        setBusy(true);
-        try {
-            const status = knownStatus || await call('status');
-            canReplace = status.can_replace;
-            if (!status.enrolled) {
-                await prepare();
-            } else if (manage && status.verified) {
-                showManage();
-            } else if (status.verified) {
-                dialog.close('verified');
-            } else {
-                help.textContent = 'Enter the current code from your authenticator app or use a saved recovery code.';
-                showMode('verify');
-            }
-        } catch (error) {
-            help.textContent = '';
-            showMode('error');
-            showError(error.message);
-        } finally {
-            setBusy(false);
-            if (mode === 'verify' || mode === 'setup') code.focus();
-        }
+        await run(() => checkStatus(knownStatus));
         return completed;
     }
 
     dialog.addEventListener('close', () => {
         const resolve = pending;
         pending = null;
-        qr.removeAttribute('src');
-        secret.textContent = '';
+        clearSetup();
         recoveryList.replaceChildren();
         code.value = '';
         if (previousModal) previousModal.show();
@@ -166,40 +231,35 @@
         if (busy || mode === 'recovery') event.preventDefault();
     });
     cancel.addEventListener('click', () => dialog.close());
-    replace.addEventListener('click', prepare);
-    form.addEventListener('submit', async event => {
+    replace.addEventListener('click', () => run(continueVerification));
+    resend.addEventListener('click', () => run(sendEmail));
+    form.addEventListener('submit', event => {
         event.preventDefault();
         if (busy) return;
-        if (mode === 'recovery') {
-            dialog.close('verified');
-            return;
-        }
-        setBusy(true);
-        try {
-            const result = await call(mode === 'setup' ? 'confirm' : 'verify', code.value.trim());
-            if (result.recovery_codes) {
-                qr.removeAttribute('src');
-                secret.textContent = '';
-                title.textContent = 'Save your recovery codes';
-                help.textContent = 'Store these codes somewhere safe. Each code works once if you lose access to your authenticator.';
-                recoveryList.replaceChildren(...result.recovery_codes.map(value => {
-                    const item = document.createElement('li');
-                    item.textContent = value;
-                    return item;
-                }));
-                showMode('recovery');
-                submit.focus();
-            } else if (manage) {
-                showManage();
-            } else {
-                dialog.close('verified');
+        run(async () => {
+            if (mode === 'recovery') return dialog.close('verified');
+            if (mode === 'error') return checkStatus();
+            if (mode === 'send') return sendEmail();
+            if (mode === 'email') {
+                status = await call('verify_email', code.value.trim());
+                return continueVerification();
             }
-        } catch (error) {
-            showError(error.message);
-            code.select();
-        } finally {
-            setBusy(false);
-        }
+            if (mode === 'verify') {
+                await call('verify', code.value.trim());
+                if (manage) return prepare();
+                return dialog.close('verified');
+            }
+            if (mode !== 'setup') return;
+            const result = await call('confirm', code.value.trim());
+            showMode('recovery', 'Save your recovery codes',
+                'Store these codes somewhere safe. Each code works once if you lose access to your authenticator.',
+                'I saved my codes');
+            recoveryList.replaceChildren(...result.recovery_codes.map(value => {
+                const item = document.createElement('li');
+                item.textContent = value;
+                return item;
+            }));
+        });
     });
 
     document.querySelectorAll('[data-authenticator-manage]').forEach(button => {

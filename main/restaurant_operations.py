@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Case, Count, Exists, OuterRef, Prefetch, Q, Subquery, Value, When
+from django.db.models import Case, Count, Exists, Max, OuterRef, Prefetch, Q, Subquery, Value, When
 from django.http import HttpResponse, HttpResponseNotModified, JsonResponse, HttpResponseBadRequest
 from django.middleware.csrf import get_token
 from django.shortcuts import render, redirect, get_object_or_404
@@ -95,7 +95,7 @@ def kitchen_url(stage, page=1):
 
 
 @never_cache
-@workspace_required(permission='orders.view', require_outlet=True)
+@workspace_required(permission='kitchen.view', require_outlet=True)
 @require_GET
 def kitchen(request):
     fragment = request.GET.get('fragment') == 'queue'
@@ -107,7 +107,15 @@ def kitchen(request):
         order__in=scoped(request).exclude(status=OrderMaster.Status.CANCELLED),
         status__in=KITCHEN_TRANSITIONS,
     )
-    counts = dict(tickets.values('status').annotate(total=Count('pk')).values_list('status', 'total'))
+    # Include arrivals outside the displayed stage/page in the existing count query.
+    groups = tickets.values('status').annotate(total=Count('pk'), latest=Max('pk'))
+    # A batch may contain several KOTs. Count only this outlet's arrivals, never
+    # infer the number from gaps in globally allocated IDs.
+    after = request.GET.get('after', '')
+    if fragment and after.isascii() and after.isdecimal() and len(after) <= 19 and int(after) < 2**63:
+        groups = groups.annotate(arrivals=Count('pk', filter=Q(pk__gt=int(after))))
+    counts = {group['status']: group['total'] for group in groups}
+    latest_ticket = max((group['latest'] for group in groups), default=0)
     stage = request.GET.get('stage')
     if stage not in KITCHEN_TRANSITIONS:
         stage = next((key for key, _, _ in KITCHEN_STAGES if counts.get(key)), 'new')
@@ -135,6 +143,7 @@ def kitchen(request):
     ]
     context = {
         'page_name': 'kitchen', 'outlet': outlet, 'stages': summary, 'stage': stage,
+        'latest_ticket': str(latest_ticket),
         'tickets': rows, 'action': next(action for key, _, action in KITCHEN_STAGES if key == stage),
         'can_manage': has_permission(request.workspace_membership, 'kitchen.update'),
         'page': page, 'pages': pages, 'queue_url': kitchen_url(stage, page),
@@ -149,7 +158,7 @@ def kitchen(request):
          [(item.item_name, item.quantity) for item in ticket.items.all()])
         for ticket in rows
     ]
-    version = dumps((outlet.pk, stage, page, pages, counts, context["can_manage"], rendered_tickets),
+    version = dumps((outlet.pk, stage, page, pages, counts, latest_ticket, context["can_manage"], rendered_tickets),
                     sort_keys=True, default=str)
     queue_tag = f'"{sha256(version.encode()).hexdigest()}"'
     context["queue_tag"] = queue_tag
@@ -160,6 +169,7 @@ def kitchen(request):
         else:
             context['csrf_token'] = get_token(request)
             response = HttpResponse(get_template('main/kitchen.html#queue').render(context))
+            response["X-Kitchen-Arrivals"] = str(sum(group.get('arrivals', 0) for group in groups))
         response["ETag"] = queue_tag
         return response
     return render(request, 'main/kitchen.html', context)
@@ -196,7 +206,7 @@ def advance(request, pk):
     return redirect(kitchen_url(expected, page if page.isascii() and page.isdecimal() and len(page) <= 9 else 1))
 
 
-@workspace_required(permission='orders.view',require_outlet=True)
+@workspace_required(permission='kitchen.view',require_outlet=True)
 @require_GET
 def kot_print(request,pk):
     from .pos_invoices import print_settings

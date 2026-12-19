@@ -8,6 +8,7 @@ from django.utils.text import normalize_newlines
 # Presentation only. Message content and dispatch rules live with the callers.
 EMAIL_CARDS = {
     "otp": ("Account security", ""),
+    "workspace_otp": ("Account security", ""),
     "organisation_welcome": ("Organisation welcome", "Workspace details"),
     "contact_enquiry": ("Enquiry acknowledgment", "Enquiry receipt"),
     "plan_expiry": ("Subscription reminder", "Renewal summary"),
@@ -43,7 +44,8 @@ def transactional_email(
         "action_url": action_url,
     })
     if otp_code:
-        body = f"Your Minty sign-in code is {otp_code}.\n\n{body}"
+        purpose = "verification" if kind == "workspace_otp" else "sign-in"
+        body = f"Your Minty {purpose} code is {otp_code}.\n\n{body}"
     if sign_in_steps:
         details = "\n".join(f"{label}: {value}" for label, value in detail_rows)
         steps = "\n".join(f"{number}. {step}" for number, step in enumerate(sign_in_steps, start=1))

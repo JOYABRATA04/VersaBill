@@ -188,6 +188,14 @@ def request_otp(request):
     if mode == "staff" and not re.fullmatch(r"[A-Z0-9-]{1,64}", organisation_id):
         return _json_error("Enter a valid Organisation ID.")
 
+    return _issue_email_code(request, email, mode=mode, organisation_id=organisation_id)
+
+
+def _issue_email_code(request, email, *, mode=None, organisation_id="", scope=None):
+    """Share delivery and throttle budgets, keeping workspace and login challenges separate."""
+    workspace = scope is not None
+    session_key = "workspace_email_challenge" if workspace else "email_otp_challenge"
+    destination = "in the Minty verification dialog" if workspace else "on the Minty sign-in page"
     email_hash = _hash_key(email)
     cooldown_key = f"versabill:email-otp:cooldown:{email_hash}"
     ip_limit_key = f"versabill:email-otp:ip:{_hash_key(_client_ip(request))}"
@@ -210,12 +218,12 @@ def request_otp(request):
         # Staff and admin requests use the same delivery path. Access checks
         # run after the user has demonstrated control of the mailbox.
         message = transactional_email(
-            subject="Your Minty sign-in code",
-            heading="Verify your sign-in",
-            kind="otp",
+            subject="Your Minty verification code" if workspace else "Your Minty sign-in code",
+            heading="Verify your identity" if workspace else "Verify your sign-in",
+            kind="workspace_otp" if workspace else "otp",
             body=(
                 f"This code expires in {OTP_SESSION_SECONDS // 60} minutes and can be used once. "
-                "Keep it private and enter it only on the Minty sign-in page.\n\n"
+                f"Keep it private and enter it only {destination}.\n\n"
                 "If you didn’t request a code, you can ignore this email."
             ),
             otp_code=code,
@@ -232,15 +240,17 @@ def request_otp(request):
         return _json_error("We could not send the email. Please try again later.", 502)
 
     cache.set(challenge_key, _otp_digest(challenge_id, code), timeout=OTP_SESSION_SECONDS)
-    previous_challenge = request.session.get("email_otp_challenge")
+    previous_challenge = request.session.get(session_key)
     if previous_challenge:
         previous_key = f"versabill:email-otp:challenge:{previous_challenge['id']}"
         cache.add(f"{previous_key}:closed", True, timeout=OTP_SESSION_SECONDS)
         cache.delete(previous_key)
 
-    request.session.pop("pending_admin_email", None)
-    request.session.pop("pending_admin_expires_at", None)
-    request.session["email_otp_challenge"] = {
+    if not workspace:
+        request.session.pop("pending_admin_email", None)
+        request.session.pop("pending_admin_expires_at", None)
+    request.session[session_key] = {
+        "scope": scope,
         "id": challenge_id,
         "email": email,
         "mode": mode,
@@ -257,24 +267,12 @@ def request_otp(request):
     })
 
 
-# ---------------------------------------------------------
-# VERIFY OTP
-# ---------------------------------------------------------
-
-@never_cache
-@require_POST
-@require_security_cache
-def verify_otp(request):
-    if request.user.is_authenticated:
-        return _json_error("You are already signed in.", 409)
-
-    challenge = request.session.get("email_otp_challenge")
+def _consume_email_code(challenge, code):
+    """Return an error response, or None after atomic single-use consumption."""
     expired_message = "Your verification session has expired. Request a new OTP."
     if not challenge or timezone.now().timestamp() >= challenge["expires_at"]:
-        _clear_otp_session(request)
         return _json_error(expired_message)
 
-    code = _json_body(request).get("code", "")
     if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code.strip()):
         return _json_error("Enter the complete 6-digit verification code.")
 
@@ -306,6 +304,29 @@ def verify_otp(request):
         return _json_error(expired_message)
 
     cache.delete(challenge_key)
+    return None
+
+
+# ---------------------------------------------------------
+# VERIFY OTP
+# ---------------------------------------------------------
+
+@never_cache
+@require_POST
+@require_security_cache
+def verify_otp(request):
+    if request.user.is_authenticated:
+        return _json_error("You are already signed in.", 409)
+
+    challenge = request.session.get("email_otp_challenge")
+    expired_message = "Your verification session has expired. Request a new OTP."
+    if not challenge or timezone.now().timestamp() >= challenge["expires_at"]:
+        _clear_otp_session(request)
+        return _json_error(expired_message)
+
+    error = _consume_email_code(challenge, _json_body(request).get("code", ""))
+    if error is not None:
+        return error
     _clear_otp_session(request)
 
     email = challenge["email"]

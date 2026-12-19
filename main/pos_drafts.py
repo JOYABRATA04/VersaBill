@@ -10,14 +10,14 @@ from time import monotonic, sleep
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction, IntegrityError, OperationalError
 from django.http import JsonResponse
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from .timing import measure_billing_transaction
 from .access_control import has_permission, workspace_required
-from .models import CustomerMaster, OrderMaster, OrderItemMaster, OutletMaster
+from .models import CustomerMaster, OrderMaster, OrderItemMaster, OutletMaster, KitchenTicketMaster
 from .services.order_numbering import assign_number, display_number
-from .services.restaurant import assign_table, validate_sent, send_delta, enabled
+from .services.restaurant import assign_table, validate_sent, send_delta, enabled, sent_quantities
 from .services.stock import check_stock
 from .services.pricing import quote_cart, MODES, catalogue
 
@@ -170,6 +170,12 @@ def save_draft(request, data):
     status = text(data,'status',16)
     if status not in ('draft','held'):
         raise ValidationError('Invalid draft status.')
+    send_to_kitchen = data.get('send_kot', False)
+    if not isinstance(send_to_kitchen, bool):
+        raise ValidationError('Invalid kitchen request.')
+    # Only an explicit send may create an unpaid ticket, including for Walk-in.
+    if send_to_kitchen and not enabled(org):
+        raise ValidationError('Kitchen ordering unavailable.')
     customer_id = text(data,'customer_id',20)
     customer = None
     if customer_id:
@@ -199,11 +205,9 @@ def save_draft(request, data):
         assign_table(order, data, result['mode'])
         lines = result['lines']
         sent = validate_sent(order, lines)
-        send_to_kitchen = data.get('send_kot') is True
         if send_to_kitchen:
-            if not enabled(org) or result['mode'] == 'walk_in':
-                raise ValidationError('Kitchen ordering unavailable.')
             check_stock(org, outlet, lines, public_id)
+        if send_to_kitchen or sent:
             status = 'held'
 
         fields = {
@@ -254,10 +258,20 @@ def save_draft(request, data):
     return JsonResponse({**job,'ok':True,'id':str(order.public_id),'version':version(order),'order_number':display_number(order),'total':str(order.total),'kot_id':ticket.pk if ticket else None})
 
 
+@never_cache
 @endpoint(require_GET)
 def drafts(request,data):
-    rows=order_scope(request).select_related('customer').order_by('-updated_at','pk')[:100]
-    return JsonResponse({'ok':True,'orders':[{'id':str(o.public_id),'order_number':display_number(o),'business_date':o.business_date,'status':o.status,'version':version(o),'customer':o.customer.name or o.customer.phone_number if o.customer else 'Walk-in','total':str(o.total),'currency':o.currency,'mode':o.mode} for o in rows]})
+    rows = order_scope(request).select_related('customer', 'dining_table').annotate(
+        sent_to_kitchen=Exists(KitchenTicketMaster.objects.filter(order_id=OuterRef('pk'))),
+    ).order_by('-updated_at', 'pk')[:100]
+    return JsonResponse({"ok": True, "orders": [{
+        "id": str(order.public_id), "order_number": display_number(order),
+        "business_date": order.business_date, "status": order.status, "version": version(order),
+        "customer": (order.customer.name or order.customer.phone_number) if order.customer else "Walk-in",
+        "total": str(order.total), "currency": order.currency, "mode": order.mode,
+        "table": order.dining_table.name if order.dining_table_id else "",
+        "sent_to_kitchen": order.sent_to_kitchen,
+    } for order in rows]})
 
 
 @never_cache
@@ -268,8 +282,14 @@ def recover(request,data):
     if not order:
         return JsonResponse({'ok':False,'error':'Draft not found.'},status=404)
     lines=list(order.lines.all())
+    sent = sent_quantities(order)
     available={i.pk:i for i in catalogue(request.workspace_organisation,request.workspace_outlet).filter(pk__in=[l.item_id for l in lines])}
-    items=[{'id':str(l.item_id),'name':l.item_name,'price':str(l.unit_price),'unit':l.stock_unit,'qty':str(l.quantity),'image':available[l.item_id].image_url if l.item_id in available else '', 'available':l.item_id in available} for l in lines]
+    items = [{
+        "id": str(line.item_id), "name": line.item_name, "price": str(line.unit_price),
+        "unit": line.stock_unit, "qty": str(line.quantity), "sent": str(sent.get(line.item_id, 0)),
+        "image": available[line.item_id].image_url if line.item_id in available else "",
+        "available": line.item_id in available,
+    } for line in lines]
     return JsonResponse({'ok':True,'order':{'id':str(order.public_id),'order_number':display_number(order),'version':version(order),'status':order.status,'mode':order.mode,'table_id':order.dining_table_id,'customer':customer_data(order.customer) if order.customer and order.customer.is_active else None,'customer_unavailable':bool(order.customer and not order.customer.is_active),'code':order.coupon_code,'note':order.note,'address':order.delivery_address,'items':items}})
 
 

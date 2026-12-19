@@ -31,12 +31,14 @@ def pos_page(request):
         items__in=items).distinct()
     modes = allowed_modes(organisation, outlet)
     has_dine_in = 'dine_in' in modes
+    kitchen_enabled = restaurant_enabled(organisation)
     currency = currency_for(outlet)
     return render(request, 'main/pos.html', {
         'pos_uses_tables': has_dine_in and uses_dining_tables(organisation, outlet),
         'page_name': 'pos', 'pos_categories': categories,
         'pos_can_manage_items': has_permission(request.workspace_membership, 'products.manage'),
-        'pos_default_layout': 'grid' if has_dine_in and restaurant_enabled(organisation) else 'list',
+        'pos_kitchen_enabled': kitchen_enabled,
+        'pos_default_layout': 'grid' if has_dine_in and kitchen_enabled else 'list',
         'pos_outlet': outlet, 'pos_currency': currency,
         'pos_has_offers': has_active_coupons(organisation, outlet, currency),
         # Embedded so the first screen of items needs no second request.

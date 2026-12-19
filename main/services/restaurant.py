@@ -33,7 +33,7 @@ def assign_table(order, data, mode):
         return
     table = DiningTableMaster.objects.select_for_update().filter(pk=value,outlet=order.outlet,is_active=True).first()
     if not table: raise ValidationError('Table unavailable.')
-    if order.pk and order.kitchen_tickets.exists() and order.dining_table_id != table.pk:
+    if order.pk and order.dining_table_id != table.pk and order.kitchen_tickets.exists():
         raise ValidationError('Cannot move a sent order to another table.')
     if active_orders(table.orders.all()).exclude(pk=order.pk).exists():
         raise ValidationError('Table occupied. Open the running order instead.')

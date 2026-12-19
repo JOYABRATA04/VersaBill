@@ -233,7 +233,10 @@
   min-width: 0; block-size: 44px; padding: 4px; font-size: 12px; white-space: normal;
   transform: none; transition: none;
 }
-.pos-page .pos-bill-tools > .btn:disabled { opacity: 1; }
+/* Bootstrap's disabled palette would flash on each quote and autosave. */
+.pos-page .pos-bill-tools > .btn:disabled {
+  opacity: 1; background: white; color: #56645b; border-color: var(--line-strong);
+}
 .pos-page .coupon-hint, .pos-page #draftStatus { font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
 .pos-page .coupon-hint { min-height: 17px; margin: 5px 0 0; }
 .pos-page #draftStatus:empty,
@@ -761,6 +764,16 @@
 /* Offers are shown only while the organisation has a redeemable coupon. */
 .pos-page .pos-offer-action[hidden] { display: none; }
 .pos-page .bill-summary .pos-bill-tools:has(> #billOffer[hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pos-page .bill-summary .pos-bill-tools.pos-kitchen-tools {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.32fr) minmax(0, 1.05fr) minmax(44px, .69fr);
+}
+.pos-page .bill-summary .pos-kitchen-tools:has(> #billOffer[hidden]) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(44px, .75fr);
+}
+.pos-page .pos-kitchen-tools [data-pos-hold] i, .pos-page .pos-kitchen-tools .pos-offer-action i { display: none; }
+.pos-page #sendKitchen { line-height: 1.2; text-wrap: balance; }
+.pos-page #sendKitchen.is-ready { color: var(--pine-950); background: var(--citron); }
+.pos-page .cart-item button:disabled { opacity: .45; }
 .pos-page .pos-option-group[hidden] + .pos-option-group { margin-top: 0; }
 
 /* Dialogs ease in and out instead of snapping onto the screen. */
@@ -783,6 +796,63 @@
 /* Fixed height, so results arriving from the server never resize the dialog. */
 .pos-page .pos-list-dialog { height: min(600px, calc(100dvh - 32px)); }
 .pos-page .pos-list-dialog .pos-dialog-head { position: sticky; top: 0; z-index: 1; background: #fff; }
+
+/* Recent bills share one layout. Keep the title and search outside the scroll area. */
+.pos-page .pos-history { width: min(560px, calc(100vw - 24px)); overflow: hidden; }
+.pos-page .pos-history[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+.pos-page .pos-history .pos-dialog-head { border: 0; padding-bottom: 12px; }
+.pos-page .pos-history .pos-dialog-head p { margin: 3px 0 0; font-size: 13px; color: var(--ink-soft); }
+.pos-history-filter {
+  display: flex; gap: 12px; align-items: center; padding: 0 20px 14px; border-bottom: 1px solid var(--line);
+  color: var(--pine-800); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.pos-history-filter [data-count] {
+  min-width: 26px; padding: 4px 7px; text-align: center; background: var(--pine-100); border-radius: 7px;
+}
+.pos-history-filter [data-count]:empty { display: none; }
+.pos-page .pos-history-filter .pos-search { height: 42px; background: white; }
+.pos-history-body {
+  overflow-y: auto; overscroll-behavior: contain; max-height: min(480px, 63dvh); min-height: 0;
+  padding: 14px 18px; background: var(--canvas); color: var(--ink-soft); font-size: 13px;
+}
+@media (min-height: 620px) {
+  .pos-history-body:has(.pos-history-row:nth-child(2)) { min-height: min(320px, 46dvh); }
+}
+.pos-history-body [data-message] { margin: 0; padding: 38px 0; text-align: center; }
+.pos-history-body [role=list] { display: grid; gap: 10px; }
+.pos-history-row {
+  min-width: 0; padding: 13px 15px; background: white; border: 1px solid var(--line);
+  border-radius: 13px; overflow-wrap: anywhere;
+}
+.pos-history-title, .pos-history-footer, .pos-history-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+}
+.pos-history-title { margin-bottom: 4px; color: var(--pine-950); font: 800 15px/1.35 Manrope, sans-serif; }
+.pos-history-title b { margin-left: auto; font-size: 18px; font-variant-numeric: tabular-nums; }
+.pos-history-title .badge-soft { font: 700 11px/1.2 'DM Sans', sans-serif; }
+.pos-history-title .success { color: var(--pine-800); }
+.pos-history-title .warning { color: #805211; }
+.pos-history-footer { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 12px; }
+.pos-history-actions { margin-left: auto; justify-content: flex-end; }
+.pos-history-actions small:empty { display: none; }
+.pos-history-actions small { flex-basis: 100%; }
+.pos-history-actions .btn { min-height: 40px; font-size: 12px; padding: 7px 12px; }
+@media (max-width: 540px) {
+  .pos-page .pos-history .pos-dialog-head { padding: 14px 12px 10px; }
+  .pos-page .pos-history .pos-heading-main { gap: 8px; }
+  .pos-page .pos-history .pos-dialog-head h3 { font-size: 17px; }
+  .pos-page .pos-history .pos-dialog-head p { font-size: 12px; }
+  .pos-history-filter { padding: 0 12px 12px; gap: 8px; }
+  .pos-history-body { padding: 10px; }
+  .pos-history-row { padding: 11px; }
+  .pos-history-title b { font-size: 16px; }
+  .pos-history-actions { flex: 1 0 100%; }
+  .pos-history-actions .btn { flex: 1 1 auto; min-height: 44px; padding-inline: 8px; }
+}
+@media (max-height: 460px) {
+  .pos-page .pos-history .pos-dialog-head p, .pos-history .pos-heading-icon { display: none; }
+  .pos-page .pos-history .pos-dialog-head { padding-block: 6px; }
+}
 
 .pos-page .pos-confirm-dialog { width: min(380px, calc(100vw - 32px)); }
 .pos-page .pos-confirm-dialog form { padding: 20px; }

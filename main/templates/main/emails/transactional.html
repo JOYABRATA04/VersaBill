@@ -39,7 +39,7 @@
           <tr>
             <td class="card-body" align="left" bgcolor="#ffffff" style="text-align:left;background-color:#ffffff;padding:28px 32px 30px;border:1px solid #dce5d9;border-top:0;border-radius:0 0 16px 16px;">
               {% if otp_code %}
-                <p style="margin:0 0 14px;color:#31463a;font-size:16px;line-height:24px;">Enter this code to finish signing in to Minty.</p>
+                <p style="margin:0 0 14px;color:#31463a;font-size:16px;line-height:24px;">{% if kind == 'workspace_otp' %}Enter this code in Minty to verify your identity.{% else %}Enter this code to finish signing in to Minty.{% endif %}</p>
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
                   <tr>
                     <td align="center" bgcolor="#edf4e2" style="background-color:#edf4e2;padding:15px 12px 17px;border:1px solid #d6e2ca;border-radius:10px;">

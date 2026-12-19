@@ -17,8 +17,9 @@ from django.views.decorators.http import require_POST
 
 from .access_control import has_recent_verification, is_recent, workspace_required
 from .audit import record_audit
-from .auth import _rate_limit
+from .auth import _consume_email_code, _issue_email_code, _rate_limit
 from .crypto import decrypt_secret, encrypt_secret
+from .email_identity import normalize_login_email
 from .models import AuthenticatorDevice, UserMaster
 from .request_limits import require_security_cache
 
@@ -58,10 +59,10 @@ def _grant(request, device):
 def _setup_allowed(request, version):
     if not is_recent(request.session.get("otp_verified_at")):
         return _response(
-            403, error="Sign in with an email code to set up or replace your authenticator.",
+            403, code="email_required", error="Verify your email to set up or replace your authenticator.",
         )
     if version and not has_recent_verification(request, version):
-        return _response(403, error="Verify with your authenticator or a recovery code before replacing it.")
+        return _response(403, code="authenticator_required", error="Verify your current authenticator first.")
     return None
 
 
@@ -96,7 +97,7 @@ def _confirm(request, code):
         return denied
     pending = request.session.get("authenticator_setup", {})
     if pending.get("scope") != _scope(request, version) or not 0 <= time.time() - pending["created"] <= 300:
-        return _response(409, error="Setup expired. Open the authenticator setup again.")
+        return _response(409, code="setup_expired", error="Setup expired. Start again to get a new QR code.")
 
     counter = _counter(decrypt_secret(pending["secret"]), code, -1)
     if counter is None:
@@ -145,6 +146,52 @@ def _verify(request, code):
     return _response()
 
 
+def _email_challenge(request, version):
+    challenge = request.session.get("workspace_email_challenge")
+    if (challenge and challenge.get("scope") == [request.user.pk, *_scope(request, version)]
+            and challenge.get("email") == request.user.login_email
+            and challenge.get("expires_at", 0) > timezone.now().timestamp()):
+        return challenge
+    return None
+
+
+def _status(request, version):
+    email_recent = is_recent(request.session.get("otp_verified_at"))
+    verified = has_recent_verification(request, version)
+    return _response(
+        enrolled=version is not None,
+        verified=verified,
+        email_recent=email_recent,
+        email_pending=_email_challenge(request, version) is not None,
+        can_replace=bool(version and email_recent and verified),
+    )
+
+
+def _workspace_email(request, version, action, code):
+    user = request.user
+    email = normalize_login_email(user.login_email)
+    if not email or email != user.login_email or user.is_staff or user.is_superuser:
+        return _response(403, error="This account has no eligible workspace sign-in email.")
+    if action == "send_email":
+        return _issue_email_code(request, email, scope=[user.pk, *_scope(request, version)])
+
+    challenge = _email_challenge(request, version)
+    if not challenge:
+        return _response(409, code="email_required", error="Request a new code for this workspace.")
+    error = _consume_email_code(challenge, code)
+    if error is not None:
+        return error
+
+    # Rotate on elevation. A new email check never verifies an enrolled device.
+    request.session.pop("workspace_email_challenge", None)
+    request.session.pop("authenticator_setup", None)
+    request.session.pop("authenticator_scope", None)
+    request.session.pop("authenticator_verified_at", None)
+    request.session.cycle_key()
+    request.session["otp_verified_at"] = timezone.now().timestamp()
+    return _status(request, version)
+
+
 @never_cache
 @workspace_required(require_outlet=False, api=True)
 @require_POST
@@ -160,14 +207,12 @@ def authenticator(request):
         return _response(400, error="Invalid verification request.")
 
     action = data.get("action")
-    if action in ("status", "prepare"):
+    if action in ("status", "prepare", "send_email", "verify_email"):
         version = AuthenticatorDevice.objects.filter(user=request.user).values_list("version", flat=True).first()
+        if action in ("send_email", "verify_email"):
+            return _workspace_email(request, version, action, data.get("code"))
         if action == "status":
-            return _response(
-                enrolled=version is not None,
-                verified=has_recent_verification(request, version),
-                can_replace=bool(version and is_recent(request.session.get("otp_verified_at"))),
-            )
+            return _status(request, version)
         if _rate_limit(f"versabill:authenticator:prepare:{request.user.pk}", 10, 300):
             return _response(429, error="Too many setup requests. Try again in a few minutes.")
         return _prepare(request, version)

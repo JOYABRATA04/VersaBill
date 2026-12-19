@@ -143,8 +143,12 @@
             </div>
 
             <div class="bill-summary">
-                <div class="pos-bill-tools">
+                <div class="pos-bill-tools{% if pos_kitchen_enabled %} pos-kitchen-tools{% endif %}">
                     <button type="button" class="btn btn-light-soft" data-pos-hold disabled><i class="bi bi-pause-circle" aria-hidden="true"></i> Hold bill</button>
+                    {% if pos_kitchen_enabled %}
+                    <button type="button" class="btn btn-light-soft" id="sendKitchen" disabled
+                            title="Send items now and collect payment later from Saved orders">Send to kitchen</button>
+                    {% endif %}
                     <button type="button" id="billOffer" class="btn btn-light-soft pos-offer-action" data-action="code"
                             aria-haspopup="dialog" aria-controls="billOptions" aria-label="Enter a promo code"{% if not pos_has_offers %} hidden{% endif %}>
                         <b><i class="bi bi-ticket-perforated" aria-hidden="true"></i> Offers</b>
@@ -397,30 +401,70 @@
         </div>
     </dialog>
 
-    <dialog id="posCompletedDialog" class="pos-recovery-dialog pos-list-dialog" aria-labelledby="completedDialogTitle">
+    <dialog id="posCompletedDialog" class="pos-recovery-dialog pos-history" aria-labelledby="completedDialogTitle">
         <div class="pos-dialog-head">
-            <div>
-                <h3 id="completedDialogTitle">Completed sales</h3>
+            <div class="pos-heading-main">
+                <span class="pos-heading-icon" aria-hidden="true"><i class="bi bi-receipt-cutoff"></i></span>
+                <div>
+                    <h3 id="completedDialogTitle">Completed sales</h3>
+                    <p>Recent payments and receipts at this outlet.</p>
+                </div>
             </div>
-            <button type="button" class="icon-btn small" data-close-dialog aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            <button type="button" class="icon-btn small" data-close-dialog aria-label="Close completed sales"><i class="bi bi-x-lg"></i></button>
         </div>
-        <div class="pos-dialog-body">
-            <div id="completedResults" class="pos-recovery-results" aria-live="polite"></div>
+        <div class="pos-history-filter">
+            <div class="pos-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" placeholder="Order or invoice" aria-label="Search completed sales by order, invoice or payment method"
+                       aria-controls="completedResults" autocomplete="off">
+            </div>
+            <span role="status" data-count></span>
+        </div>
+        <div class="pos-history-body">
+            <p role="status" data-message></p>
+            <div id="completedResults" role="list"></div>
         </div>
     </dialog>
 
-    <dialog id="posDraftDialog" class="pos-recovery-dialog pos-list-dialog" aria-labelledby="draftDialogTitle">
+    <dialog id="posDraftDialog" class="pos-recovery-dialog pos-history" aria-labelledby="draftDialogTitle">
         <div class="pos-dialog-head">
-            <div>
-                <h3 id="draftDialogTitle">Saved orders</h3>
+            <div class="pos-heading-main">
+                <span class="pos-heading-icon" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+                <div>
+                    <h3 id="draftDialogTitle">Saved orders</h3>
+                    <p>Open a bill to add items or take payment.</p>
+                </div>
             </div>
-            <button type="button" class="icon-btn small" data-close-dialog aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            <button type="button" class="icon-btn small" data-close-dialog aria-label="Close saved orders"><i class="bi bi-x-lg"></i></button>
         </div>
-        <div class="pos-dialog-body">
-            <p class="pos-dialog-help">Orders saved by you at this outlet.</p>
-            <div id="draftResults" class="pos-recovery-results" aria-live="polite"></div>
+        <div class="pos-history-filter">
+            <div class="pos-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" placeholder="Table, order or name" aria-label="Search saved orders by table, order or customer"
+                       aria-controls="draftResults" autocomplete="off">
+            </div>
+            <span role="status" data-count></span>
+        </div>
+        <div class="pos-history-body">
+            <p role="status" data-message></p>
+            <div id="draftResults" role="list"></div>
         </div>
     </dialog>
+
+    <template id="posHistoryRow">
+        <article class="pos-history-row" role="listitem">
+            <div class="pos-history-title">
+                <strong data-number></strong>
+                <span class="badge-soft"></span>
+                <b data-price></b>
+            </div>
+            <div data-detail></div>
+            <div class="pos-history-footer">
+                <time></time>
+                <div class="pos-history-actions"></div>
+            </div>
+        </article>
+    </template>
 
     <dialog class="pos-recovery-dialog pos-confirm-dialog" id="posConfirmDialog" aria-labelledby="posConfirmTitle" aria-describedby="posConfirmMessage">
         <form method="dialog">

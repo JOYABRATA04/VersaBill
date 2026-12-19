@@ -158,6 +158,110 @@ class WorkspaceScopeIntegrationTests(TestCase):
         session["active_outlet_id"] = self.a.pk
         session.save()
 
+    _auth_caches = {
+        name: {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": f"test-auth-{name}"}
+        for name in ("default", "security")
+    }
+
+    def _auth_request(self, action, code="", **extra):
+        return self.client.post(reverse("main:authenticator"),
+            {"action": action, "code": code, **extra}, content_type="application/json")
+
+    def _workspace_code(self):
+        from django.core import mail
+        from .request_limits import security_cache
+        import re
+
+        security_cache.clear()
+        self.owner.login_email = "owner@example.com"
+        self.owner.save(update_fields=["login_email"])
+        response = self._auth_request("send_email", email="other@example.com")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mail.outbox[-1].to, [self.owner.login_email])
+        self.assertNotIn("email_otp_challenge", self.client.session)
+        self.assertTrue(self._auth_request("status").json()["email_pending"])
+        self.assertEqual(self._auth_request("send_email").status_code, 429)
+        return re.search(r"\b[0-9]{6}\b", mail.outbox[-1].body).group()
+
+    @override_settings(CACHES=_auth_caches)
+    def test_authenticator_email_setup_and_replacement(self):
+        import pyotp
+        status = self._auth_request("status").json()
+        self.assertFalse(status["verified"] or status["enrolled"] or status["email_recent"])
+        self.assertEqual(self._auth_request("prepare").json()["code"], "email_required")
+        code = self._workspace_code()
+        first_key = self.client.session.session_key
+        self.assertEqual(self._auth_request("verify_email", "invalid").status_code, 400)
+        self.assertFalse(self._auth_request("status").json()["verified"])
+        self.assertTrue(self._auth_request("verify_email", code).json()["verified"])
+        self.assertNotEqual(first_key, self.client.session.session_key)
+        self.assertEqual(self._auth_request("verify_email", code).status_code, 409)
+        setup = self._auth_request("prepare").json()
+        self.assertTrue(setup["qr"].startswith("data:image/png;base64,"))
+        totp = pyotp.TOTP(setup["secret"]).now()
+        codes = self._auth_request("confirm", totp).json()["recovery_codes"]
+        self.assertTrue(self._auth_request("status").json()["can_replace"])
+        self.assertEqual(self._auth_request("verify", totp).status_code, 400)
+        session = self.client.session
+        session["otp_verified_at"] -= 901
+        session.save()
+        self.assertEqual(self._auth_request("prepare").json()["code"], "email_required")
+        code = self._workspace_code()
+        status = self._auth_request("verify_email", code).json()
+        self.assertTrue(status["enrolled"] and status["email_recent"])
+        self.assertFalse(status["verified"] or status["can_replace"])
+        self.assertEqual(self._auth_request("prepare").json()["code"], "authenticator_required")
+        self.assertEqual(self._auth_request("verify", codes[0]).status_code, 200)
+        self.assertEqual(self._auth_request("verify", codes[0]).status_code, 400)
+        replacement = self._auth_request("prepare").json()
+        self.assertNotEqual(replacement["secret"], setup["secret"])
+        result = self._auth_request("confirm", pyotp.TOTP(replacement["secret"]).now())
+        self.assertEqual(len(result.json()["recovery_codes"]), 8)
+        from .request_limits import security_cache
+        security_cache.clear()
+        self.assertEqual(self._auth_request("verify", codes[1]).status_code, 400)
+
+    @override_settings(CACHES=_auth_caches)
+    def test_authenticator_email_scope_expiry_and_lockout(self):
+        code = self._workspace_code()
+        session = self.client.session
+        session["workspace_email_challenge"]["scope"][1] += 1
+        session.save()
+        self.assertEqual(self._auth_request("verify_email", code).status_code, 409)
+        code = self._workspace_code()
+        session = self.client.session
+        session["workspace_email_challenge"]["expires_at"] = 0
+        session.save()
+        self.assertEqual(self._auth_request("verify_email", code).status_code, 409)
+        code = self._workspace_code()
+        wrong = "000000" if code != "000000" else "111111"
+        for _ in range(4):
+            self.assertEqual(self._auth_request("verify_email", wrong).status_code, 400)
+        self.assertEqual(self._auth_request("verify_email", wrong).status_code, 429)
+        self.assertNotEqual(self._auth_request("verify_email", code).status_code, 200)
+        self.assertFalse(self._auth_request("status").json()["verified"])
+        self.client.logout()
+        self.assertEqual(self._auth_request("send_email").status_code, 401)
+
+    @override_settings(CACHES=_auth_caches)
+    def test_authenticator_login_code_still_works(self):
+        from django.core import mail
+        from .request_limits import security_cache
+        import re
+
+        security_cache.clear()
+        self.owner.login_email = "owner@example.com"
+        self.owner.save(update_fields=["login_email"])
+        self.client.logout()
+        response = self.client.post(reverse("main:request_otp"),
+            {"email": self.owner.login_email, "consent": True}, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("workspace_email_challenge", self.client.session)
+        code = re.search(r"\b[0-9]{6}\b", mail.outbox[-1].body).group()
+        response = self.client.post(reverse("main:verify_otp"), {"code": code}, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(self._auth_request("status").json()["verified"])
+
     def switch(self, payload):
         import json
         return self.client.post(reverse("main:switch_outlet"), data=json.dumps(payload), content_type="application/json")
@@ -396,6 +500,167 @@ class WorkspaceScopeIntegrationTests(TestCase):
         self.assertEqual(Decimal(snapshot["gst_amount"]), Decimal("4.50"))
         self.assertEqual(Decimal(snapshot["discount"]), Decimal("10"))
         self.assertEqual(Decimal(snapshot["total"]), Decimal("94.50"))
+
+    def _kitchen_bill(self, **fields):
+        from uuid import uuid4
+        from .models import MenuItemMaster
+        self.org.business_category = "Restaurant & Café"
+        self.org.save(update_fields=["business_category"])
+        item = MenuItemMaster.objects.get(organisation=self.org)
+        return dict(id=str(uuid4()), outlet_id=self.a.pk, status="held", mode="Walk-in",
+                    items=[dict(id=item.pk, quantity=1)]) | fields
+
+    def _post_bill(self, payload, endpoint="pos_save_draft", status=200):
+        response = self.client.post(reverse(f"main:{endpoint}"), payload, content_type="application/json")
+        self.assertEqual(response.status_code, status, response.content)
+        return response.json()
+
+    def test_kitchen_hold_send_recover_and_additions(self):
+        from .models import (DiningTableMaster, KitchenTicketMaster, InvoiceMaster,
+                             OrderPaymentMaster, InventoryStockBalanceMaster, OrderMaster)
+        table = DiningTableMaster.objects.create(outlet=self.a, name="Table 4")
+        bill = self._kitchen_bill(mode="Dine in", table_id=table.pk, note="No sugar")
+        for status in ("draft", "held"):
+            result = self._post_bill(dict(bill, status=status))
+            self.assertIsNone(result["kot_id"])
+            bill["version"] = result["version"]
+        sent = self._post_bill(dict(bill, send_kot=True))
+        self.assertNotIn("kot_url", sent)
+        self._post_bill(dict(bill, send_kot=True), status=409)
+        bill["version"] = sent["version"]
+        self.assertIsNone(self._post_bill(dict(bill, send_kot=True))["kot_id"])
+        ticket = KitchenTicketMaster.objects.get()
+        self.assertEqual((ticket.number, ticket.note, ticket.status), (1, "No sugar", "new"))
+        self.assertEqual(ticket.order.status, OrderMaster.Status.HELD)
+        params = dict(id=bill["id"], outlet_id=self.a.pk)
+        saved = self.client.get(reverse("main:pos_drafts"), params).json()["orders"][0]
+        self.assertTrue(saved["sent_to_kitchen"])
+        self.assertEqual(saved["table"], table.name)
+        recovered = self.client.get(reverse("main:pos_recover"), params).json()["order"]
+        self.assertEqual(Decimal(recovered["items"][0]["sent"]), 1)
+        self._post_bill(bill, "pos_cancel_draft", 400)
+        self._post_bill(dict(bill, table_id=None), status=400)
+        bill["items"][0]["quantity"] = 3
+        self._post_bill(dict(bill, send_kot=True))
+        self.assertEqual(ticket.order.kitchen_tickets.get(number=2).items.get().quantity, 2)
+        ticket.order.refresh_from_db()
+        bill["version"] = ticket.order.updated_at.isoformat()
+        bill["items"][0]["quantity"] = 2
+        self._post_bill(bill, status=400)
+        self._post_bill(self._kitchen_bill(send_kot=True), status=400)
+        self.assertEqual(InventoryStockBalanceMaster.objects.get(outlet=self.a).quantity_on_hand, 3)
+        self.assertFalse(OrderPaymentMaster.objects.exists())
+        self.assertFalse(InvoiceMaster.objects.exists())
+
+    def test_kitchen_checkout_modes_and_replay(self):
+        from .models import (OrganisationPaymentTypeMaster, KitchenTicketMaster, InvoiceMaster,
+                             OrderPaymentMaster, InventoryStockBalanceMaster)
+        cash = OrganisationPaymentTypeMaster.objects.create(organisation=self.org, name="Cash", category="cash")
+        for mode, manual, count in (("Walk-in", False, 0), ("Walk-in", True, 1), ("Takeaway", False, 2)):
+            bill = self._kitchen_bill(mode=mode)
+            if manual:
+                result = self._post_bill(dict(bill, send_kot=True))
+                bill["version"] = result["version"]
+                self.assertIsNotNone(result["kot_id"])
+            quote = self._post_bill(bill, "pos_quote")
+            sale = dict(bill, quote_fingerprint=quote["quote_fingerprint"], confirmed=True,
+                        local_supply_confirmed=True, payments=[dict(method_id=str(cash.pk), name="Cash",
+                        category="cash", amount=quote["total"], received=quote["total"])])
+            for retry in (False, True):
+                self.assertEqual(self._post_bill(sale, "pos_checkout")["replayed"], retry)
+                self.assertEqual(KitchenTicketMaster.objects.count(), count)
+        self.assertEqual(InvoiceMaster.objects.count(), 3)
+        self.assertEqual(OrderPaymentMaster.objects.count(), 3)
+        self.assertEqual(InventoryStockBalanceMaster.objects.get(outlet=self.a).quantity_on_hand, 0)
+
+    def test_kitchen_checkout_sends_only_remaining_items(self):
+        from .models import (KitchenTicketItemMaster, OrganisationPrintSettingsMaster, OrganisationPOSSettingsMaster,
+                             OrganisationPaymentTypeMaster, OrderMaster)
+        cash = OrganisationPaymentTypeMaster.objects.create(organisation=self.org, name="Cash", category="cash")
+        OrganisationPrintSettingsMaster.objects.create(organisation=self.org, auto_print_kot=True)
+        bill = self._kitchen_bill(mode="Delivery", address="Test address")
+        self._post_bill(dict(bill, send_kot=True), status=400)
+        OrganisationPOSSettingsMaster.objects.create(organisation=self.org, enable_delivery=True)
+        sent = self._post_bill(dict(bill, send_kot=True))
+        self.assertContains(self.client.get(sent["kot_url"]), "Kitchen order ticket")
+        bill["version"] = sent["version"]
+        bill["items"][0]["quantity"] = 3
+        quote = self._post_bill(bill, "pos_quote")
+        sale = dict(bill, quote_fingerprint=quote["quote_fingerprint"], confirmed=True, payments=[
+            dict(method_id=str(cash.pk), name="Cash", category="cash", amount=quote["total"], received=quote["total"])])
+        result = self._post_bill(sale, "pos_checkout")
+        self.assertNotEqual(result["kot_url"], sent["kot_url"])
+        self.assertNotIn("kot_url", self._post_bill(sale, "pos_checkout"))
+        self.assertEqual(OrderMaster.objects.get().status, "completed")
+        self.assertEqual(list(KitchenTicketItemMaster.objects.order_by("ticket__number")
+                              .values_list("quantity", flat=True)), [1, 2])
+
+    def test_kitchen_ticket_failure_rolls_back(self):
+        from django.db import IntegrityError
+        from .models import KitchenTicketMaster, OrderMaster
+        bill = self._kitchen_bill(send_kot=True)
+        with patch("main.services.restaurant.KitchenTicketItemMaster.objects.bulk_create",
+                   side_effect=IntegrityError("Simulated write failure")):
+            self._post_bill(bill, status=409)
+        self.assertFalse(OrderMaster.objects.exists())
+        self.assertFalse(KitchenTicketMaster.objects.exists())
+        self.assertIsNotNone(self._post_bill(bill)["kot_id"])
+
+    def test_kitchen_refresh_detects_replacement_outside_current_stage(self):
+        from .models import KitchenTicketMaster
+
+        url = reverse("main:kitchen")
+        params = dict(fragment="queue", stage="preparing", outlet=self.a.pk)
+        first = self._post_bill(self._kitchen_bill(send_kot=True))["kot_id"]
+        response = self.client.get(url, params)
+        self.assertContains(response, f'data-latest-ticket="{first}"')
+        etag = response["ETag"]
+        self.assertEqual(self.client.get(url, params, HTTP_IF_NONE_MATCH=etag).status_code, 304)
+        self.assertEqual(self.client.get(url, dict(params, outlet=self.b.pk)).status_code, 409)
+        # Same counts and same (empty) Preparing page, but a different KOT in New.
+        KitchenTicketMaster.objects.filter(pk=first).update(status="served")
+        second = self._post_bill(self._kitchen_bill(send_kot=True))["kot_id"]
+        changed = self.client.get(url, dict(params, after=first), HTTP_IF_NONE_MATCH=etag)
+        self.assertEqual(changed["X-Kitchen-Arrivals"], "1")
+        self.assertContains(changed, f'data-latest-ticket="{second}"')
+        self.assertNotEqual(changed["ETag"], etag)
+        self._post_bill(self._kitchen_bill(send_kot=True))
+        batch = self.client.get(url, dict(params, stage="new", after=first))
+        self.assertEqual(batch["X-Kitchen-Arrivals"], "2")
+        self.assertContains(batch, f'data-ticket-id="{second}"')
+
+    def test_kitchen_scope_permissions_and_stale_update(self):
+        from .models import OrganisationMembershipMaster, PermissionMaster, KitchenTicketMaster
+        bill = self._kitchen_bill(send_kot=True)
+        self._post_bill(dict(bill, outlet_id=self.b.pk), status=409)
+        self._post_bill(dict(bill, send_kot="true"), status=400)
+        self.org.business_category = "Retail"
+        self.org.save(update_fields=["business_category"])
+        self._post_bill(bill, status=400)
+        self.assertNotContains(self.client.get(reverse("main:pos")), 'id="sendKitchen"')
+        sent = self._post_bill(self._kitchen_bill(send_kot=True))
+        member = OrganisationMembershipMaster.objects.get(user__username="2222222222")
+        self.client.force_login(member.user)
+        session = self.client.session
+        session.update({"active_membership_id": member.pk, "active_outlet_id": self.a.pk})
+        session.save()
+        kitchen = reverse("main:kitchen")
+        self.assertEqual(self.client.get(kitchen).status_code, 403)
+        def grant(code):
+            member.role.permissions.add(PermissionMaster.objects.create(code=code, name=code, module="Test"))
+        grant("kitchen.view")
+        self.assertContains(self.client.get(kitchen), "View only")
+        self.assertEqual(self.client.get(reverse("main:orders")).status_code, 403)
+        self._post_bill(bill, status=403)
+        advance = reverse("main:restaurant_advance", args=[sent["kot_id"]])
+        def move(stage):
+            return self.client.post(advance, dict(outlet_id=self.a.pk, expected=stage),
+                                    HTTP_ACCEPT="application/json").status_code
+        self.assertEqual(move("new"), 403)
+        grant("kitchen.update")
+        self.assertEqual([move(stage) for stage in ("new", "new", "preparing", "ready")], [200, 409, 200, 200])
+        self.assertEqual(KitchenTicketMaster.objects.get().status, "served")
+        self.assertContains(self.client.get(kitchen), "No tickets in this queue.")
 
     def test_users_inventory_and_coupons_follow_selected_scope(self):
         response = self.switch({"scope": "organisation"})
