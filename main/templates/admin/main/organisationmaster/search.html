@@ -1,0 +1,7 @@
+<form class="vb-search" method="get" role="search">
+    <input type="search" aria-label="{{ placeholder }}" placeholder="{{ placeholder }}" name="q" maxlength="100" value="{{ q }}">
+    {% if q %}<a class="vb-btn" href="{{ request.path }}">Clear</a>{% endif %}
+    <button class="vb-btn vb-submit" type="submit" aria-label="Search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span><span>Search</span>
+    </button>
+</form>

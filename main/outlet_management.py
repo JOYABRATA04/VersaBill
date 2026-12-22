@@ -6,6 +6,7 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 
+from .access_control import outlet_limit_reached, plan_denied
 from .models import OrganisationMaster, OutletMaster, OutletSettingsMaster, UserOutletAssignmentMaster
 
 
@@ -147,6 +148,8 @@ def outlet_settings_page(request):
         if add_form.is_valid():
             try:
                 with transaction.atomic():
+                    if outlet_limit_reached(organisation):
+                        return plan_denied(request, "max_outlets")
                     new_outlet = add_form.save(commit=False)
                     new_outlet.organisation = organisation
                     new_outlet.save()
@@ -236,6 +239,7 @@ def outlet_settings_page(request):
         "preferences_form": preferences_form,
         "add_form": add_form,
         "is_owner": role_code == "owner",
+        "outlet_locked": role_code == "owner" and outlet_limit_reached(organisation, lock=False),
         "is_outlet_manager": role_code in ("owner", "admin", "manager"),
     }
 

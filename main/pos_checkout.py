@@ -10,6 +10,8 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_GET
+from . import pos_activity as activity
+from .access_control import PlanLimit, count_sale
 from .timing import measure_billing_stage, measure_billing_transaction
 from .audit import record_audit
 from .models import (OrganisationMaster, OutletMaster, CustomerMaster, OrderMaster,
@@ -198,6 +200,10 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
         return conflict('Saved draft is unavailable.',True)
     else:
         order=OrderMaster(public_id=public_id,organisation=org,outlet=outlet,created_by=request.user)
+    mode = text(data, "mode", 16)
+    mode = MODES.get(mode, mode)
+    if (mode == "dine_in" or data.get("table_id")) and not request.workspace_license.tables:
+        raise PlanLimit("tables")
     order_has_saved_lines = order.pk is not None
     customer=None
     customer_id=text(data,'customer_id',19)
@@ -217,7 +223,7 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
         CouponMaster.objects.select_for_update().get(pk=code_row.coupon_id,organisation=org)
     with measure_billing_stage(request, "pricing"):
         result=quote_cart(organisation=org,outlet=outlet,entries=data.get('items'),code=code,customer=phone,
-            mode=MODES.get(text(data,'mode',16),text(data,'mode',16)), parsed_cart=parsed_cart)
+            mode=mode, parsed_cart=parsed_cart)
     if not result['lines']:
         raise ValidationError('Add items before checkout.')
     if text(data,'quote_fingerprint',64)!=quote_fingerprint(result):
@@ -258,10 +264,12 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
     order.status=OrderMaster.Status.COMPLETED;order.completed_at=timezone.now()
     order.idempotency_key=public_id;order.checkout_fingerprint=fingerprint
     assign_number(order)
-    order.full_clean();order.save()
+    order.full_clean()
+    count_sale(request, order.completed_at)
+    order.save()
     deduct_sale_stock(order, result['lines'], checked_balances=checked_balances)
     ticket = None
-    if enabled(org) and order.mode!='walk_in':
+    if request.workspace_license.kitchen and enabled(org) and order.mode!='walk_in':
         ticket = send_delta(order, result['lines'], sent=sent)
     if order_has_saved_lines:
         order.lines.all().delete()
@@ -271,6 +279,11 @@ def _complete_checkout(request, data, public_id, fingerprint, parsed_cart):
     )
     invoice = issue_invoice(order, local_confirmed=data.get('local_supply_confirmed') is True,
                             lines=lines, payments=recorded_payments, locked_order=True)
+    events = [] if order_has_saved_lines else [activity.opened(order, request.user)]
+    if ticket:
+        events.append(activity.sent_event(order, request.user, ticket, result["lines"], sent))
+    events.extend(activity.sale_events(order, request.user, recorded_payments, lines, invoice))
+    activity.POSAction.objects.bulk_create(events)
     record_audit("checkout.completed", org.pk, request.user.pk, order.public_id)
     if any(row["method_category"] == "cash" for row in payments):
         record_audit("payment.cash_recorded", org.pk, request.user.pk, order.public_id)

@@ -1,6 +1,17 @@
 from string import Template
 
 
+DEFAULT_ACTIVATION_SUBJECT = "Your Minty ${plan_name} plan is active"
+DEFAULT_ACTIVATION_BODY = (
+    "Hello ${organisation_name} team,\n\n"
+    "Thank you for choosing Minty. Your ${plan_name} plan is now active across your organisation. "
+    "Your team can sign in with their existing accounts.\n\n"
+    "You can review usage and remaining limits in Organisation settings. "
+    "If any details below look incorrect, please contact Minty Administration.\n\n"
+    "Happy billing,\nThe Minty Team"
+)
+
+
 DEFAULT_REMINDER_SUBJECT = "Minty reminder: Your plan expires in 3 days"
 DEFAULT_REMINDER_BODY = (
     "Hello ${organisation_name} team,\n\n"

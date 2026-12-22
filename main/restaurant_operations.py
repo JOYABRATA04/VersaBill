@@ -19,6 +19,7 @@ from django.utils.http import parse_etags
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from django.contrib import messages
+from . import pos_activity as activity
 from .access_control import workspace_required, has_permission
 from .models import DiningTableMaster, KitchenTicketItemMaster, KitchenTicketMaster, OrderMaster, OutletMaster
 from .services.restaurant import active_orders
@@ -189,7 +190,9 @@ def advance(request, pk):
 
     OutletMaster.objects.select_for_update().get(pk=request.workspace_outlet.pk)
     ticket = get_object_or_404(
-        KitchenTicketMaster.objects.select_for_update().only('status'),
+        KitchenTicketMaster.objects.select_for_update().select_related('order').defer(
+            'order__customer_snapshot', 'order__seller_snapshot', 'order__note', 'order__delivery_address',
+        ),
         pk=pk, order__in=scoped(request).exclude(status=OrderMaster.Status.CANCELLED),
     )
     updated = ticket.status == expected
@@ -197,6 +200,8 @@ def advance(request, pk):
         ticket.status, field = transition
         setattr(ticket, field, timezone.now())
         ticket.save(update_fields=['status', field])
+        activity.kitchen_event(ticket.order, request.user, ticket, ticket.status,
+                               getattr(ticket, field)).save(force_insert=True)
 
     if request.headers.get('Accept') == 'application/json':
         return JsonResponse({'ok': updated}, status=200 if updated else 409)
@@ -214,6 +219,8 @@ def kot_print(request,pk):
         KitchenTicketMaster.objects.select_related('order__outlet', 'order__dining_table'),
         pk=pk, order__in=scoped(request),
     )
+    activity.event(ticket.order, request.user, activity.Kind.KOT_VIEW,
+                   details={"ticket": ticket.number}).save(force_insert=True)
     return render(request, 'main/kot_print.html', {
         'ticket': ticket, 'number': display_number(ticket.order), 'settings': print_settings(ticket.order),
     })

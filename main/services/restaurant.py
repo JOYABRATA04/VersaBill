@@ -1,11 +1,15 @@
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db.models import Q, Sum, Max
-from ..models import DiningTableMaster, OrderMaster, KitchenTicketMaster, KitchenTicketItemMaster
+from ..models import DiningTableMaster, OrderMaster, KitchenTicketMaster, KitchenTicketItemMaster, OrganisationMaster
 
 
 def enabled(org):
-    return any(s in org.business_category.lower() for s in ('restaurant','cafe','café','food'))
+    category = OrganisationMaster.category_value(org.business_category)
+    if category is None:
+        # Existing custom profiles must keep their kitchen and tax behaviour.
+        return any(word in org.business_category.casefold() for word in ("restaurant", "cafe", "café", "food"))
+    return category in {"Café / Restaurant", "Restaurant", "Bakery / Food business"}
 
 
 def uses_dining_tables(organisation, outlet):

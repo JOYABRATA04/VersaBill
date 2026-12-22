@@ -197,7 +197,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
-            <form id="createUserForm" method="post" action="{% url 'main:create_staff' %}" data-authenticator-form>
+            <form id="createUserForm" method="post" action="{% url 'main:create_staff' %}">
                 {% csrf_token %}
 
                 <div class="modal-body">
@@ -210,8 +210,9 @@
 
                         <div class="col-md-6">
                             <label class="form-label" for="staffEmail">Sign-in email</label>
-                            <input class="form-control" type="email" id="staffEmail" name="email" maxlength="254"
+                            <input class="form-control" type="email" id="staffEmail" aria-describedby="staffInviteError" name="email" maxlength="254"
                                 placeholder="name@example.com" autocomplete="off" required>
+                            <div id="staffInviteError" class="invalid-feedback" role="alert"></div>
                             <small class="text-muted">The staff member will use this email and your Organisation ID to sign in.</small>
                         </div>
 
@@ -333,7 +334,6 @@
     </div>
 </div>
 
-<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index:1090"></div>
 
 {% include 'main/authenticator_dialog.html' %}
 {% endblock content %}

@@ -4,6 +4,7 @@ import string
 import re
 from contextlib import nullcontext
 from decimal import Decimal
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -21,6 +22,7 @@ from django.utils.text import slugify
 
 
 from .platform_email_templates import (
+    DEFAULT_ACTIVATION_BODY, DEFAULT_ACTIVATION_SUBJECT,
     DEFAULT_HOT_LEAD_BODY,
     DEFAULT_HOT_LEAD_SUBJECT,
     DEFAULT_MEMBER_WELCOME_BODY,
@@ -77,6 +79,28 @@ class AuthenticatorDevice(models.Model):
 
 
 class OrganisationMaster(models.Model):
+    SIGNUP_TRIAL_DAYS = 10
+
+    # Stored strings match the onboarding cards. Keep optional profiles blank.
+    BUSINESS_CATEGORIES = (
+        "Retail & Grocery", "Café / Restaurant", "Restaurant", "Bakery / Food business",
+        "Fashion & Apparel", "Electronics", "Salon & Wellness",
+        "Wholesale & Distribution", "Services", "Other",
+    )
+
+    @classmethod
+    def category_value(cls, value):
+        key = " ".join(value.casefold().replace("é", "e").split())
+        for category in cls.BUSINESS_CATEGORIES:
+            if key == category.casefold().replace("é", "e"):
+                return category
+        if key in {"cafe", "cafe/restaurant", "restaurant / cafe", "cafe & restaurant",
+                   "restaurant & cafe", "restaurant/cafe"}:
+            return "Café / Restaurant"
+        if key == "retail":
+            return "Retail & Grocery"
+        return "" if not key else None
+
     name = models.CharField(max_length=180)
 
     organisation_id = models.CharField(
@@ -255,6 +279,7 @@ class OrganisationMembershipMaster(models.Model):
     )
     is_active = models.BooleanField(default=True)
     joined_at = models.DateTimeField(auto_now_add=True)
+    notifications_seen_at = models.DateTimeField(null=True, editable=False)
     invitation_expires_at = models.DateTimeField(null=True, blank=True)
     display_name = models.CharField(max_length=150, blank=True)
     contact_email = models.EmailField(blank=True)
@@ -373,6 +398,9 @@ class PlatformSettingMaster(models.Model):
     """
 
     trial_days = models.PositiveIntegerField(default=10)
+    activation_email_enabled = models.BooleanField(default=True)
+    activation_email_subject = models.CharField(max_length=200, default=DEFAULT_ACTIVATION_SUBJECT)
+    activation_email_body = models.TextField(default=DEFAULT_ACTIVATION_BODY)
     expiry_reminder_enabled = models.BooleanField(default=True)
     expiry_reminder_subject = models.CharField(max_length=200, default=DEFAULT_REMINDER_SUBJECT)
     expiry_reminder_body = models.TextField(default=DEFAULT_REMINDER_BODY)
@@ -484,7 +512,26 @@ class HotLeadMaster(models.Model):
         return f"{self.reference} · {self.name}"
 
 
-class PlanMaster(models.Model):
+class Entitlements(models.Model):
+    """Zero is unlimited. Access always also requires the appropriate workspace role."""
+    max_outlets = models.PositiveIntegerField("Active outlets", default=0)
+    daily_users = models.PositiveIntegerField("Distinct users per day", default=0,
+                                              validators=[MaxValueValidator(10000)])
+    daily_orders = models.PositiveIntegerField("Completed orders per day", default=0)
+    tables = models.BooleanField("Tables and dine-in", default=True)
+    kitchen = models.BooleanField("Kitchen and KOT", default=True)
+    inventory = models.BooleanField("Inventory management", default=True)
+    roles = models.BooleanField("Role and permission editor", default=True)
+    reports = models.BooleanField("Reports and report exports", default=True)
+
+    FEATURES = ("tables", "kitchen", "inventory", "roles", "reports")
+    LIMITS = ("max_outlets", "daily_users", "daily_orders")
+
+    class Meta:
+        abstract = True
+
+
+class PlanMaster(Entitlements):
     name = models.CharField(max_length=100)
     code = models.SlugField(unique=True)
     description = models.TextField(blank=True)
@@ -552,8 +599,88 @@ class SubscriptionMaster(models.Model):
     def is_valid(self):
         return (
             self.status in [self.STATUS_TRIAL, self.STATUS_ACTIVE]
-            and self.ends_at > timezone.now()
+            and self.starts_at <= timezone.now() < self.ends_at
         )
+
+    def save(self, *args, payment=None, **kwargs):
+        # Issue the snapshot and term in the same transaction. Renewals must
+        # insert a different subscription, never rewrite a purchased term.
+        if not self._state.adding:
+            if payment:
+                raise ValidationError("Create a new subscription for a renewal.")
+            return super().save(*args, **kwargs)
+        using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            values = {"plan_name": "Free trial", "source": "trial"}
+            if self.status == self.STATUS_ACTIVE:
+                if not self.plan_id or not payment:
+                    raise ValidationError("A paid activation requires a plan and payment confirmation.")
+                plan = PlanMaster.objects.using(using).select_for_update().get(pk=self.plan_id)
+                amount, reference, admin = payment
+                if (not plan.is_active or not plan.billing_days or plan.price <= 0 or amount != plan.price
+                        or not reference.strip() or not admin.is_active or not admin.is_staff or not admin.is_superuser
+                        or self.ends_at != self.starts_at + timedelta(days=plan.billing_days)):
+                    raise ValidationError("Invalid paid plan or payment confirmation.")
+                values.update({field: getattr(plan, field) for field in plan.FEATURES + plan.LIMITS})
+                values.update(source="payment", plan_name=plan.name, amount_paid=amount,
+                              payment_reference=reference.strip().upper(), confirmed_by=admin)
+            elif self.status != self.STATUS_TRIAL or self.plan_id or payment:
+                raise ValidationError("Create a trial or a confirmed paid subscription.")
+            super().save(*args, **kwargs)
+            grant = LicenseMaster.objects.using(using).create(subscription=self, **values)
+            # Keep the durable job in the issuing transaction. The worker sends
+            # scheduled renewals only once their paid term has actually begun.
+            if grant.source == "payment" and PlatformSettingMaster.get_settings().activation_email_enabled:
+                EmailDelivery.objects.using(using).create(
+                    kind="plan_activation", source_id=grant.pk, available_at=self.starts_at,
+                )
+
+
+class LicenseMaster(Entitlements):
+    """One immutable grant per term. Organisation, start and expiry live on the parent term."""
+    subscription = models.OneToOneField(SubscriptionMaster, related_name="license", on_delete=models.PROTECT)
+    plan_name = models.CharField(max_length=100)
+    source = models.CharField(max_length=12, choices=[("trial", "Trial"), ("payment", "Payment"),
+                                                     ("legacy", "Pre-existing")])
+    issued_at = models.DateTimeField(default=timezone.now)
+    payment_reference = models.CharField(max_length=100, null=True, unique=True)
+    amount_paid = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "license_master"
+        default_permissions = ("view",)
+
+    @property
+    def expires_at(self):
+        return self.subscription.ends_at
+
+    @property
+    def organisation_id(self):
+        return self.subscription.organisation_id
+
+    @property
+    def is_valid(self):
+        return self.subscription.is_valid and (
+            (self.source == "trial" and self.subscription.status == "trial")
+            or (self.source in ("payment", "legacy") and self.subscription.status == "active")
+        )
+
+    def __str__(self):
+        return f"{self.plan_name} · #{self.pk}"
+
+
+class LicenseUsage(models.Model):
+    """One counter per capped organisation and local day, shared across all outlets and workers."""
+    organisation = models.ForeignKey(OrganisationMaster, on_delete=models.CASCADE, related_name="+")
+    day = models.DateField()
+    users = models.JSONField(default=list)
+    orders = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "license_usage"
+        default_permissions = ()
+        constraints = [models.UniqueConstraint(fields=("organisation", "day"), name="unique_org_usage_day")]
 
 
 class PlatformCouponMaster(models.Model):
@@ -636,45 +763,12 @@ class NotificationMaster(models.Model):
 
     class Meta:
         db_table = "notification_master"
+        indexes = [models.Index(fields=["organisation", "recipient", "-created_at", "-id"],
+                                name="minty_notice_feed_idx")]
         ordering = ["-created_at"]
 
     def __str__(self):
         return f"{self.organisation.organisation_id}: {self.title}"
-
-
-class SmsProviderMaster(models.Model):
-    """Platform-wide singleton. Credentials must be stored encrypted."""
-
-    provider_name = models.CharField(
-        max_length=60,
-        default="Message Central VerifyNow",
-    )
-    base_url = models.URLField(
-        max_length=255,
-        default="https://cpaas.messagecentral.com",
-    )
-    customer_id = models.CharField(max_length=100, blank=True)
-    email = models.EmailField(blank=True)
-    country_code = models.CharField(max_length=5, default="91")
-    password_encrypted = models.TextField(blank=True)
-    is_enabled = models.BooleanField(default=False)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "sms_provider_master"
-        verbose_name = "SMS Provider"
-        verbose_name_plural = "SMS Provider Configuration"
-
-    def clean(self):
-        super().clean()
-
-        if SmsProviderMaster.objects.exclude(pk=self.pk).exists():
-            raise ValidationError(
-                "Only one SMS provider configuration is allowed."
-            )
-
-    def __str__(self):
-        return self.provider_name
 
 
 class PaymentGatewayMaster(models.Model):
@@ -2731,3 +2825,69 @@ class KitchenTicketItemMaster(models.Model):
     quantity = models.DecimalField(max_digits=14, decimal_places=3)
     class Meta:
         constraints = [models.CheckConstraint(condition=Q(quantity__gt=0), name='kot_qty_positive'), models.UniqueConstraint(fields=['ticket','item'], name='unique_kot_item')]
+
+
+class POSAction(models.Model):
+    """Append-only application journal. A settlement may precede the order row."""
+
+    class Kind(models.TextChoices):
+        CREATED = "created", "Order opened"
+        UPDATED = "updated", "Bill updated"
+        HELD = "held", "Bill held"
+        RESUMED = "resumed", "Hold released"
+        RECOVERED = "recovered", "Bill retrieved"
+        CANCELLED = "cancelled", "Cancelled"
+        KOT = "kot", "Sent to kitchen"
+        PREPARING = "preparing", "Preparing"
+        READY = "ready", "Ready"
+        SERVED = "served", "Served"
+        PAYMENT = "payment", "Payment recorded"
+        CHECKOUT = "checkout", "Sale completed"
+        INVOICE = "invoice", "Invoice issued"
+        PRINT = "print", "Print authorised"
+        REPRINT = "reprint", "Reprint authorised"
+        DISPATCHED = "dispatched", "Receipt sent"
+        UNCERTAIN = "uncertain", "Dispatch uncertain"
+        KOT_VIEW = "kot_view", "KOT opened"
+        SETTLED = "settled", "Provider settlement"
+        REFUND = "refund", "Provider refund"
+        SNAPSHOT = "snapshot", "Saved bill (historical)"
+
+    occurred_at = models.DateTimeField(default=timezone.now)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    source_key = models.CharField(max_length=80, null=True, unique=True)
+    imported = models.BooleanField(default=False)
+    organisation = models.ForeignKey(OrganisationMaster, on_delete=models.PROTECT, related_name="+", db_index=False)
+    outlet = models.ForeignKey(OutletMaster, on_delete=models.PROTECT, related_name="+", db_index=False)
+    order_uuid = models.UUIDField()
+    order_number = models.PositiveBigIntegerField(null=True)
+    actor_id = models.PositiveBigIntegerField(null=True)
+    actor_label = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=16, blank=True)
+    mode = models.CharField(max_length=16, blank=True)
+    currency = models.CharField(max_length=3)
+    coupon = models.CharField(max_length=24, blank=True)
+    invoice = models.CharField(max_length=16, blank=True)
+    method = models.CharField(max_length=80, blank=True)
+    total = models.DecimalField(max_digits=18, decimal_places=2, null=True)
+    discount = models.DecimalField(max_digits=18, decimal_places=2, null=True)
+    gst = models.DecimalField(max_digits=18, decimal_places=2, null=True)
+    cess = models.DecimalField(max_digits=18, decimal_places=2, null=True)
+    paid = models.DecimalField(max_digits=18, decimal_places=2, null=True)
+    amount = models.DecimalField(max_digits=18, decimal_places=2, null=True)
+    details = models.JSONField(default=dict)
+    items = models.JSONField(default=list)
+
+    class Meta:
+        db_table = "pos_action"
+        default_permissions = ()
+        indexes = [
+            models.Index(fields=["occurred_at", "id"], name="pos_log_time"),
+            models.Index(fields=["organisation", "occurred_at", "id"], name="pos_log_org"),
+            models.Index(fields=["outlet", "occurred_at", "id"], name="pos_log_outlet"),
+            models.Index(fields=["order_uuid", "occurred_at", "id"], name="pos_log_order"),
+            models.Index(fields=["kind", "occurred_at", "id"], name="pos_log_kind"),
+            models.Index(fields=["actor_id", "occurred_at", "id"], name="pos_log_user"),
+            models.Index(fields=["invoice"], name="pos_log_invoice"),
+            models.Index(fields=["order_number"], name="pos_log_number"),
+        ]

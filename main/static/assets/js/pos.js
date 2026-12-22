@@ -82,6 +82,7 @@
       });
       const result = await response.json();
       if (version !== quoteVersion) return;
+      if (result.plan_lock) document.dispatchEvent(new CustomEvent('minty:plan-lock', {detail:result}));
       if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to calculate the bill.');
       quotePending = false;
       offersAvailable = result.offers !== false;
@@ -810,7 +811,9 @@
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(url, {...options, signal:controller.signal, cache:'no-store'});
-      return {response, data:await response.json()};
+      const data = await response.json();
+      if (data.plan_lock) document.dispatchEvent(new CustomEvent('minty:plan-lock', {detail:data}));
+      return {response, data};
     } finally {
       clearTimeout(timer);
     }

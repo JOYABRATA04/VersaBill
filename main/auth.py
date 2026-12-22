@@ -8,6 +8,7 @@ from django.contrib.auth import login, logout
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.mail import mailers
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
@@ -18,7 +19,9 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from django.db.models import F
-from .email_identity import get_or_create_email_user, normalize_login_email
+from .email_identity import (
+    check_organisation_email, get_or_create_email_user, normalize_login_email, organisation_email_in_use,
+)
 from .payment_types import create_default_payment_types
 from .request_limits import client_ip as _client_ip
 from .request_limits import hash_key as _hash_key
@@ -413,6 +416,9 @@ def verify_otp(request):
                 403,
             )
 
+    if organisation_email_in_use(email):
+        return _json_error("This email is already linked to an organisation. Contact Minty support for access.", 409)
+
     request.session.cycle_key()
     request.session["pending_admin_email"] = email
     request.session["pending_admin_expires_at"] = (
@@ -515,7 +521,7 @@ def complete_organisation_setup(request):
     if request.user.is_authenticated:
         return _json_error("You are already signed in.", 409)
 
-    email = request.session.get("pending_admin_email")
+    email = normalize_login_email(request.session.get("pending_admin_email"))
     expires_at = request.session.get("pending_admin_expires_at")
 
     if not email or not expires_at:
@@ -568,8 +574,9 @@ def complete_organisation_setup(request):
     if len(outlet_name) > 150:
         return _json_error("Outlet name is too long.")
 
-    if len(category) > 80:
-        return _json_error("Business category is too long.")
+    category = OrganisationMaster.category_value(category) if len(category) <= 80 else None
+    if category is None:
+        return _json_error("Choose a valid business category.")
 
     try:
         with transaction.atomic():
@@ -608,12 +615,7 @@ def complete_organisation_setup(request):
                 role=owner_role,
             )
 
-            trial_days = platform_settings.trial_days
-
-            if trial_days < 1 or trial_days > 3650:
-                raise ValueError(
-                    "Platform trial duration is outside the allowed range."
-                )
+            trial_days = platform_settings.trial_days or OrganisationMaster.SIGNUP_TRIAL_DAYS
 
             starts_at = timezone.now()
 
@@ -623,6 +625,15 @@ def complete_organisation_setup(request):
                 starts_at=starts_at,
                 ends_at=starts_at + timedelta(days=trial_days),
             )
+            # Take the shared address lock only at commit, after provisioning.
+            # A conflicting admin change rolls back the entire new workspace.
+            try:
+                check_organisation_email(email, organisation.pk)
+            except ValidationError:
+                transaction.set_rollback(True)
+                return _json_error(
+                    "This email is already linked to an organisation. Contact Minty support for access.", 409,
+                )
 
     except IntegrityError:
         return _json_error(

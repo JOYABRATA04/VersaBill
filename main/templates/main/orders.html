@@ -48,7 +48,7 @@
             <ul class="or-line-list">
                 {% for ticket in tickets %}
                     <li><span><strong>KOT {{ ticket.number }}</strong> · {{ ticket.get_status_display }}<small>{{ ticket.created_at|date:'d M, g:i A' }}</small></span>
-                        <a class="btn btn-light-soft" href="{% url 'main:restaurant_kot_print' ticket.pk %}" target="_blank" rel="noopener">Print KOT</a>
+                        <a class="btn btn-light-soft" {% if plan_locks.kitchen %}data-plan-lock="kitchen" aria-haspopup="dialog" {% endif %}href="{% url 'main:restaurant_kot_print' ticket.pk %}" target="_blank" rel="noopener">Print KOT</a>
                     </li>
                 {% empty %}<li>No kitchen tickets recorded.</li>{% endfor %}
             </ul>

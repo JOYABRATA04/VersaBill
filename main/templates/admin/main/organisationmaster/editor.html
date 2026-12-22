@@ -1,0 +1,28 @@
+{% extends "admin/change_form.html" %}
+{% block header %}{% with opts=None model_admin=None %}{{ block.super }}{% endwith %}{% endblock %}
+{% block nav-global %}{% endblock %}
+{% block nav-global-side %}{% endblock %}
+{% block form_before %}
+<div class="vb-platform vb-editor">
+    <div class="vb-flex">
+        <a class="vb-back" href="{{ back }}"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Back</a>
+        <a href="{{ home }}" class="vb-text">{{ org.name }} · {{ org.organisation_id }}{% if not org.is_active %} · Archived{% endif %}</a>
+    </div>
+    <div>
+        <h2>{% if key == "plans" and add %}Activate plan{% else %}{{ section.title }}{% endif %}{% if outlet %} · {{ outlet.name }}{% endif %}</h2>
+        {% if key == "plans" and add %}<p>Record the payment after collection. Each activation or renewal issues a new license. A trial ends when the paid plan starts.</p>
+        {% elif outlet %}<p>{{ section.hint }}</p>
+        {% elif key == "pos" %}<p>Walk in is always available. Outlets can override these defaults.</p>
+        {% elif key == "print" %}<p>Outlets inherit these settings unless they have their own overrides.</p>{% endif %}
+    </div>
+</div>
+{% endblock %}
+{% block form_top %}<input type="hidden" name="workspace_record" value="{{ workspace_record }}">{% for hidden in adminform.form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}{% endblock %}
+{% block submit_buttons_bottom %}
+<div class="vb-platform vb-actions">
+    <a class="vb-btn" href="{{ back }}">{% if has_change_permission or add %}Cancel{% else %}Close{% endif %}</a>
+    {% if has_change_permission or add %}
+    <button class="vb-btn vb-submit" type="submit" form="{{ opts.model_name }}_form" name="_save">{% if key == "plans" and add %}Activate plan{% else %}Save changes{% endif %}</button>
+    {% endif %}
+</div>
+{% endblock %}

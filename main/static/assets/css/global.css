@@ -2970,6 +2970,34 @@ button {
    min-width: 0
 }
 
+.plan-limits {
+   display: grid;
+   grid-template-columns: repeat(3, minmax(0, 1fr));
+   gap: 10px;
+   color: var(--ink-soft);
+   font-size: 12px;
+   font-variant-numeric: tabular-nums
+}
+.plan-limits > div { display: flex; flex-direction: column; padding: 13px 15px; background: var(--pine-50); border-radius: 12px }
+.plan-limits > div > span { flex: 1 }
+.plan-limits strong { display: block; font: 800 19px/1.4 Manrope, sans-serif; color: var(--pine-900); overflow-wrap: anywhere }
+.plan-limits small { font-family: inherit; font-size: 11px; font-weight: 500; color: var(--ink-soft) }
+.plan-limits progress { display: block; width: 100%; height: 6px; margin: 7px 0 4px; overflow: hidden; border: 0; border-radius: 8px; background: var(--line-strong); color: var(--pine-700); appearance: none }
+.plan-limits progress::-webkit-progress-bar { background: transparent }
+.plan-limits progress::-webkit-progress-value { border-radius: 8px; background: currentColor }
+.plan-limits progress::-moz-progress-bar { border-radius: 8px; background: currentColor }
+.panel:has(> .plan-limits) .panel-head :is(p, .badge-soft) { font-size: 11px }
+.plan-limits .at-limit { background: var(--amber); color: #79470b }
+.plan-limits .at-limit progress { color: #aa650e; background: #f5e0b9 }
+.plan-limits .at-limit > small { color: inherit; font-weight: 700 }
+@media (max-width: 680px) {
+   .plan-limits { grid-template-columns: 1fr; gap: 6px }
+   .plan-limits > div { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; padding: 9px 12px }
+   .plan-limits strong { font-size: 15px; text-align: right }
+   .plan-limits > div > small { grid-column: 2; text-align: right }
+   .plan-limits > div:not(:has(progress)) > small { grid-column: 1/-1; text-align: left }
+}
+
 .settings-panel {
    padding: 0
 }
@@ -5567,3 +5595,58 @@ button {
 @media print {
    .app-footer { display: none; }
 }
+
+/* Plan restrictions leave the underlying navigation and labels available. */
+[data-plan-lock] { cursor: pointer; }
+[data-plan-lock]::after {
+   content: ""; display: inline-block; width: 14px; height: 14px; flex: none;
+   background-color: currentColor; margin-inline-start: .4rem; vertical-align: -.12em;
+   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 7V5a4 4 0 118 0v2h.5A1.5 1.5 0 0114 8.5v5a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 13.5v-5A1.5 1.5 0 013.5 7zM6 7h4V5a2 2 0 10-4 0zm1 3v2h2v-2z' fill-rule='evenodd'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.side-link[data-plan-lock]::after { margin-inline-start: auto; }
+.quick-link[data-plan-lock]::after { width: 12px; height: 12px; }
+.mint-upgrade {
+   color: var(--pine-950); background: white; border: 0; padding: clamp(18px, 5vw, 28px);
+   border-radius: 22px; width: min(416px, 92vw); margin: auto; box-shadow: 0 20px 70px #11271f38;
+}
+.mint-upgrade::backdrop { background: rgb(17 39 31 / 48%); }
+.mint-upgrade-icon { display: grid; place-items: center; background: var(--citron); color: var(--pine-950);
+   width: 46px; height: 46px; border-radius: 14px; font-size: 21px; }
+.mint-upgrade h2 { font: 800 22px/1.3 Manrope, sans-serif; letter-spacing: -.03em; }
+.mint-upgrade p { overflow-wrap: anywhere; }
+#planUpgradeCopy { color: #53615a; margin-bottom: 22px; font-size: 15px; }
+
+/* Workspace confirmations */
+#toastContainer {
+   position: fixed;
+   z-index: 1110;
+   inset: max(14px, env(safe-area-inset-top)) 14px auto auto;
+   width: min(370px, calc(100vw - 28px));
+   display: grid;
+   gap: 8px;
+   pointer-events: none
+}
+.mint-toast, #toastContainer > [data-minty-flash] {
+   display: flex;
+   gap: 12px;
+   align-items: center;
+   padding: 12px 14px;
+   border: 1px solid var(--line-strong);
+   border-radius: 14px;
+   background: #fff;
+   box-shadow: 0 10px 34px #18392f21;
+   font: 650 13px/1.5 Manrope, sans-serif;
+   color: var(--pine-950);
+   overflow-wrap: anywhere;
+   pointer-events: auto
+}
+.mint-toast i { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--citron); font-size: 16px }
+.mint-toast.mint-warning i { background: var(--amber); color: #915109 }
+.mint-toast.mint-danger i { background: var(--rose); color: #a13232 }
+.mint-toast.mint-info i { background: var(--blue); color: #31598b }
+.mint-toast .btn-close { margin-left: auto; padding: 9px; font-size: 10px }
+.notification-panel { max-width: 100vw }
+.notification-item { padding-right: 14px; overflow-wrap: anywhere }
+.notification-item b { font-size: 13px }
+.notification-item p, .notification-item small { font-size: 12px; color: var(--ink-soft) }
+.notification-item a { color: var(--pine-800); text-decoration: underline; text-underline-offset: 3px }

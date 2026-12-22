@@ -1120,6 +1120,12 @@ def _save_item(request, existing=None):
     packaging_value = request.POST.get("packaging_charge", "").strip()
 
     track_inventory = request.POST.get("track_inventory") == "on"
+    if not request.workspace_license.inventory:
+        if track_inventory and not (existing and existing.track_inventory):
+            from .access_control import plan_denied
+            return plan_denied(request, "inventory")
+        # Downgrades must not disable stock checks on existing tracked lines.
+        track_inventory = bool(existing and existing.track_inventory)
     stock_unit = request.POST.get("stock_unit", "unit").strip() or "unit"
 
     image_url = request.POST.get("image_url", "").strip()

@@ -236,13 +236,7 @@
                 createForm?.elements.csrfmiddlewaretoken.value || "";
         };
 
-        const notify = (message) => {
-            if (window.VersaBill && typeof window.VersaBill.toast === "function") {
-                window.VersaBill.toast(message);
-            } else {
-                window.alert(message);
-            }
-        };
+        const notify = (message, tone) => window.VersaBill.toast(message, tone);
 
         const postJSON = async (url, payload = {}) => {
             const response = await window.versabillVerification.retry(() => fetch(url, {
@@ -292,7 +286,7 @@
             const name = nameInput?.value.trim() || "";
 
             if (!name) {
-                notify("Please enter a role name.");
+                notify("Please enter a role name.", "warning");
                 return;
             }
 
@@ -303,7 +297,7 @@
                 const result = await postJSON("{% url 'main:create_role' %}", { name });
                 window.location.href = result.redirect_url;
             } catch (error) {
-                notify(error.message);
+                notify(error.message, "danger");
                 createButton.disabled = false;
                 createButton.innerHTML = '<i class="bi bi-plus-lg"></i> Create role';
             }
@@ -330,7 +324,7 @@
                 });
                 notify(result.message || "Permissions saved successfully.");
             } catch (error) {
-                notify(error.message);
+                notify(error.message, "danger");
             } finally {
                 saveButton.disabled = false;
                 saveButton.innerHTML = originalHTML;
@@ -356,7 +350,7 @@
                 const result = await postJSON(deleteButton.dataset.url, {});
                 window.location.href = result.redirect_url;
             } catch (error) {
-                notify(error.message);
+                notify(error.message, "danger");
                 deleteButton.disabled = false;
                 deleteButton.innerHTML = originalHTML;
             }

@@ -166,11 +166,6 @@
     .cp-success-codes { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 8px; }
 
 
-    /* ---------- Toast ---------- */
-    .cp-toast { position: fixed; right: 22px; bottom: 24px; z-index: 1090; display: flex; align-items: center; gap: 10px; max-width: 340px; padding: 12px 15px; background: var(--pine-950); color: #fff; border-radius: 12px; font-size: 11px; font-weight: 600; box-shadow: 0 14px 38px #11271f40; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .25s, transform .25s; }
-    .cp-toast.show { opacity: 1; transform: translateY(0); }
-    .cp-toast i { color: var(--citron); font-size: 15px; }
-    @media (max-width: 575px) { .cp-toast { left: 14px; right: 14px; max-width: none; bottom: 14px; } }
 </style>
 
 
@@ -428,11 +423,7 @@
     </section>
 
 
-
-
 </div><!-- /.page-container -->
-
-
 
 
 <!-- ===================== CREATE COUPON MODAL ===================== -->
@@ -733,31 +724,12 @@
 </div>
 
 
-<div class="cp-toast" id="cpToast" role="status" aria-live="polite">
-    <i class="bi bi-check-circle-fill"></i>
-    <span id="cpToastText"></span>
-</div>
-
-
-
-
 <script>
     document.addEventListener("DOMContentLoaded", function () {
 
 
         const page = document.querySelector(".cp-page");
         if (!page) return;
-
-
-        // ---------- toast ----------
-        let toastTimer = null;
-        function toast(message) {
-            const el = document.getElementById("cpToast");
-            document.getElementById("cpToastText").textContent = message;
-            el.classList.add("show");
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3800);
-        }
 
 
         // =====================================================
@@ -877,11 +849,11 @@
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(code).then(
-                    function () { toast("Code " + code + " copied."); },
-                    function () { toast("Could not copy the code."); }
+                    function () { window.VersaBill.toast("Code " + code + " copied."); },
+                    function () { window.VersaBill.toast("Could not copy the code.", "warning"); }
                 );
             } else {
-                toast("Copy is not supported in this browser.");
+                window.VersaBill.toast("Copy is not supported in this browser.", "warning");
             }
         });
 
@@ -909,7 +881,7 @@
                     .then(function () { window.location.reload(); })
                     .catch(function (error) {
                         button.disabled = false;
-                        toast(error.message);
+                        window.VersaBill.toast(error.message, "warning");
                     });
             });
         });
@@ -1123,7 +1095,7 @@
                     document.getElementById("couponModalTitle").textContent = "Edit coupon · " + c.code_count + " existing code(s)";
                     saveLabel.textContent = "Update coupon";
                     modal.show();
-                } catch (error) { toast(error.message); }
+                } catch (error) { window.VersaBill.toast(error.message, "warning"); }
                 finally { button.disabled = false; }
             });
         });
@@ -1259,7 +1231,7 @@
                     footer.hidden = true;
                     doneFooter.hidden = false;
                 } else {
-                    toast(result.message || "Coupon created.");
+                    window.VersaBill.toast(result.message || "Coupon created.");
                     modal.hide();
                 }
             }).catch(function (error) {

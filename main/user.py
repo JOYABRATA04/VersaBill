@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import F, Exists, OuterRef
@@ -364,9 +365,10 @@ def create_staff(request):
                 or not existing_membership.invitation_expires_at
                 or not _can_manage_target_member(membership, existing_membership, selected_outlet)
             ):
-                return _json_error(
-                    "A membership already exists. Ask an organisation administrator to review access."
-                )
+                return JsonResponse({
+                    "ok": False, "field": "email",
+                    "error": "This email already belongs to your organisation. Review the existing member’s outlet access in Users.",
+                }, status=409)
 
             staff_membership = existing_membership or OrganisationMembershipMaster(
                 organisation=membership.organisation, user=user,
@@ -378,7 +380,11 @@ def create_staff(request):
                 return _json_error("An organisation owner must renew this invitation.", 403)
             now = timezone.now()
             # Re-submitting a still-valid invitation must not send repeated email.
-            fresh_invitation = existing_membership is None or existing_membership.invitation_expires_at <= now
+            if existing_membership and existing_membership.invitation_expires_at > now:
+                return JsonResponse({
+                    "ok": False, "field": "email",
+                    "error": "An invitation is already pending for this email. The member can sign in using the original invitation.",
+                }, status=409)
             staff_membership.role = role
             staff_membership.is_active = False
             staff_membership.invitation_expires_at = now + timedelta(days=7)
@@ -398,7 +404,7 @@ def create_staff(request):
                 )
             record_audit("staff.invited", membership.organisation_id, request.user.pk, staff_membership.pk)
 
-            email_queued = fresh_invitation and PlatformSettingMaster.get_settings().member_welcome_email_enabled
+            email_queued = PlatformSettingMaster.get_settings().member_welcome_email_enabled
             if email_queued:
                 MemberWelcomeEmail.objects.create(
                     membership=staff_membership,
@@ -409,14 +415,14 @@ def create_staff(request):
     except IntegrityError:
         return _json_error("The invitation could not be saved. Please try again.")
 
-    if request.content_type != "application/json":
-        return redirect("main:users")
-
     message = (
         "Invitation created. Minty will email the member their sign-in details."
         if email_queued
         else "Invitation created. Share the Organisation ID with the member. They can sign in with their email within seven days."
     )
+    messages.success(request, message)
+    if request.content_type != "application/json":
+        return redirect("main:users")
     return JsonResponse({
         "ok": True,
         "message": message,
@@ -678,9 +684,11 @@ def update_staff(request, member_id):
             "The changes could not be saved. Please try again."
         )
 
+    message = "Team member updated successfully."
+    messages.success(request, message)
     return JsonResponse({
         "ok": True,
-        "message": "Team member updated successfully.",
+        "message": message,
     })
 
 
@@ -749,12 +757,10 @@ def toggle_staff_access(request, member_id):
     record_audit("staff.outlet_enabled" if active else "staff.outlet_disabled",
                  actor_membership.organisation_id, request.user.pk, assignment.pk)
 
+    message = "Outlet access activated." if active else "Outlet access deactivated."
+    messages.success(request, message)
     return JsonResponse({
         "ok": True,
-        "message": (
-            "Team member access activated for this outlet."
-            if active
-            else "Team member access deactivated for this outlet."
-        ),
+        "message": message,
         "active": active,
     })

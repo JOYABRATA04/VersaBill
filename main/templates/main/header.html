@@ -104,7 +104,7 @@
                         
                     </a>{% endif %}
                     {% if workspace_nav.kitchen and not workspace_organisation_scope %}<a class="side-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
-                        href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
+                        {% if plan_locks.kitchen %}data-plan-lock="kitchen" aria-haspopup="dialog" {% endif %}href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-fire">
                         </i>
@@ -114,7 +114,7 @@
                         
                     </a>{% endif %}
                     {% if workspace_nav.orders and not workspace_organisation_scope %}<a class="side-link{% if request.resolver_match.url_name == 'tables' %} active{% endif %}"
-                        href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
+                        {% if plan_locks.tables %}data-plan-lock="tables" aria-haspopup="dialog" {% endif %}href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-layout-three-columns">
                         </i>
@@ -157,7 +157,7 @@
                         </span>
                     </a>{% endif %}
                     {% if workspace_nav.inventory %}<a class="side-link{% if request.resolver_match.url_name == 'inventory' %} active{% endif %}"
-                        href="{% url 'main:inventory' %}" {% if request.resolver_match.url_name == 'inventory' %}
+                        {% if plan_locks.inventory %}data-plan-lock="inventory" aria-haspopup="dialog" {% endif %}href="{% url 'main:inventory' %}" {% if request.resolver_match.url_name == 'inventory' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-wrench-adjustable-circle"></i>
                         </i>
@@ -220,7 +220,7 @@
                         </span>
                     </a>{% endif %}
                     {% if workspace_nav.reports %}<a class="side-link{% if request.resolver_match.url_name == 'reports' %} active{% endif %}"
-                        href="{% url 'main:reports' %}" {% if request.resolver_match.url_name == 'reports' %}
+                        {% if plan_locks.reports %}data-plan-lock="reports" aria-haspopup="dialog" {% endif %}href="{% url 'main:reports' %}" {% if request.resolver_match.url_name == 'reports' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-bar-chart-line">
                         </i>
@@ -236,7 +236,7 @@
                         ADMINISTRATION
                     </div>
                     {% if workspace_nav.permissions %}<a class="side-link{% if request.resolver_match.url_name == 'permissions' %} active{% endif %}"
-                        href="{% url 'main:permissions' %}" {% if request.resolver_match.url_name == 'permissions' %}
+                        {% if plan_locks.roles %}data-plan-lock="roles" aria-haspopup="dialog" {% endif %}href="{% url 'main:permissions' %}" {% if request.resolver_match.url_name == 'permissions' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-shield-lock">
                         </i>
@@ -392,14 +392,11 @@
                         <span class="trial-reminder-label">{% if workspace_trial_days_remaining == 0 %}Trial ends today{% else %}{{ workspace_trial_days_remaining }} day{{ workspace_trial_days_remaining|pluralize }} left{% endif %}</span>
                     </span>
                     {% endif %}
-                    <button type="button" class="icon-btn notification-btn" aria-label="Workspace notifications" data-bs-target="#workspaceNotificationPanel"
+                    <button type="button" class="icon-btn notification-btn" aria-label="Workspace notifications" aria-controls="workspaceNotificationPanel" data-bs-target="#workspaceNotificationPanel"
                         data-bs-toggle="offcanvas">
                         <i class="bi bi-bell">
                         </i>
-                        {% if workspace_has_unread_notifications %}
-                        <span class="notification-ping">
-                        </span>
-                        {% endif %}
+                        <span class="notification-ping" hidden></span>
                     </button>
                     <div class="top-divider">
                     </div>
@@ -464,7 +461,7 @@
                         </span>
                     </a>{% endif %}
                     {% if workspace_nav.kitchen %}<a class="quick-link{% if request.resolver_match.url_name == 'kitchen' %} active{% endif %}"
-                        href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
+                        {% if plan_locks.kitchen %}data-plan-lock="kitchen" aria-haspopup="dialog" {% endif %}href="{% url 'main:kitchen' %}" {% if request.resolver_match.url_name == 'kitchen' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-fire">
                         </i>
@@ -473,7 +470,7 @@
                         </span>
                     </a>{% endif %}
                     {% if workspace_nav.orders %}<a class="quick-link{% if request.resolver_match.url_name == 'tables' %} active{% endif %}"
-                        href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
+                        {% if plan_locks.tables %}data-plan-lock="tables" aria-haspopup="dialog" {% endif %}href="{% url 'main:tables' %}" {% if request.resolver_match.url_name == 'tables' %}
                         aria-current="page" {% endif %}>
                         <i class="bi bi-calendar2-check">
                         </i>

@@ -1,0 +1,96 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<main class="vb-platform mint-console">
+    <header class="mc-title vb-flex">
+        <div><h2>{% if focus %}Order history{% else %}POS Logs{% endif %}</h2>
+            <p>{% if focus %}{{ focus }}{% else %}Order activity across all organisations. Times in {{ zone }}.{% endif %}</p>
+        </div>
+        <div class="mc-actions">
+            {% if filtered %}<a class="vb-btn" href="{% url 'admin:pos_logs' %}">All logs</a>{% endif %}
+            <form method="post" action="{{ export_url }}">{% csrf_token %}
+                <button type="submit" class="vb-btn vb-submit" name="export" value="csv" {% if form.errors %}disabled{% endif %}>
+                    <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                    {% if filtered %}Export results{% else %}Export all logs{% endif %} · CSV
+                </button>
+            </form>
+        </div>
+    </header>
+    <section class="mc-card">
+        <form class="mc-filters" method="get" aria-label="Filter POS logs">
+            <div class="mc-filter-row">
+                <label>Order #, UUID or invoice{{ form.q }}</label>
+                <label>Organisation{{ form.org }}</label>
+                <label>Action{{ form.action }}</label>
+                <label>From{{ form.start }}</label>
+                <label>Through{{ form.end }}</label>
+                <button class="vb-btn vb-submit" type="submit">Apply</button>
+            </div>
+            <details {% if more_filters or form.errors %}open{% endif %}>
+                <summary>More filters{% if more_filters %} · applied{% endif %}</summary>
+                <div class="mc-filter-row">
+                    <label>Outlet{{ form.outlet }}</label>
+                    <label>User{{ form.user }}</label>
+                    <label>Order type{{ form.mode }}</label>
+                    <label>Status{{ form.status }}</label>
+                    <label>Offer code{{ form.coupon }}</label>
+                    <label>Payment method{{ form.method }}</label>
+                </div>
+                <small>Find an organisation, outlet or user by name or #ID. Payment methods filter individual payment entries.</small>
+            </details>
+            {% if form.errors %}<div role="alert">{{ form.errors }}</div>{% endif %}
+        </form>
+        <div class="mc-log-scroll" tabindex="0" role="region" aria-label="Order actions">
+            <table class="mc-ledger">
+                <thead><tr><th>Time / Order</th><th>Business / Outlet</th><th>Action / User</th><th>Offer / Discount</th><th>Tax</th><th>Bill total</th><th>Paid / Event</th></tr></thead>
+                {% for row in rows %}
+                <tbody>
+                    <tr>
+                        <td data-label="Time / Order"><a href="{{ row.order_link }}">{% if row.order_number %}#{{ row.order_number|stringformat:"04d" }}{% else %}{{ row.order_uuid|stringformat:"s"|slice:":8" }}{% endif %}</a>
+                            <small>{{ row.occurred_at|date:"d M Y · H:i:s" }}</small>
+                        </td>
+                        <td data-label="Business"><a href="{% url 'admin:minty_organisation' row.organisation_id %}">{{ row.organisation.name }}</a><small>{{ row.outlet.name }}</small></td>
+                        <td data-label="Action / User"><span class="mc-event event-{{ row.kind }}">{{ row.get_kind_display }}</span><small>{{ row.actor_label|default:"Unknown" }}{% if row.actor_id %} · #{{ row.actor_id }}{% endif %}</small></td>
+                        <td data-label="Offer">{{ row.coupon|default:"—" }}{% if row.discount %}<small>{{ row.discount }}</small>{% endif %}</td>
+                        <td data-label="Tax">{% if row.gst != None %}{{ row.taxes }}{% else %}—{% endif %}</td>
+                        <td data-label="Bill total">{{ row.total|default_if_none:"—" }}<small>{{ row.currency }}</small></td>
+                        <td data-label="Paid / Event">
+                            {% if row.paid != None %}<strong>{{ row.paid }}</strong><small>Paid</small>
+                            {% elif row.amount != None %}<strong>{{ row.amount }}</strong><small>{{ row.method|default:row.get_kind_display }}</small>
+                            {% else %}—{% endif %}
+                        </td>
+                    </tr>
+                    <tr><td colspan="7">
+                        <details class="mc-detail">
+                            <summary>Details{% if row.invoice %} · {{ row.invoice }}{% endif %}{% if row.details.ticket %} · KOT #{{ row.details.ticket }}{% endif %}{% if row.imported %} · Historical{% endif %}</summary>
+                            <div class="mc-data">
+                                <div>Order UUID<strong>{{ row.order_uuid }}</strong></div>
+                                <div>Organisation<strong>{{ row.organisation.organisation_id }}</strong></div>
+                                <div>Outlet code<strong>{{ row.outlet.code }}</strong></div>
+                                {% if row.status %}<div>Order<strong>{{ row.status|capfirst }} · {{ row.mode_label }}</strong></div>{% endif %}
+                                {% if row.gst != None %}<div>GST / Cess<strong>{{ row.gst }} / {{ row.cess }}</strong></div>{% endif %}
+                                {% for label, value in row.extra %}<div>{{ label }}<strong>{{ value }}</strong></div>{% endfor %}
+                                {% if row.details.changed %}<div>Changed<strong>{{ row.details.changed|join:", " }}</strong></div>{% endif %}
+                            </div>
+                            {% if focus %}
+                                {% for item in row.items %}
+                                <div class="mc-line"><strong>{{ item.item_name }}</strong><span>× {{ item.quantity }} {{ item.stock_unit }}</span>
+                                    {% if item.unit_price %}<span>Unit {{ item.unit_price }}</span><span>Discount {{ item.discount }}</span>{% if item.hsn_sac_code %}<span>HSN/SAC {{ item.hsn_sac_code }}</span>{% endif %}
+                                    <span>Taxable {{ item.taxable_value }}</span><span>GST {{ item.gst_amount }} ({{ item.gst_rate }}%)</span><span>Cess {{ item.cess_amount }} ({{ item.cess_rate }}%)</span><strong>{{ row.currency }} {{ item.total }}</strong>{% endif %}
+                                </div>
+                                {% endfor %}
+                            {% else %}<a class="vb-text" href="{{ row.order_link }}">Order history &amp; items <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>{% endif %}
+                        </details>
+                    </td></tr>
+                </tbody>
+                {% empty %}<tbody><tr><td colspan="7"><p class="mc-empty">No actions found. Check the date range and filters.</p></td></tr></tbody>{% endfor %}
+            </table>
+        </div>
+        <nav class="vb-flex vb-pager" aria-label="Log pages">
+            {% if previous %}<a class="vb-btn" href="{{ previous }}">Newer</a>{% endif %}
+            <small>{{ rows|length }} action{{ rows|length|pluralize }} on this page · Newest first</small>
+            {% if following %}<a class="vb-btn" href="{{ following }}">Older</a>{% endif %}
+        </nav>
+    </section>
+    <p class="mc-caption">Bill totals repeat across actions. Paid appears once per sale. Individual payment, settlement and refund amounts are shown separately. Historical rows use the records available at import.</p>
+</main>
+{% endblock %}

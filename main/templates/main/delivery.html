@@ -39,9 +39,7 @@
             </a>
         </aside>
         <div class="settings-content">
-            {% for message in messages %}
-                <div class="alert alert-success" role="status">{{ message }}</div>
-            {% endfor %}
+
             <form id="delivery-settings-form" method="post">
                 {% csrf_token %}
                 <section class="panel">

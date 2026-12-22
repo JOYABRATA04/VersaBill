@@ -1,7 +1,8 @@
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import IntegrityError, transaction
 
-from main.email_identity import normalize_login_email
+from main.email_identity import check_organisation_email, normalize_login_email
 from main.models import UserMaster
 
 
@@ -43,6 +44,15 @@ class Command(BaseCommand):
                 if user.login_email and user.login_email != email:
                     raise CommandError("This user already has a different workspace sign-in email.")
                 if not user.login_email:
+                    owned = list(user.organisation_memberships.filter(role__code="owner")
+                                 .values_list("organisation_id", flat=True)[:2])
+                    if len(owned) > 1:
+                        raise CommandError("Resolve multiple ownerships before linking this account.")
+                    if owned:
+                        try:
+                            check_organisation_email(email, owned[0])
+                        except ValidationError as exc:
+                            raise CommandError(exc.messages[0]) from exc
                     user.login_email = email
                     user.save(update_fields=["login_email"])
         except IntegrityError as exc:

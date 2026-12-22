@@ -48,20 +48,6 @@
         right: 16px;
     }
 
-    /* Success */
-    .vb-alert-success {
-        background: linear-gradient(90deg, #ecfdf3 0%, #f6fffa 100%);
-        border-color: #abefc6;
-        border-left-color: #12b76a;
-        color: #054f31;
-    }
-
-    .vb-alert-success .vb-alert-icon {
-        background: #12b76a;
-        box-shadow: 0 0 0 5px rgba(18, 183, 106, 0.15);
-    }
-
-    /* Danger */
     .vb-alert-danger {
         background: linear-gradient(90deg, #fef3f2 0%, #fffafa 100%);
         border-color: #fecdca;
@@ -93,18 +79,7 @@
             {% endif %}
         </div>
     </div>
-    {% if saved %}
-    <div class="vb-alert vb-alert-success alert alert-dismissible fade show mx-4 mt-3 mb-0" role="alert" id="saveAlert">
-        <span class="vb-alert-icon">
-            <i class="bi bi-check-lg"></i>
-        </span>
-        <div class="vb-alert-body">
-            <strong>Changes saved</strong>
-            <span>Your store settings were updated successfully.</span>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-    {% endif %}
+    {% if saved %}<span hidden data-minty-flash="success">Store settings updated.</span>{% endif %}
 
     {% if form.errors %}
     <div class="vb-alert vb-alert-danger alert alert-dismissible fade show mx-4 mt-3 mb-0" role="alert">
@@ -284,14 +259,5 @@
 
 </div><!-- /.page-container -->
 
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        const alertEl = document.getElementById("saveAlert");
-        if (!alertEl || !window.bootstrap) return;
 
-        setTimeout(function () {
-            bootstrap.Alert.getOrCreateInstance(alertEl).close();
-        }, 5000);
-    });
-</script>
 {% endblock content %}

@@ -1,93 +1,96 @@
 {% extends "admin/index.html" %}
-{% load static tz %}
-
-{% block extrahead %}
-    {{ block.super }}
-    {% if platform_overview %}
-        <link rel="stylesheet" href="{% static 'assets/css/platform-admin.css' %}">
-    {% endif %}
-{% endblock %}
-
-{% block content_title %}
-    {% if platform_overview %}Platform overview{% else %}{{ block.super }}{% endif %}
-{% endblock %}
-
+{% load tz %}
 {% block content %}
-    {% if platform_overview %}
-        <main class="vb-platform" aria-label="Platform overview">
-            <div class="vb-platform-metrics" role="list" aria-label="Current platform totals">
-                {% for label, value, icon in platform_overview.metrics %}
-                    <article class="vb-platform-metric" role="listitem">
-                        <span class="material-symbols-outlined vb-platform-icon" aria-hidden="true">{{ icon }}</span>
-                        <strong>{{ value }}</strong>
-                        <span>{{ label }}</span>
-                    </article>
-                {% endfor %}
+{% if platform_overview %}
+<main class="vb-platform mint-console" aria-label="Platform overview">
+    <header class="mc-title vb-flex">
+        <div><h2>Overview</h2><p>Manage businesses, trials and incoming enquiries.</p></div>
+        <div class="mc-actions">
+            <a class="vb-btn" href="{% url 'admin:pos_logs' %}"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>POS Logs</a>
+            <a class="vb-btn vb-submit" href="{% url 'admin:main_organisationmaster_add' %}"><span class="material-symbols-outlined" aria-hidden="true">add</span>New organisation</a>
+        </div>
+    </header>
+    <div class="mc-stats" aria-label="Platform totals">
+        {% for label, value, icon in platform_overview.metrics %}
+        <article class="mc-stat">
+            <span class="material-symbols-outlined mc-symbol" aria-hidden="true">{{ icon }}</span>
+            <div><span>{{ label }}</span><strong>{{ value }}</strong></div>
+        </article>
+        {% endfor %}
+    </div>
+    <div class="mc-grid">
+        <section class="mc-card mc-register">
+            <div class="vb-flex mc-heading"><h2>Organisations <small>{{ page.paginator.count }}</small></h2>
+                <a class="vb-text" href="{% url 'admin:main_organisationmaster_changelist' %}">Full register <span class="material-symbols-outlined" aria-hidden="true">arrow_outward</span></a>
             </div>
-
-            <div class="vb-platform-panels">
-                <section class="vb-platform-panel vb-platform-shortcuts" aria-labelledby="platform-links-title">
-                    <h2 id="platform-links-title">Quick access</h2>
-                    <div class="vb-platform-links">
-                        {% for label, icon, url in platform_overview.links %}
-                            <a href="{{ url }}" class="vb-platform-link">
-                                <span class="material-symbols-outlined vb-platform-icon" aria-hidden="true">{{ icon }}</span>
-                                <span>{{ label }}</span>
-                                <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">arrow_forward</span>
-                            </a>
-                        {% endfor %}
-                    </div>
-                    {% if platform_overview.missing_shortcuts %}
-                        <p class="vb-platform-empty">Some shortcuts are unavailable. Check the admin model registrations.</p>
-                    {% endif %}
-                </section>
-
-                <section class="vb-platform-panel" aria-labelledby="platform-trials-title">
-                    <h2 id="platform-trials-title">Trials ending in the next 7 days</h2>
-                    {% if platform_overview.trials %}
-                        <ul class="vb-platform-trials">
-                            {% for trial in platform_overview.trials %}
-                                {% url 'admin:main_subscriptionmaster_change' trial.pk as trial_url %}
-                                <li>
-                                    {% if trial_url %}<a href="{{ trial_url }}">{% else %}<div class="vb-platform-link">{% endif %}
-                                        <span class="vb-platform-business">
-                                            <strong>{{ trial.organisation.name }}</strong>
-                                            <small>{{ trial.organisation.organisation_id }}</small>
-                                        </span>
-                                        <time datetime="{{ trial.ends_at|date:'c' }}">{{ trial.ends_at|localtime|date:"j M, g:i A" }}</time>
-                                        {% if trial_url %}<span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">chevron_right</span>{% endif %}
-                                    {% if trial_url %}</a>{% else %}</div>{% endif %}
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    {% else %}
-                        <p class="vb-platform-empty">No active trials end in the next 7 days.</p>
-                    {% endif %}
-                </section>
-                <section class="vb-platform-panel" aria-labelledby="platform-hot-leads-title">
-                    <h2 id="platform-hot-leads-title">Recent hot leads</h2>
-                    {% if platform_overview.recent_hot_leads %}
-                        <ul class="vb-platform-trials">
-                            {% for lead in platform_overview.recent_hot_leads %}
-                                <li>
-                                    <a href="{% url 'admin:main_hotleadmaster_change' lead.pk %}">
-                                        <span class="vb-platform-business">
-                                            <strong>{{ lead.name }}</strong>
-                                            <small>{{ lead.get_subject_display }} · {{ lead.get_status_display }}</small>
-                                        </span>
-                                        <time datetime="{{ lead.created_at|date:'c' }}">{{ lead.created_at|localtime|date:"j M, g:i A" }}</time>
-                                        <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">chevron_right</span>
-                                    </a>
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    {% else %}
-                        <p class="vb-platform-empty">Contact form enquiries will appear here.</p>
-                    {% endif %}
-                </section>
-            </div>
-        </main>
-    {% else %}
-        {{ block.super }}
-    {% endif %}
+            <form class="mc-find" role="search" method="get">
+                <label class="mc-field"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    <input type="search" name="q" placeholder="Name, ID, email or phone" aria-label="Search organisations" value="{{ q }}" maxlength="100">
+                </label>
+                <select name="state" aria-label="Organisation status">
+                    <option value="">All statuses</option>
+                    <option value="active" {% if state == "active" %}selected{% endif %}>Active</option>
+                    <option value="archived" {% if state == "archived" %}selected{% endif %}>Archived</option>
+                </select>
+                <button class="vb-btn" type="submit">Search</button>
+                {% if q or state %}<a class="vb-text" href="{% url 'admin:index' %}">Clear</a>{% endif %}
+            </form>
+            <div class="mc-head mc-company" aria-hidden="true"><span>Business</span><span>Outlets</span><span>Status</span></div>
+            {% for org in page %}
+            <a class="mc-company" href="{% url 'admin:minty_organisation' org.pk %}">
+                <span class="mc-id">
+                    <span class="mc-avatar" aria-hidden="true">{{ org.name|slice:":1"|upper }}</span>
+                    <span class="vb-platform-business"><strong>{{ org.name }}</strong><small>{{ org.organisation_id }}{% if org.business_category %} · {{ org.business_category }}{% endif %}</small></span>
+                </span>
+                <span class="mc-qty">{{ org.live_outlets|default:0 }}</span>
+                <span class="vb-state{% if not org.is_active %} vb-off{% endif %}">{{ org.is_active|yesno:"Active,Archived" }}</span>
+                <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">chevron_right</span>
+            </a>
+            {% empty %}<p class="mc-empty">No organisations found. Try another name or status.</p>{% endfor %}
+            {% include "admin/main/organisationmaster/pager.html" %}
+        </section>
+        <div class="vb-stack">
+            <section class="mc-card mc-side">
+                <div class="vb-flex mc-heading"><h2>Trial deadlines</h2><small>Next 7 days</small></div>
+                {% for trial in platform_overview.trials %}
+                <a class="mc-id" href="{% url 'admin:minty_record' trial.organisation_id 'plans' trial.pk %}">
+                    <time datetime="{{ trial.ends_at|date:'c' }}">{{ trial.ends_at|localtime|date:"d" }}<span>{{ trial.ends_at|localtime|date:"M" }}</span></time>
+                    <span class="vb-platform-business"><strong>{{ trial.organisation.name }}</strong><small>{{ trial.organisation.organisation_id }} · {{ trial.ends_at|localtime|date:"g:i A" }}</small></span>
+                    <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">chevron_right</span>
+                </a>
+                {% empty %}<p class="mc-empty">No trials end this week.</p>{% endfor %}
+            </section>
+            <section class="mc-card mc-side">
+                <div class="vb-flex mc-heading"><h2 id="plan-deadlines">Plan deadlines</h2><small>Next 7 days</small></div>
+                {% for plan in platform_overview.plans %}
+                <a class="mc-id" href="{% url 'admin:minty_record' plan.organisation_id 'plans' plan.pk %}">
+                    <time datetime="{{ plan.ends_at|date:'c' }}">{{ plan.ends_at|localtime|date:"d" }}<span>{{ plan.ends_at|localtime|date:"M" }}</span></time>
+                    <span class="vb-platform-business"><strong>{{ plan.organisation.name }}</strong><small>{{ plan.license.plan_name|default:plan.organisation.organisation_id }} · {{ plan.ends_at|localtime|date:"g:i A" }}</small></span>
+                    <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">chevron_right</span>
+                </a>
+                {% empty %}<p class="mc-empty">No plans end this week.</p>{% endfor %}
+                {% with deadlines=platform_overview.plans %}
+                {% if deadlines.has_other_pages %}
+                <nav class="vb-flex vb-pager" aria-label="Plan deadlines">
+                    {% if deadlines.has_previous %}<a class="vb-text" href="{% querystring plan_page=deadlines.previous_page_number %}#plan-deadlines">Previous</a>{% endif %}
+                    <small>{{ deadlines.number }} of {{ deadlines.paginator.num_pages }}</small>
+                    {% if deadlines.has_next %}<a class="vb-text" href="{% querystring plan_page=deadlines.next_page_number %}#plan-deadlines">Next</a>{% endif %}
+                </nav>
+                {% endif %}
+                {% endwith %}
+            </section>
+            <section class="mc-card mc-side">
+                <div class="vb-flex mc-heading"><h2>Recent enquiries</h2><a class="vb-text" href="{% url 'admin:main_hotleadmaster_changelist' %}">View all</a></div>
+                {% for lead in platform_overview.recent_hot_leads %}
+                <a class="mc-id" href="{% url 'admin:main_hotleadmaster_change' lead.pk %}">
+                    <span class="mc-avatar" aria-hidden="true">{{ lead.name|slice:":1"|upper }}</span>
+                    <span class="vb-platform-business"><strong>{{ lead.name }}</strong><small>{{ lead.get_subject_display }} · {{ lead.get_status_display }}</small></span>
+                    <small>{{ lead.created_at|localtime|date:"j M" }}</small>
+                </a>
+                {% empty %}<p class="mc-empty">New enquiries will appear here.</p>{% endfor %}
+            </section>
+        </div>
+    </div>
+</main>
+{% else %}{{ block.super }}{% endif %}
 {% endblock %}

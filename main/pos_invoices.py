@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_http_methods
+from . import pos_activity as activity
 from .access_control import workspace_required
 from .models import (InvoiceMaster, InvoiceSequenceMaster, OrderMaster, ReceiptDispatch,
                      OrganisationPaymentTypeMaster, OrganisationPrintSettingsMaster, OutletPrintSettingsMaster)
@@ -134,7 +135,10 @@ def issue_invoice(order, *, local_confirmed=False, lines=None, payments=None, lo
     number=f'{"G" if local else "N"}{short}-{seq.last_number:04d}'
     seq.save(update_fields=['last_number'])
     data.update(reverse_charge=False if local else None,document_type='Tax invoice' if local else 'Sales receipt',place_of_supply=order.seller_snapshot.get('state_name','') if local else '',financial_year=year)
-    return InvoiceMaster.objects.create(order=order,sequence=seq,number=number,snapshot=data)
+    invoice = InvoiceMaster.objects.create(order=order,sequence=seq,number=number,snapshot=data)
+    if not locked_order:
+        activity.invoice_event(order, None, invoice).save(force_insert=True)
+    return invoice
 
 
 from .services.order_numbering import display_number
@@ -190,6 +194,7 @@ def printer_test(request):
     })
 
 
+@transaction.atomic
 def report_receipt_dispatch(request, invoice):
     """Record the requesting user's outcome for a previously authorized print."""
     if invoice is None:
@@ -205,7 +210,11 @@ def report_receipt_dispatch(request, invoice):
     updated = query.filter(state=ReceiptDispatch.State.AUTHORIZED).update(
         state=state, updated_at=timezone.now(),
     )
-    if not updated and not query.filter(state=state).exists():
+    if updated:
+        dispatch = query.get()
+        activity.receipt_event(invoice.order, request.user, invoice, dispatch, state,
+                               dispatch.updated_at).save(force_insert=True)
+    elif not query.filter(state=state).exists():
         raise Http404("Dispatch unavailable.")
     return JsonResponse({"ok": True})
 
@@ -225,6 +234,9 @@ def authorize_receipt_dispatch(invoice, actor, settings, *, automatic=False, blu
         dispatch = ReceiptDispatch.objects.create(
             invoice=locked, actor=actor, channel="bluetooth" if bluetooth else "browser",
         )
+        kind = activity.Kind.REPRINT if duplicate else activity.Kind.PRINT
+        activity.receipt_event(invoice.order, actor, locked, dispatch, kind,
+                               dispatch.created_at).save(force_insert=True)
         return locked, duplicate, dispatch
 
 
@@ -250,6 +262,8 @@ def receipt_page(request, order_id):
         ticket = order.kitchen_tickets.filter(pk=int(token)).first() if settings['auto_print_kot'] else None
         if not ticket:
             raise Http404
+        activity.event(order, request.user, activity.Kind.KOT_VIEW,
+                       details={"ticket": ticket.number}).save(force_insert=True)
         return render(request, 'main/kot_print.html', {
             'ticket': ticket, 'number': display_number(order), 'settings': settings,
             'embedded': request.GET.get('embedded') == '1',
@@ -258,6 +272,8 @@ def receipt_page(request, order_id):
     if not order:
         raise Http404('Sale unavailable.')
     invoice = InvoiceMaster.objects.filter(order=order).first()
+    if invoice is not None:
+        invoice.order = order  # Reuse the authorised order when recording a dispatch.
     if request.method == "POST" and request.POST.get("dispatch"):
         return report_receipt_dispatch(request, invoice)
     settings = print_settings(order)
@@ -285,6 +301,9 @@ def receipt_page(request, order_id):
             # Historical orders have no invoice print ledger.
             printing = settings['allow_reprint'] and not automatic
             blocked = not printing
+            if printing:
+                activity.event(order, request.user, activity.Kind.REPRINT,
+                               details={"legacy": True}).save(force_insert=True)
     if bluetooth:
         if blocked:
             return JsonResponse({'error': 'This print request was skipped. It may already have been sent, or outlet rules prevent it.'}, status=409)

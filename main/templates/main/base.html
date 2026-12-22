@@ -1,5 +1,8 @@
 {% include 'main/header.html' %}
-<div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index:1090">
+<div id="toastContainer" class="toast-container" aria-label="Workspace messages">
+    {% for message in messages %}
+    <div data-minty-flash="{{ message.level_tag }}">{{ message|force_escape }}</div>
+    {% endfor %}
 </div>
 <div class="modal fade" id="actionModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
@@ -30,6 +33,23 @@
     </div>
 </div>
 
+{% if workspace_membership %}
+<dialog id="planUpgrade" class="mint-upgrade" aria-labelledby="planUpgradeTitle" aria-describedby="planUpgradeCopy">
+    <form method="dialog">
+        <div class="d-flex align-items-center justify-content-between">
+            <span class="mint-upgrade-icon"><i class="bi bi-lock-fill" aria-hidden="true"></i></span>
+            <button type="submit" class="btn-close" aria-label="Close" autofocus></button>
+        </div>
+        <p class="eyebrow mt-3 mb-1">{{ workspace_organisation.name }} · {{ plan_name }}</p>
+        <h2 id="planUpgradeTitle">Upgrade your plan</h2>
+        <p id="planUpgradeCopy">Contact Minty Administration for access.</p>
+        <div class="d-flex flex-wrap justify-content-end gap-2">
+            <button type="submit" class="btn btn-light-soft">Go back</button>
+            <a class="btn btn-primary-soft" href="{% url 'contact' %}" target="_blank" rel="noopener">Contact Minty <i class="bi bi-arrow-up-right"></i></a>
+        </div>
+    </form>
+</dialog>
+{% endif %}
 {% block content %}
     
 {% endblock content %}

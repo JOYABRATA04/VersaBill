@@ -4,6 +4,67 @@
 (() => {
   'use strict';
 
+  // Only the subscription form loads this script with the admin marker.
+  if (document.currentScript?.hasAttribute('data-minty-plan')) {
+    const plan = document.getElementById('id_plan');
+    const start = document.getElementById('id_starts_at');
+    const end = document.getElementById('id_ends_at');
+    if (!plan || !start || !end || plan.disabled) return;
+    const original = end.value;
+    const preview = () => {
+      const days = Number(plan.selectedOptions[0]?.dataset.days);
+      end.readOnly = Boolean(plan.value);
+      if (!plan.value) {
+        end.value = original;
+        return;
+      }
+      // A datetime-local value describes Minty wall time. Never convert it
+      // through the browser's time zone or its daylight-saving rules.
+      if (plan.value === end.dataset.plan && start.valueAsNumber === Date.parse(end.dataset.start + 'Z')) {
+        end.value = original;
+        return;
+      }
+      const until = new Date(start.valueAsNumber + days * 86400000);
+      end.value = days > 0 && until.getUTCFullYear() <= 9999 ? until.toISOString().slice(0, 19) : '';
+    };
+    plan.addEventListener('change', preview);
+    start.addEventListener('input', preview);
+    start.addEventListener('change', preview);
+    preview();
+    return;
+  }
+
+  const upgrade = document.getElementById('planUpgrade');
+  if (upgrade) {
+    const names = {kitchen: 'Kitchen and KOT', tables: 'Tables and dine-in', inventory: 'Inventory management',
+      roles: 'Role management', reports: 'Reports', max_outlets: 'Additional outlets',
+      daily_users: 'Daily user limit', daily_orders: 'Daily order limit'};
+    const openUpgrade = (key, message) => {
+      if (!Object.hasOwn(names, key) || upgrade.open) return;
+      upgrade.querySelector('h2').textContent = names[key];
+      upgrade.querySelector('#planUpgradeCopy').textContent = message ||
+        'Upgrade your plan or contact Minty Administration to enable this feature.';
+      const parent = document.querySelector('.modal.show, dialog[open]');
+      if (parent) {
+        parent.append(upgrade);
+        upgrade.addEventListener('close', () => document.body.append(upgrade), {once: true});
+      }
+      upgrade.showModal();
+    };
+    const guard = event => {
+      const control = event.target.closest('[data-plan-lock]');
+      if (!control) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openUpgrade(control.dataset.planLock);
+    };
+    document.addEventListener('click', guard, true);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') guard(event);
+    }, true);
+    document.addEventListener('minty:plan-lock', event => openUpgrade(event.detail.plan_lock, event.detail.error));
+  }
+
   function showChromeWarning() {
     if (window.self !== window.top) return;
     const ua = navigator.userAgent;
@@ -139,63 +200,46 @@
   const app = window.VersaBill = window.VersaBill || {};
   app.money = money;
 
-  // Toasts are created on demand and share one container across the template.
+  // Keep confirmations above the page and modal stacking contexts.
+  const toastHost = $('#toastContainer');
+  if (toastHost) document.body.append(toastHost);
+  const icons = {success:'check-circle-fill', warning:'exclamation-triangle-fill',
+    danger:'exclamation-circle-fill', info:'info-circle-fill'};
   app.toast = (message, tone = 'success') => {
-  const host = $('#toastContainer');
-  if (!host) return;
-
-  const icon = tone === 'danger'
-    ? 'exclamation-circle'
-    : tone === 'warning'
-      ? 'exclamation-triangle'
-      : 'check-circle';
-
-  const toast = document.createElement('div');
-  toast.className = 'toast align-items-center border-0 text-bg-light shadow-sm';
-  toast.setAttribute('role', 'status');
-
-  const wrapper = document.createElement('div');
-  wrapper.className = 'd-flex';
-
-  const body = document.createElement('div');
-  body.className = 'toast-body';
-
-  const iconElement = document.createElement('i');
-  iconElement.className = `bi bi-${icon} me-2 ${
-    tone === 'danger' || tone === 'warning'
-      ? 'text-danger'
-      : 'text-success'
-  }`;
-
-  const messageText = document.createElement('span');
-  messageText.textContent = String(message);
-
-  const closeButton = document.createElement('button');
-  closeButton.type = 'button';
-  closeButton.className = 'btn-close me-2 m-auto';
-  closeButton.setAttribute('data-bs-dismiss', 'toast');
-  closeButton.setAttribute('aria-label', 'Close');
-
-  body.append(iconElement, messageText);
-  wrapper.append(body, closeButton);
-  toast.appendChild(wrapper);
-  host.appendChild(toast);
-
-  if (window.bootstrap?.Toast) {
-    const instance = new bootstrap.Toast(toast, { delay: 2800 });
-
-    toast.addEventListener(
-      'hidden.bs.toast',
-      () => toast.remove(),
-      { once: true }
-    );
-
-    instance.show();
-  } else {
-    toast.classList.add('show');
-    window.setTimeout(() => toast.remove(), 2800);
-  }
+    if (!toastHost || !message) return;
+    if (tone === 'error') tone = 'danger';
+    if (!Object.hasOwn(icons, tone)) tone = 'info';
+    const toast = document.createElement('div');
+    toast.className = 'mint-toast mint-' + tone;
+    toast.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
+    const icon = document.createElement('i');
+    icon.className = 'bi bi-' + icons[tone];
+    icon.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    text.textContent = message;
+    const close = document.createElement('button');
+    close.className = 'btn-close';
+    close.type = 'button';
+    close.ariaLabel = 'Dismiss message';
+    toast.append(icon, text, close);
+    toastHost.append(toast);
+    const cards = $$('.mint-toast', toastHost);
+    if (cards.length > 3) cards[0].remove();
+    let timer;
+    const pause = () => clearTimeout(timer);
+    const start = () => {
+      pause();
+      timer = setTimeout(() => toast.remove(), tone === 'success' ? 4000 : 7000);
+    };
+    close.onclick = () => { pause(); toast.remove(); };
+    toast.onmouseenter = toast.onfocusin = pause;
+    toast.onmouseleave = toast.onfocusout = start;
+    start();
   };
+  $$('[data-minty-flash]').forEach(node => {
+    app.toast(node.textContent.trim(), node.dataset.mintyFlash);
+    node.remove();
+  });
 
   // Mobile sidebar and scrim.
   const sidebar = $('#appSidebar');
@@ -223,6 +267,217 @@
 
   // Workspace actions are server-backed, not demo controls.
   const csrfToken = () => document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '';
+
+  const inbox = $('#workspaceNotificationPanel[data-feed]');
+  const bell = $('.notification-btn');
+  let connected = false;
+  if (inbox && bell) {
+    const body = $('[data-feed-body]', inbox);
+    const status = $('[data-feed-status]', inbox);
+    const read = $('[data-feed-read]', inbox);
+    const ping = $('.notification-ping', bell);
+    const storageKey = 'minty.bell.' + inbox.dataset.scope;
+    const start = Number(inbox.dataset.start);
+    let revision = Number(inbox.dataset.seen);
+    let boardRevision = start;
+    let cursor, lastHtml, timer, busy = false, dirty = false, opened = false, stopped = false;
+    const notify = unread => {
+      ping.hidden = !unread;
+      bell.ariaLabel = unread ? 'Workspace notifications, unread updates' : 'Workspace notifications';
+    };
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey));
+      if (saved?.at > revision && saved.at <= start) {
+        revision = saved.at;
+        notify(saved.unread);
+      }
+    } catch { /* Storage is optional. */ }
+
+    function changed() {
+      dirty = true;
+      cursor = null;
+      read.disabled = true;
+      if (document.hidden || busy || stopped || timer) return;
+      timer = setTimeout(() => { timer = null; refresh(); }, 100);
+    }
+
+    async function refresh(mark = false) {
+      if (document.hidden || stopped || busy) return;
+      clearTimeout(timer);
+      timer = null;
+      busy = true;
+      dirty = false;
+      const full = opened;
+      const version = revision;
+      read.disabled = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const options = {cache:'no-store', credentials:'same-origin', redirect:'error',
+          signal:controller.signal, headers:{Accept:'application/json'}};
+        if (mark) {
+          options.method = 'POST';
+          options.headers['X-CSRFToken'] = csrfToken() || $('[name=csrfmiddlewaretoken]')?.value;
+          options.body = new URLSearchParams({cursor});
+        }
+        const response = await fetch(inbox.dataset.feed + (full ? '&open=1' : ''), options);
+        if (!response.ok) {
+          stopped = [401,402,403,409].includes(response.status);
+          if (stopped) {
+            transport?.abort();
+            notify(false);
+            body.replaceChildren();
+          }
+          throw new Error();
+        }
+        const data = await response.json();
+        const unread = !mark && data.unread;
+        notify(unread);
+        try { sessionStorage.setItem(storageKey, JSON.stringify({at:version, unread})); } catch {}
+        if (mark) {
+          $$('.notification-item.unread', body).forEach(node => node.classList.remove('unread'));
+          lastHtml = null;
+        } else if (full) {
+          if (!dirty) cursor = data.cursor;
+          if (lastHtml !== data.html) {
+            lastHtml = data.html;
+            body.innerHTML = lastHtml;
+          }
+          read.disabled = dirty || !unread;
+        }
+        status.textContent = unread ? 'New updates' : 'Up to date';
+      } catch {
+        cursor = null;
+        status.textContent = stopped ? 'Reload to update your workspace.' : 'Reopen notifications to try again.';
+        if (mark) app.toast('Unable to mark notifications as read.', 'warning');
+      } finally {
+        clearTimeout(timeout);
+        busy = false;
+        if (dirty || (opened && !full)) changed();
+      }
+    }
+    inbox.addEventListener('show.bs.offcanvas', () => {
+      opened = true;
+      if (stopped || busy || (connected && cursor && !dirty)) return;
+      status.textContent = 'Checking for updates…';
+      refresh();
+    });
+    inbox.addEventListener('hidden.bs.offcanvas', () => { opened = false; });
+    read.addEventListener('click', () => { if (cursor) refresh(true); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && dirty) changed();
+    });
+    for (const deadline of inbox.dataset.deadlines.split(',').filter(Boolean)) {
+      setTimeout(changed, Math.max(0, Number(deadline) - Date.now() + 500));
+    }
+
+    // One stream per workspace page. Reconnection only checks event revisions.
+    let transport, reconnect, delay = 1000, suspended = false;
+    function receive(line) {
+      const event = /^data: ([knqr]) (\d+)$/.exec(line);
+      if (!event) return;
+      const kind = event[1], stamp = Number(event[2]);
+      if ((kind === 'k' || kind === 'q') && stamp > boardRevision) {
+        boardRevision = stamp;
+        document.dispatchEvent(new Event('minty:kitchen'));
+      }
+      if (kind !== 'q' && stamp > revision) {
+        revision = stamp;
+        if (kind !== 'r' || (!busy && !ping.hidden)) changed();
+      }
+    }
+    function state(value) {
+      connected = value;
+      document.dispatchEvent(new Event('minty:connection'));
+    }
+    async function connect() {
+      clearTimeout(reconnect);
+      if (suspended || transport || stopped || document.hidden || !navigator.onLine) return;
+      const controller = transport = new AbortController();
+      try {
+        const response = await fetch('/main/live/', {
+          headers:{'X-Minty-Live':inbox.dataset.live}, cache:'no-store',
+          credentials:'same-origin', redirect:'error', signal:controller.signal
+        });
+        if ([401,403,404].includes(response.status)) {
+          status.textContent = 'Reload this page to resume live updates.';
+          suspended = true;
+          return;
+        }
+        if (!response.ok || !response.headers.get('Content-Type')?.startsWith('text/event-stream')) throw new Error();
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          if (!connected) state(true);
+          else delay = 1000;
+          const lines = (buffer + decoder.decode(value, {stream:true})).split('\n');
+          buffer = lines.pop();
+          for (const line of lines) receive(line);
+        }
+      } catch { /* A dropped transport never starts a data polling loop. */ }
+      finally {
+        controller.abort();
+        transport = null;
+        state(false);
+        if (!suspended && !stopped && !document.hidden && navigator.onLine) {
+          reconnect = setTimeout(connect, delay + Math.random() * 500);
+          delay = Math.min(60000, delay * 2);
+        }
+      }
+    }
+    if (inbox.dataset.live) {
+      window.addEventListener('online', connect);
+      window.addEventListener('pagehide', () => { suspended = true; transport?.abort(); });
+      window.addEventListener('pageshow', e => { if (e.persisted) { suspended = false; connect(); } });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && !transport) connect(); });
+      connect();
+    }
+  }
+
+  const invite = $('#createUserForm');
+  if (invite) {
+    const email = $('#staffEmail', invite);
+    const feedback = $('#staffInviteError', invite);
+    const submit = $('#createUserSubmit', invite);
+    const clearError = () => {
+      email.classList.remove('is-invalid');
+      email.removeAttribute('aria-invalid');
+      feedback.textContent = '';
+    };
+    email.addEventListener('input', clearError);
+    invite.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      clearError();
+      const fields = new FormData(invite);
+      const payload = {email:fields.get('email'), full_name:fields.get('full_name'),
+        role_id:fields.get('role_id'), outlet_ids:fields.getAll('outlet_ids')};
+      if (!payload.outlet_ids.length) return app.toast('Select at least one outlet.', 'warning');
+      submit.disabled = true;
+      try {
+        const response = await window.versabillVerification.retry(() => fetch(invite.action, {
+          method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json',
+            'X-CSRFToken':csrfToken() || fields.get('csrfmiddlewaretoken')},
+          body:JSON.stringify(payload)
+        }));
+        const result = await response.json();
+        if (response.ok && result.ok) { window.location.reload(); return; }
+        if (result.field === 'email') {
+          feedback.textContent = result.error;
+          email.classList.add('is-invalid');
+          email.setAttribute('aria-invalid', 'true');
+          email.focus();
+        } else app.toast(result.error || 'Unable to invite this member.', 'warning');
+      } catch {
+        app.toast('Invitation could not be confirmed. Check Users before retrying.', 'warning');
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
   
   $$('[data-copy-value]').forEach(button => button.addEventListener('click', async () => {
     const value = button.dataset.copyValue;
@@ -579,7 +834,7 @@
     let queue = $('[data-kitchen-queue]', kitchen);
     let newest = BigInt(queue.dataset.latestTicket);
     let timer, pending, audio;
-    let failures = 0;
+    let dirty = false;
     let submitting = false;
     let muted = false;
 
@@ -653,12 +908,18 @@
       }
     }
 
-    function schedule() {
-      clearTimeout(timer);
-      if (document.hidden || pending || submitting) return;
-      const delay = Math.min(60000, 5000 * 2 ** failures);
-      timer = setTimeout(() => refreshQueue(), delay + Math.random() * 500);
+    function changed() {
+      dirty = true;
+      if (document.hidden || pending || submitting || timer) return;
+      timer = setTimeout(() => { timer = null; refreshQueue(); }, 120);
     }
+    document.addEventListener('minty:kitchen', changed);
+    const offline = 'Live updates paused. Use Refresh to check tickets.';
+    document.addEventListener('minty:connection', () => {
+      if (!connected) announce(offline);
+      else if (feedback.textContent === offline) announce();
+    });
+    if (!inbox?.dataset.live) announce(offline);
 
     function showQueue(next, navigating) {
       const focused = document.activeElement;
@@ -682,9 +943,10 @@
       if (!navigating && Math.abs(window.scrollY - y) > 1) window.scrollTo({top:y, behavior:'instant'});
     }
 
-    // Only one queue read may update the page. A staff action supersedes any poll.
+    // Only one queue read may update the page. A staff action supersedes an in-flight read.
     function cancelRead() {
       clearTimeout(timer);
+      timer = null;
       pending?.abort();
       pending = null;
     }
@@ -692,6 +954,7 @@
     async function refreshQueue(destination, message = '') {
       if (document.hidden || submitting) return;
       cancelRead();
+      dirty = false;
       const controller = new AbortController();
       pending = controller;
       const timeout = setTimeout(() => controller.abort(), 10000);
@@ -709,7 +972,7 @@
           const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
           const next = $('[data-kitchen-queue]', doc);
           if (!next || next.dataset.outlet !== queue.dataset.outlet) throw new Error('Outlet changed.');
-          if (pending !== controller || document.hidden) return;
+          if (pending !== controller) return;
           const latest = BigInt(next.dataset.latestTicket);
           showQueue(next, Boolean(destination));
           // Compare identities, not counts. Serving the newest KOT must never reset this mark.
@@ -724,17 +987,15 @@
           }
         }
         if (pending !== controller) return;
-        failures = 0;
-        announce(message);
+        announce(message || (connected ? description : offline));
       } catch {
         if (pending !== controller) return;
-        failures = Math.min(4, failures + 1);
-        announce('Could not refresh the queue. Retrying automatically.');
+        announce('Could not load tickets. Use Refresh to try again.');
       } finally {
         clearTimeout(timeout);
         if (pending === controller) {
           pending = null;
-          schedule();
+          if (dirty) changed();
         }
       }
     }
@@ -746,8 +1007,7 @@
       refreshQueue(link === refresh ? undefined : link.href);
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) cancelRead();
-      else refreshQueue();
+      if (!document.hidden && dirty) changed();
     });
 
     kitchen.addEventListener('submit', async event => {
@@ -761,24 +1021,30 @@
       button.disabled = true;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
-      let message;
+      let message, advanced = false;
       try {
         const response = await fetch(form.action, {
           method: 'POST', body: new FormData(form), headers: {Accept:'application/json'},
           redirect: 'error', signal: controller.signal,
         });
         if (!response.ok && response.status !== 409) throw new Error('Update failed.');
-        message = response.ok ? 'Ticket updated.' : 'This ticket has already moved.';
+        advanced = response.ok;
+        message = advanced ? 'Ticket updated.' : 'This ticket has already moved.';
       } catch {
         message = 'Update could not be confirmed. Check the ticket before retrying.';
       } finally {
         clearTimeout(timeout);
         submitting = false;
       }
-      await refreshQueue(undefined, message);
+      if (!connected || !advanced) {
+        if (document.hidden) changed();
+        else await refreshQueue(undefined, message);
+      } else {
+        announce(message);
+        if (dirty) changed();
+      }
       button.disabled = false;
     });
 
-    schedule();
   }
 })();

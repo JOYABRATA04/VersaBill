@@ -1,4 +1,4 @@
-from . import customer_management
+from . import customer_management, workspace
 from . import dashboard_reporting
 from . import pos_drafts, pos_checkout, pos_invoices
 
@@ -255,6 +255,7 @@ urlpatterns = [
 
     path("delivery/", views.delivery, name="delivery"),
 
+    path("notifications/feed/", workspace.notification_feed, name="notification_feed"),
     path(
         "notifications/",
         views.notifications,

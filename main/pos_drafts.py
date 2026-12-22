@@ -13,8 +13,9 @@ from django.http import JsonResponse
 from django.db.models import Exists, OuterRef, Q
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
+from . import pos_activity as activity
 from .timing import measure_billing_transaction
-from .access_control import has_permission, workspace_required
+from .access_control import PlanLimit, has_permission, plan_denied, workspace_required
 from .models import CustomerMaster, OrderMaster, OrderItemMaster, OutletMaster, KitchenTicketMaster
 from .services.order_numbering import assign_number, display_number
 from .services.restaurant import assign_table, validate_sent, send_delta, enabled, sent_quantities
@@ -78,6 +79,8 @@ def endpoint(method):
                 if str(data.get('outlet_id', '')) != str(request.workspace_outlet.pk):
                     return JsonResponse({'ok':False,'error':'Outlet changed. Reload POS.'}, status=409)
                 return fn(request, data)
+            except PlanLimit as exc:
+                return plan_denied(request, exc.args[0])
             except ValidationError as exc:
                 return JsonResponse({'ok':False,'error':'; '.join(exc.messages)}, status=400)
             except (ValueError, TypeError, OverflowError, OutletMaster.DoesNotExist):
@@ -174,7 +177,9 @@ def save_draft(request, data):
     if not isinstance(send_to_kitchen, bool):
         raise ValidationError('Invalid kitchen request.')
     # Only an explicit send may create an unpaid ticket, including for Walk-in.
-    if send_to_kitchen and not enabled(org):
+    if send_to_kitchen and not request.workspace_license.kitchen:
+        raise PlanLimit("kitchen")
+    if send_to_kitchen and not enabled(org) and request.workspace_subscription.status != "trial":
         raise ValidationError('Kitchen ordering unavailable.')
     customer_id = text(data,'customer_id',20)
     customer = None
@@ -186,6 +191,8 @@ def save_draft(request, data):
             raise ValidationError('Customer unavailable.')
     code = text(data,'code',24).upper()
     mode = text(data,'mode',16)
+    if (MODES.get(mode, mode) == "dine_in" or data.get("table_id")) and not request.workspace_license.tables:
+        raise PlanLimit("tables")
     note = text(data,'note',2000)
     address = text(data,'address',2000)
     # Drafts are quoted afresh, not trusted client monetary values.
@@ -201,6 +208,7 @@ def save_draft(request, data):
             order = OrderMaster(public_id=public_id,organisation=org,outlet=outlet,created_by=request.user)
         elif version(order)!=expected:
             return JsonResponse({'ok':False,'error':'Draft changed in another tab. Recover the latest version.'},status=409)
+        previous_status = order.status if order.pk else None
         previous_table_id = order.dining_table_id
         assign_table(order, data, result['mode'])
         lines = result['lines']
@@ -251,6 +259,15 @@ def save_draft(request, data):
         ticket = send_delta(order, lines, sent=sent) if send_to_kitchen else None
         if ticket is not None and not order_changed:
             order.save(update_fields=['updated_at'])
+        if order_changed:
+            changes = set(changed_fields)
+            if order.dining_table_id != previous_table_id:
+                changes.add("table")
+            if lines_changed:
+                changes.add("items")
+            activity.saved(order, request.user, previous_status, changes, lines, lines_changed, ticket, sent)
+        elif ticket:
+            activity.sent_event(order, request.user, ticket, lines, sent).save(force_insert=True)
     job = {}
     if ticket:
         from .pos_invoices import kitchen_print_job, print_settings
@@ -276,26 +293,35 @@ def drafts(request,data):
 
 @never_cache
 @endpoint(require_GET)
-@transaction.atomic
 def recover(request,data):
-    order=order_scope(request).select_for_update().filter(public_id=uuid.UUID(text(data,'id',36))).first()
-    if not order:
-        return JsonResponse({'ok':False,'error':'Draft not found.'},status=404)
-    lines=list(order.lines.all())
-    sent = sent_quantities(order)
-    available={i.pk:i for i in catalogue(request.workspace_organisation,request.workspace_outlet).filter(pk__in=[l.item_id for l in lines])}
-    items = [{
-        "id": str(line.item_id), "name": line.item_name, "price": str(line.unit_price),
-        "unit": line.stock_unit, "qty": str(line.quantity), "sent": str(sent.get(line.item_id, 0)),
-        "image": available[line.item_id].image_url if line.item_id in available else "",
-        "available": line.item_id in available,
-    } for line in lines]
-    return JsonResponse({'ok':True,'order':{'id':str(order.public_id),'order_number':display_number(order),'version':version(order),'status':order.status,'mode':order.mode,'table_id':order.dining_table_id,'customer':customer_data(order.customer) if order.customer and order.customer.is_active else None,'customer_unavailable':bool(order.customer and not order.customer.is_active),'code':order.coupon_code,'note':order.note,'address':order.delivery_address,'items':items}})
+    with transaction.atomic():
+        order=order_scope(request).select_for_update().filter(public_id=uuid.UUID(text(data,'id',36))).first()
+        if not order:
+            return JsonResponse({'ok':False,'error':'Draft not found.'},status=404)
+        lines=list(order.lines.all())
+        sent = sent_quantities(order)
+        available={i.pk:i for i in catalogue(request.workspace_organisation,request.workspace_outlet).filter(pk__in=[l.item_id for l in lines])}
+        items = [{
+            "id": str(line.item_id), "name": line.item_name, "price": str(line.unit_price),
+            "unit": line.stock_unit, "qty": str(line.quantity), "sent": str(sent.get(line.item_id, 0)),
+            "image": available[line.item_id].image_url if line.item_id in available else "",
+            "available": line.item_id in available,
+        } for line in lines]
+        entry = activity.event(order, request.user, activity.Kind.RECOVERED)
+        response = JsonResponse({'ok':True,'order':{'id':str(order.public_id),'order_number':display_number(order),'version':version(order),'status':order.status,'mode':order.mode,'table_id':order.dining_table_id,'customer':customer_data(order.customer) if order.customer and order.customer.is_active else None,'customer_unavailable':bool(order.customer and not order.customer.is_active),'code':order.coupon_code,'note':order.note,'address':order.delivery_address,'items':items}})
+    # Release the read lock before the journal INSERT takes an outlet FK
+    # lock. Checkout acquires the same locks in outlet-first order.
+    entry.save(force_insert=True)
+    return response
 
 
 @endpoint(require_POST)
 def cancel_draft(request,data):
     with transaction.atomic():
+        # Follow checkout lock ordering before journalling the cancellation.
+        OutletMaster.objects.select_for_update().only("pk").get(
+            pk=request.workspace_outlet.pk, organisation=request.workspace_organisation,
+        )
         candidates = order_scope(request)
         if data.get('empty_bill') is True:
             candidates = candidates.filter(created_by=request.user, status=OrderMaster.Status.DRAFT)
@@ -306,4 +332,6 @@ def cancel_draft(request,data):
             raise ValidationError('Cannot cancel a sent kitchen order; manager reconciliation required.')
         order.status=OrderMaster.Status.CANCELLED
         order.save(update_fields=['status','updated_at'])
+        activity.event(order, request.user, activity.Kind.CANCELLED, key=f"cancel:{order.pk}",
+                       details={"empty_bill": data.get("empty_bill") is True}).save(force_insert=True)
     return JsonResponse({'ok':True})

@@ -1,5 +1,7 @@
 {% load static %}
-<div class="offcanvas offcanvas-end notification-panel" id="workspaceNotificationPanel" tabindex="-1" aria-labelledby="workspaceNotificationPanelLabel">
+<div class="offcanvas offcanvas-end notification-panel" id="workspaceNotificationPanel" data-live="{{ workspace_live }}" data-start="{{ workspace_start }}" data-seen="{{ workspace_seen }}"
+    data-deadlines="{{ workspace_deadlines }}" data-scope="{{ workspace_membership.pk }}-{{ workspace_selected_outlet.pk|default:0 }}-{{ workspace_organisation_scope|yesno:'all,one' }}"
+    data-feed="{% url 'main:notification_feed' %}?member={{ workspace_membership.pk }}" tabindex="-1" aria-labelledby="workspaceNotificationPanelLabel">
     <div class="offcanvas-header">
         <div>
             <div class="eyebrow">{{ workspace_organisation.name|default:'YOUR WORKSPACE' }}</div>
@@ -7,19 +9,25 @@
         </div>
         <button class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>
-    <div class="offcanvas-body">
+    <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+        <span role="status" class="small text-muted" data-feed-status></span>
+        <button type="button" class="btn btn-light-soft" data-feed-read disabled>Mark all as read</button>
+    </div>
+    <div class="offcanvas-body" data-feed-body>
+        {% partialdef inbox %}
         {% for notification in workspace_notifications %}
-        <div class="notification-item{% if not notification.read_at %} unread{% endif %}">
+        <div class="notification-item{% if notification.unread %} unread{% endif %}">
             <span class="notification-symbol {% if notification.kind == 'warning' %}amber{% elif notification.kind == 'success' %}mint{% else %}blue{% endif %}"><i class="bi {% if notification.kind == 'warning' %}bi-exclamation-triangle{% elif notification.kind == 'success' %}bi-check2-circle{% else %}bi-info-circle{% endif %}"></i></span>
             <div>
-                <b>{{ notification.title }}</b>
+                <b>{% if notification.link %}<a href="{{ notification.link }}">{{ notification.title }}</a>{% else %}{{ notification.title }}{% endif %}</b>
                 {% if notification.message %}<p>{{ notification.message }}</p>{% endif %}
-                <small>{{ notification.created_at|timesince }} ago</small>
+                <small>{% if notification.recent %}Just now{% else %}{{ notification.created_at|timesince }} ago{% endif %}</small>
             </div>
         </div>
         {% empty %}
         <div class="notification-empty"><i class="bi bi-bell-slash"></i><b>You’re all caught up</b><span>New workspace activity will appear here.</span></div>
         {% endfor %}
+        {% endpartialdef %}
     </div>
 </div>
 

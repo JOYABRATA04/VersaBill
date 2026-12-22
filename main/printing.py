@@ -481,6 +481,8 @@ def print_settings_page(request):
                 )
 
             cleaned = parse_print_settings(request.POST)
+            if not request.workspace_license.kitchen:
+                cleaned.pop("auto_print_kot", None)
 
             uploaded_logo = request.FILES.get("logo")
             remove_logo = request.POST.get("remove_logo") == "true"

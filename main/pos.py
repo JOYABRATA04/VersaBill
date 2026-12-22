@@ -11,7 +11,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.cache import never_cache
-from .access_control import workspace_required
+from .access_control import order_limit_reached, plan_denied, workspace_required
 from .models import MenuCategoryMaster, OrganisationPaymentTypeMaster, MenuItemMaster, InventoryStockBalanceMaster
 from .services.restaurant import enabled as restaurant_enabled, uses_dining_tables
 from .services.stock import check_stock
@@ -31,7 +31,7 @@ def pos_page(request):
         items__in=items).distinct()
     modes = allowed_modes(organisation, outlet)
     has_dine_in = 'dine_in' in modes
-    kitchen_enabled = restaurant_enabled(organisation)
+    kitchen_enabled = restaurant_enabled(organisation) or request.workspace_subscription.status == "trial"
     currency = currency_for(outlet)
     return render(request, 'main/pos.html', {
         'pos_uses_tables': has_dine_in and uses_dining_tables(organisation, outlet),
@@ -68,6 +68,10 @@ def quote(request):
         mode = data.get('mode', 'walk_in')
         if not isinstance(code, str) or len(code) > 24 or not isinstance(customer, str) or len(customer) > 40 or not isinstance(mode, str):
             raise ValidationError('Invalid coupon, customer or order mode.')
+        if MODES.get(mode, mode) == "dine_in" and not request.workspace_license.tables:
+            return plan_denied(request, "tables")
+        if data.get("items") and order_limit_reached(request):
+            return plan_denied(request, "daily_orders")
         code, customer = code.strip(), customer.strip()
         prepared = prepare_quote(organisation=request.workspace_organisation, outlet=outlet,
             entries=data.get('items', []), mode=MODES.get(mode, mode))

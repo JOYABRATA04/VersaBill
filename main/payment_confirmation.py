@@ -16,6 +16,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from . import pos_activity as activity
 from .audit import record_audit
 from .models import OrganisationPaymentTypeMaster, OutletMaster, PaymentConfirmation, PaymentRefund
 
@@ -99,13 +100,19 @@ def settlement_webhook(request, merchant):
     }
     if data["status"] == "refunded":
         return record_refund(merchant, reference.upper(), data["original_reference"].upper(), values)
+    return record_settlement(merchant, reference.upper(), values)
+
+
+@transaction.atomic
+def record_settlement(merchant, reference, values):
     confirmation, created = PaymentConfirmation.objects.get_or_create(
         merchant=merchant, reference=reference.upper(), defaults=values,
     )
     if any(getattr(confirmation, field) != value for field, value in values.items()):
         return JsonResponse({"error": "Conflicting settlement."}, status=409)
     if created:
-        record_audit("payment.provider_confirmed", organisation_id, None, confirmation.pk)
+        activity.provider_event(confirmation).save(force_insert=True)
+        record_audit("payment.provider_confirmed", confirmation.organisation_id, None, confirmation.pk)
     return JsonResponse({"ok": True}, status=201 if created else 200)
 
 
@@ -113,6 +120,12 @@ def settlement_webhook(request, merchant):
 def record_refund(merchant, reference, original_reference, values):
     amount = values["amount"]
     scope = {field: value for field, value in values.items() if field != "amount"}
+    # Checkout takes the outlet before the settlement. Keep that ordering
+    # when recording a refund and its outlet-linked journal entry.
+    if not OutletMaster.objects.select_for_update().filter(
+        pk=values["outlet_id"], organisation_id=values["organisation_id"],
+    ).exists():
+        return JsonResponse({"error": "Invalid settlement scope."}, status=400)
     confirmation = PaymentConfirmation.objects.select_for_update().filter(
         merchant=merchant, reference=original_reference, **scope,
     ).first()
@@ -134,5 +147,6 @@ def record_refund(merchant, reference, original_reference, values):
     if not created and (refund.confirmation_id != confirmation.pk or refund.amount != amount):
         return JsonResponse({"error": "Conflicting refund."}, status=409)
     if created:
+        activity.provider_event(confirmation, refund).save(force_insert=True)
         record_audit("payment.provider_refunded", confirmation.organisation_id, None, refund.pk)
     return JsonResponse({"ok": True}, status=201 if created else 200)

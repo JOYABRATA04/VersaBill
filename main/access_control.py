@@ -3,13 +3,16 @@ from functools import wraps
 
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import F
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.urls import reverse
 
 from .models import (
-    AuthenticatorDevice,
+    AuthenticatorDevice, LicenseMaster, LicenseUsage,
     OrganisationMembershipMaster,
     OutletMaster,
     SubscriptionMaster,
@@ -61,6 +64,97 @@ def _deny(request, message, status=403):
 # 1. ACTIVE ORGANISATION MEMBERSHIP
 # ---------------------------------------------------------
 
+# UI locks and server checks share these route names. Role checks always run first.
+PLAN_ROUTES = {
+    "kitchen": "kitchen", "restaurant_advance": "kitchen", "restaurant_kot_print": "kitchen",
+    "tables": "tables", "restaurant_table_save": "tables", "restaurant_table_picker": "tables",
+    "reservation": "tables", "inventory": "inventory", "inventory_action": "inventory",
+    "permissions": "roles", "create_role": "roles", "save_role_permissions": "roles",
+    "delete_role": "roles", "reports": "reports",
+}
+LIMIT_MESSAGES = {
+    "daily_users": "All daily user slots are in use. Slots reset at midnight IST.",
+    "daily_orders": "The daily order limit has been reached. It resets at midnight IST.",
+    "max_outlets": "The current or scheduled plan has no available outlet slots.",
+}
+
+
+class PlanLimit(Exception):
+    """Leave the checkout transaction before returning a quota denial."""
+
+
+def plan_denied(request, feature):
+    label = str(LicenseMaster._meta.get_field(feature).verbose_name)
+    message = LIMIT_MESSAGES.get(feature, f"{label} is not included in this plan.")
+    message += " Upgrade your plan or contact Minty Administration."
+    if _is_api_request(request):
+        return JsonResponse({"ok": False, "error": message, "plan_lock": feature}, status=402)
+    return render(request, "main/feature_unavailable.html",
+                  {"feature_name": label, "plan_message": message, "plan_lock": feature}, status=402)
+
+
+def outlet_limit_reached(organisation, *, lock=True):
+    # The activation form and outlet creators use the same parent lock.
+    if lock:
+        type(organisation).objects.select_for_update().only("pk").get(pk=organisation.pk)
+    limit = SubscriptionMaster.objects.filter(
+        organisation=organisation, status="active", ends_at__gt=timezone.now(), license__max_outlets__gt=0,
+    ).order_by("license__max_outlets").values_list("license__max_outlets", flat=True).first()
+    return bool(limit and organisation.outlets.filter(is_active=True).count() >= limit)
+
+
+def admit_daily_user(request, grant):
+    if not grant.daily_users:
+        return True
+    day = timezone.localdate()
+    user_id = request.user.pk
+    # Only cache a successful, append-only seat claim. The current license,
+    # validity, role and tenant are still read from the database every time.
+    claim = [grant.organisation_id, grant.pk, user_id, day.isoformat()]
+    if request.session.get("minty_daily_claim") == claim:
+        return True
+    # An idle tab must never reserve a seat after midnight or a plan change.
+    if getattr(request.resolver_match, "url_name", "") == "notification_feed":
+        return False
+    with transaction.atomic():
+        usage, _ = LicenseUsage.objects.select_for_update().get_or_create(
+            organisation_id=grant.organisation_id, day=day,
+        )
+        if user_id not in usage.users[:grant.daily_users]:
+            if len(usage.users) >= grant.daily_users:
+                return False
+            usage.users.append(user_id)
+            usage.save(update_fields=["users"])
+    request.session["minty_daily_claim"] = claim
+    request.plan_usage = usage
+    return True
+
+
+def order_limit_reached(request):
+    grant = request.workspace_license
+    if not grant.daily_orders:
+        return False
+    usage = getattr(request, "plan_usage", None)
+    if usage:
+        return usage.orders >= grant.daily_orders
+    return LicenseUsage.objects.filter(organisation_id=grant.organisation_id, day=timezone.localdate(),
+                                       orders__gte=grant.daily_orders).exists()
+
+
+def count_sale(request, completed_at):
+    # Called once per non-replayed sale, inside the payment/stock transaction.
+    grant = request.workspace_license
+    if not grant.is_valid:
+        raise ValidationError("Your subscription changed. Reload before accepting payment.")
+    if not grant.daily_orders:
+        return
+    scope = {"organisation_id": grant.organisation_id, "day": timezone.localdate(completed_at)}
+    if not grant.daily_users or scope["day"] != timezone.localdate():
+        LicenseUsage.objects.get_or_create(**scope)
+    if not LicenseUsage.objects.filter(**scope, orders__lt=grant.daily_orders).update(orders=F("orders") + 1):
+        raise PlanLimit("daily_orders")
+
+
 def get_active_membership(request):
     """
     Retrieve the current user's active membership.
@@ -111,8 +205,10 @@ def get_valid_subscription(organisation):
 
     now = timezone.now()
 
-    return (
-        SubscriptionMaster.objects.filter(
+    subscription = (
+        SubscriptionMaster.objects.select_related("license").defer(
+            "license__payment_reference", "license__confirmed_by", "license__amount_paid",
+        ).filter(
             organisation=organisation,
             status__in=[
                 SubscriptionMaster.STATUS_TRIAL,
@@ -124,6 +220,8 @@ def get_valid_subscription(organisation):
         .order_by("-created_at", "-pk")
         .first()
     )
+    grant = getattr(subscription, "license", None)
+    return subscription if grant and grant.is_valid else None
 
 
 # ---------------------------------------------------------
@@ -347,7 +445,8 @@ def workspace_required(
                         request,
                         "main/subscription_expired.html",
                         {
-                            "organisation": organisation,
+                            "organisation": organisation, "organisation_name": organisation.name,
+                            "renew_url": reverse("contact"), "logout_url": reverse("main:logout"),
                             "subscription": (
                                 organisation.subscriptions
                                 .order_by("-created_at", "-pk")
@@ -409,6 +508,16 @@ def workspace_required(
             # ALL CHECKS PASSED
             # ---------------------------------------------
 
+            if subscription:
+                grant = request.workspace_license = subscription.license
+                route = getattr(request.resolver_match, "url_name", "")
+                feature = PLAN_ROUTES.get(route)
+                if route == "pos_receipt" and "kot" in request.GET:
+                    feature = "kitchen"
+                if feature and not getattr(grant, feature):
+                    return plan_denied(request, feature)
+                if not admit_daily_user(request, grant):
+                    return plan_denied(request, "daily_users")
             return view_func(request, *args, **kwargs)
 
         return wrapped_view if api else login_required(wrapped_view)

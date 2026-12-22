@@ -7,6 +7,7 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from .live import publish
 from .services.stock import lock_stock_outlet, reserved_stock
 from .access_control import workspace_required, organisation_scope_active
 from .models import (
@@ -45,6 +46,12 @@ def parse_quantity(value):
 def _check_capacity(quantity):
     if quantity > MAX_QUANTITY:
         raise ValidationError("The resulting stock quantity is too large.")
+
+
+def _stock_notice(outlet, balance, before, old_level):
+    # Only low stock, a change while low, or recovery changes the inbox.
+    if before <= (old_level or ZERO) or balance.quantity_on_hand <= (balance.reorder_level or ZERO):
+        publish(f"stock:{outlet.organisation_id}:{outlet.pk}")
 
 
 def _locked_balance(item, outlet):
@@ -198,6 +205,7 @@ def record_stock_movement(
 
         balance.quantity_on_hand = after
         balance.save(update_fields=["quantity_on_hand", "updated_at"])
+        _stock_notice(outlet, balance, before, balance.reorder_level)
 
         _save_movement(
             item=item,
@@ -256,6 +264,7 @@ def adjust_stock_count(
         notes = f"{notes} {shortage}".strip()
 
     balance.quantity_on_hand = physical_count
+    _stock_notice(outlet, balance, before, balance.reorder_level)
     balance.save(update_fields=["quantity_on_hand", "updated_at"])
 
     _save_movement(
@@ -287,7 +296,11 @@ def set_reorder_level(*, item, outlet, reorder_level):
         value = parse_quantity(reorder_level)
 
     balance = _locked_balance(item, outlet)
+    old_level = balance.reorder_level
+    if old_level == value:
+        return balance
     balance.reorder_level = value
+    _stock_notice(outlet, balance, balance.quantity_on_hand, old_level)
     balance.save(update_fields=["reorder_level", "updated_at"])
 
     return balance
@@ -382,6 +395,8 @@ def transfer_stock(
     source_balance.save(update_fields=["quantity_on_hand", "updated_at"])
     destination_balance.save(update_fields=["quantity_on_hand", "updated_at"])
 
+    _stock_notice(source_outlet, source_balance, source_before, source_balance.reorder_level)
+    _stock_notice(destination_outlet, destination_balance, destination_before, destination_balance.reorder_level)
     transfer_reference = uuid4()
 
     _save_movement(

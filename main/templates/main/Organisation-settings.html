@@ -101,7 +101,7 @@
         <div>
             <div class="eyebrow">CONFIGURATION</div>
             <h1>Organisation settings</h1>
-            <p>Manage your organisation's business information and contact details.</p>
+            <p>Review plan usage and manage your business profile.</p>
         </div>
 
         <div class="heading-actions">
@@ -202,6 +202,36 @@
 
         <!-- SETTINGS CONTENT -->
         <div class="settings-content">
+
+            <section class="panel mb-0" aria-labelledby="limits-title">
+                <div class="panel-head flex-wrap align-items-center">
+                    <div>
+                        <h3 id="limits-title">Organisation limits</h3>
+                        <p class="text-body-secondary">Across all outlets · Daily limits reset at midnight IST</p>
+                    </div>
+                    <span class="badge-soft success text-wrap text-break">{{ plan_name }} · Ends {{ plan_end|date:"j M Y" }}</span>
+                </div>
+                {% partialdef usage-metrics inline %}
+                <div class="plan-limits">
+                    {% for item in limits %}
+                    <div{% if item.remaining == 0 %} class="at-limit"{% endif %}>
+                        <span>{{ item.label }}</span>
+                        {% if item.limit %}
+                        <strong>{{ item.used }} <small>of {{ item.limit }}</small></strong>
+                        <progress aria-label="{{ item.label }}" value="{{ item.used }}" max="{{ item.limit }}"></progress>
+                        <small>{% if item.remaining %}{{ item.remaining }} remaining{% else %}Limit reached{% endif %}</small>
+                        {% elif item.used == None %}
+                        <strong>Unlimited</strong>
+                        <small>Daily users are not metered</small>
+                        {% else %}
+                        <strong>{{ item.used }}</strong>
+                        <small>Unlimited</small>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endpartialdef %}
+            </section>
 
             <section class="panel settings-panel">
 

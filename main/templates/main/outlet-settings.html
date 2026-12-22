@@ -50,18 +50,6 @@
         right: 16px;
     }
 
-    .vb-alert-success {
-        background: linear-gradient(90deg, #ecfdf3 0%, #f6fffa 100%);
-        border-color: #abefc6;
-        border-left-color: #12b76a;
-        color: #054f31;
-    }
-
-    .vb-alert-success .vb-alert-icon {
-        background: #12b76a;
-        box-shadow: 0 0 0 5px rgba(18, 183, 106, 0.15);
-    }
-
     .vb-alert-danger {
         background: linear-gradient(90deg, #fef3f2 0%, #fffafa 100%);
         border-color: #fecdca;
@@ -154,7 +142,7 @@
                 type="button"
                 class="btn btn-primary-soft"
                 data-bs-toggle="modal"
-                data-bs-target="#addOutletModal">
+                {% if outlet_locked %}data-plan-lock="max_outlets" aria-haspopup="dialog"{% else %}data-bs-target="#addOutletModal"{% endif %}>
                 <i class="bi bi-plus-lg"></i>
                 Add Another Outlet
             </button>
@@ -171,38 +159,6 @@
 
         </div>
     </div>
-
-
-    <!-- SUCCESS MESSAGE -->
-    {% if messages %}
-        {% for message in messages %}
-            <div class="vb-alert {% if message.tags == 'success' %}vb-alert-success{% else %}vb-alert-danger{% endif %} alert alert-dismissible fade show mx-4 mt-3 mb-0"
-                 role="alert">
-
-                <span class="vb-alert-icon">
-                    {% if message.tags == 'success' %}
-                        <i class="bi bi-check-lg"></i>
-                    {% else %}
-                        <i class="bi bi-exclamation-lg"></i>
-                    {% endif %}
-                </span>
-
-                <div class="vb-alert-body">
-                    <strong>
-                        {% if message.tags == 'success' %}
-                            Success
-                        {% else %}
-                            Please check
-                        {% endif %}
-                    </strong>
-                    <span>{{ message }}</span>
-                </div>
-
-                <button type="button" class="btn-close"
-                        data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        {% endfor %}
-    {% endif %}
 
 
     <!-- FORM ERRORS -->
@@ -622,15 +578,6 @@
 
 <script>
     document.addEventListener("DOMContentLoaded", function () {
-
-        // Automatically close success/error alerts.
-        document.querySelectorAll(".vb-alert").forEach(function (alertEl) {
-            if (!window.bootstrap) return;
-
-            setTimeout(function () {
-                bootstrap.Alert.getOrCreateInstance(alertEl).close();
-            }, 5000);
-        });
 
         // Reopen the Add Outlet modal when its submitted form has errors.
         {% if add_form.errors %}

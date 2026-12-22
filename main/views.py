@@ -182,7 +182,13 @@ def users(request):
 @workspace_required(permission="staff.create")
 @recent_verification_required
 def create_staff(request):
-    return user_management.create_staff(request)
+    response = user_management.create_staff(request)
+    if (request.content_type != "application/json" and response.status_code >= 400
+            and response.get("Content-Type", "").startswith("application/json")):
+        import json
+        messages.error(request, json.loads(response.content)["error"])
+        return redirect("main:users")
+    return response
 
 
 @workspace_required(permission="staff.edit")

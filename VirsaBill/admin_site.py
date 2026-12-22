@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.urls import path
 from unfold.forms import AuthenticationForm
 from unfold.sites import UnfoldAdminSite
 
@@ -12,6 +13,11 @@ class MintyAdminAuthenticationForm(AuthenticationForm):
 
 class MintyAdminSite(UnfoldAdminSite):
     login_form = MintyAdminAuthenticationForm
+
+    def get_urls(self):
+        from main.admin_pos_logs import pos_logs
+
+        return [path("pos-logs/", self.admin_view(pos_logs), name="pos_logs"), *super().get_urls()]
 
     def has_permission(self, request):
         return super().has_permission(request) and request.user.is_superuser

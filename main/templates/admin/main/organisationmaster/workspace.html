@@ -1,0 +1,133 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<main class="vb-platform mint-console">
+    <nav class="mc-crumb" aria-label="Breadcrumb">
+        <a href="{% url 'admin:index' %}">Organisations</a>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        {% if section %}<a href="{{ home }}">{{ org.name }}</a><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>{{ section.title }}{% else %}Settings{% endif %}
+    </nav>
+    <div class="mc-banner">
+        <div class="mc-id">
+            <span class="mc-avatar" aria-hidden="true">{{ org.name|slice:":1"|upper }}</span>
+            <div>
+                <div class="mc-actions"><h2>{{ org.name }}</h2>
+                    <span class="vb-state{% if not org.is_active %} vb-off{% endif %}">{{ org.is_active|yesno:"Active,Archived" }}</span>
+                </div>
+                <p>{{ org.organisation_id }}{% if org.business_category %} · {{ org.business_category }}{% endif %}</p>
+            </div>
+        </div>
+        <div class="mc-actions">
+            {% if org.is_active and not section %}<a class="vb-btn" href="{% url 'admin:minty_create' org.pk 'plans' %}"><span class="material-symbols-outlined" aria-hidden="true">credit_card</span>Activate plan</a>{% endif %}
+            <a class="vb-btn" href="{% url 'admin:pos_logs' %}?org=%23{{ org.pk }}"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>POS Logs</a>
+            {% if section %}<a class="vb-btn vb-bright" href="{{ home }}">All settings</a>
+            {% else %}<a class="vb-btn vb-bright" href="{% url 'admin:minty_record' org.pk 'profile' org.pk %}"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit profile</a>{% endif %}
+        </div>
+        {% if not org.is_active %}<p>Workspace access is off. Restore access in the business profile.</p>{% endif %}
+    </div>
+    {% if not section %}
+    {% if current %}
+    <section class="mc-card mc-limits" aria-labelledby="limits-title">
+        <div class="vb-flex">
+            <div>
+                <h2 id="limits-title">Organisation limits</h2>
+                <p>Across all outlets · Daily usage resets at midnight IST</p>
+            </div>
+            <a class="mc-plan" href="{% url 'admin:minty_section' org.pk 'plans' %}">
+                <span class="material-symbols-outlined" aria-hidden="true">credit_card</span>
+                <span><strong>{{ current.license.plan_name }}</strong> · Ends {{ current.ends_at|date:"j M Y" }}</span>
+                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            </a>
+        </div>
+        <div class="mc-limit-list">
+        {% for item in limits %}
+            <div class="mc-limit{% if item.remaining == 0 %} at-limit{% endif %}">
+                <span class="mc-symbol material-symbols-outlined" aria-hidden="true">{% cycle "storefront" "group" "receipt_long" %}</span>
+                <strong>{{ item.label }}</strong>
+                <span class="mc-amount">{% if item.used != None %}<b>{{ item.used }}</b>{% endif %}{% if item.limit %} of {{ item.limit }}{% elif item.used == None %}Unmetered{% endif %}</span>
+                {% if item.limit %}
+                <progress value="{{ item.used }}" max="{{ item.limit }}" aria-label="{{ item.label }}"></progress>
+                <span class="mc-remaining">{% if item.remaining %}{{ item.remaining }} remaining{% else %}Limit reached{% endif %}</span>
+                {% else %}<span class="mc-remaining">Unlimited</span>{% endif %}
+            </div>
+        {% endfor %}
+        </div>
+        <nav class="mc-actions" aria-label="Manage plan and access">
+            <a href="{% url 'admin:minty_section' org.pk 'outlets' %}">Outlets</a>
+            <a href="{% url 'admin:minty_section' org.pk 'members' %}">Active members ({{ active_members }})</a>
+            <a href="{% url 'admin:minty_section' org.pk 'plans' %}">Subscriptions</a>
+        </nav>
+    </section>
+    {% else %}
+    <div class="mc-stats mc-summary">
+        <a class="mc-stat" href="{% url 'admin:minty_section' org.pk 'outlets' %}"><span class="mc-symbol material-symbols-outlined" aria-hidden="true">storefront</span><div><span>Active outlets</span><strong>{{ active_outlets }}</strong></div></a>
+        <a class="mc-stat" href="{% url 'admin:minty_section' org.pk 'members' %}"><span class="mc-symbol material-symbols-outlined" aria-hidden="true">group</span><div><span>Active members</span><strong>{{ active_members }}</strong></div></a>
+        <a class="mc-stat" href="{% url 'admin:minty_section' org.pk 'plans' %}"><span class="mc-symbol material-symbols-outlined" aria-hidden="true">event_repeat</span>
+            <div><span>Subscription</span><strong>No current plan</strong></div>
+        </a>
+    </div>
+    {% endif %}
+    <div class="mc-settings mc-card" role="group" aria-label="Settings sections">
+        {% for title, icon, links in groups %}
+        <div class="mc-group">
+            <label><input type="radio" name="settings-section" {% if forloop.first %}checked{% endif %} aria-controls="options-{{ forloop.counter }}">
+                <span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span>{{ title }}
+            </label>
+            <section class="mc-options" id="options-{{ forloop.counter }}">
+                <h2>{{ title }}</h2>
+                {% for item, detail, url in links %}
+                <a class="mc-id" href="{{ url }}">
+                    <span class="mc-symbol material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>
+                    <span class="vb-platform-business"><strong>{{ item.title }}</strong><small>{{ detail }}</small></span>
+                    <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">arrow_forward</span>
+                </a>
+                {% endfor %}
+            </section>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <section class="vb-platform-panel">
+        <div class="vb-flex">
+            <h2>{{ section.title }} ({{ page.paginator.count }})</h2>
+            {% if create_url %}<a href="{{ create_url }}" class="vb-btn vb-submit"><span class="material-symbols-outlined" aria-hidden="true">add</span>{% if key == "plans" %}Activate plan{% else %}Add new{% endif %}</a>{% endif %}
+            {% if readonly %}<span class="vb-state">Read only</span>{% endif %}
+        </div>
+        {% if searchable %}{% include "admin/main/organisationmaster/search.html" with placeholder="Search this organisation" %}{% endif %}
+        <ul class="vb-platform-trials">
+            {% for item in page %}
+            <li class="vb-row">
+                <a class="vb-record" href="{% url 'admin:minty_record' org.pk key item.pk %}{% if q or page.number != 1 %}{% querystring %}{% endif %}">
+                    <span class="vb-platform-business">
+                        {% if key == 'outlets' %}<strong>{{ item.name }}</strong><small>{{ item.code }}</small>
+                        {% elif key == 'plans' %}<strong>{{ item.plan.name|default:item.get_status_display }}</strong><small>{% if item.status == "cancelled" %}Cancelled{% elif item.status == "expired" or item.ends_at <= now %}Expired{% elif item.starts_at > now %}Scheduled{% else %}{{ item.get_status_display }}{% endif %} · {{ item.starts_at|date:"j M Y, H:i" }} – {{ item.ends_at|date:"j M Y, H:i" }}</small>
+                        {% elif key == 'members' %}<strong>{{ item.staff_name }}</strong><small>{{ item.role.name }} · {{ item.user }}</small>
+                        {% elif key == 'roles' %}<strong>{{ item.name }}</strong><small>{{ item.is_system|yesno:"System,Custom" }} · {{ item.code }}</small>
+                        {% elif key == 'rights' %}<strong>{{ item.permission.name }}</strong><small>{{ item.role.name }} · {{ item.permission.module }}</small>
+                        {% elif key == 'access' %}<strong>{{ item.membership.staff_name }}</strong><small>{{ item.outlet.name }} · {{ item.membership.user }}</small>
+                        {% elif key == 'registrations' %}<strong>{{ item.legal_name }}</strong><small>{{ item.gstin }} · {{ item.get_status_display }}</small>
+                        {% elif key == 'gst-links' %}<strong>{{ item.outlet.name }}</strong><small>{{ item.gst_registration.gstin }}</small>
+                        {% elif key == 'methods' %}<strong>{{ item.name }}</strong><small>{{ item.get_category_display }}</small>
+                        {% elif key == 'coupons' %}<strong>{{ item.name }}</strong><small>{{ item.get_discount_type_display }} · {{ item.discount_value }} · Ends {{ item.valid_until|date:"j M Y" }}</small>
+                        {% elif key == 'codes' %}<strong>{{ item.code }}</strong><small>{{ item.coupon.name }}</small>
+                        {% elif key == 'customers' %}<strong>{{ item.name|default:"Customer" }}</strong><small>{{ item.phone_number }}</small>
+                        {% elif key == 'orders' %}<strong>{{ item.outlet.name }} · {{ item.get_status_display }} · {{ item.total }}</strong><small>{{ item.created_at|date:"j M Y, g:i A" }} · {{ item.public_id }}</small>
+                        {% elif key == 'payments' %}<strong>{{ item.method_name }} · {{ item.amount }}</strong><small>{{ item.created_at|date:"j M Y, g:i A" }} · {{ item.order.public_id }}</small>
+                        {% elif key == 'invoices' %}<strong>{{ item.number }}</strong><small>{{ item.issued_at|date:"j M Y, g:i A" }} · {{ item.order.public_id }}</small>{% endif %}
+                    </span>
+                    {% if item.is_active == True or item.is_active == False %}<span class="vb-state{% if not item.is_active %} vb-off{% endif %}">{{ item.is_active|yesno:"Active,Inactive" }}</span>{% endif %}
+                    <span class="material-symbols-outlined vb-platform-arrow" aria-hidden="true">chevron_right</span>
+                </a>
+                {% if key == "outlets" %}
+                <div class="vb-overrides">
+                    <a class="vb-btn" href="{% url 'admin:minty_record' org.pk 'outlet-pos' item.pk %}{% querystring %}">Order types <small>{{ item.custom_pos|yesno:"Custom,Inherited,Inherited" }}</small></a>
+                    <a class="vb-btn" href="{% url 'admin:minty_record' org.pk 'outlet-print' item.pk %}{% querystring %}">Printing <small>{{ item.custom_print|yesno:"Custom,Inherited,Inherited" }}</small></a>
+                </div>
+                {% endif %}
+            </li>
+            {% empty %}<li class="vb-platform-empty">{% if q %}No matches. Try another search.{% else %}No {{ section.title|lower }} for this organisation yet.{% endif %}</li>{% endfor %}
+        </ul>
+        {% include "admin/main/organisationmaster/pager.html" %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

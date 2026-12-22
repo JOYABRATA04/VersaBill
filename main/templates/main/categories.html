@@ -18,19 +18,6 @@
     .stats-grid.cg-stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 18px; }
     .cg-stats .stat-card > strong { margin: 11px 0 6px; }
 
-    /* ---------- Messages ---------- */
-    .vb-alert { display: flex; align-items: center; gap: 14px; padding: 14px 48px 14px 16px; border: 1px solid transparent; border-left-width: 4px; border-radius: 14px; box-shadow: 0 6px 18px #101e1a0f; margin-bottom: 16px; }
-    .vb-alert-icon { flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; font-size: 1.1rem; color: #fff; }
-    .vb-alert-body { display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
-    .vb-alert-body strong { font-size: 12px; }
-    .vb-alert-body span { font-size: 11px; opacity: .85; }
-    .vb-alert .btn-close { top: 50%; transform: translateY(-50%); padding: 0; right: 16px; }
-    .vb-alert-success { background: linear-gradient(90deg, #ecfdf3, #f6fffa); border-color: #abefc6; border-left-color: #12b76a; color: #054f31; }
-    .vb-alert-success .vb-alert-icon { background: #12b76a; box-shadow: 0 0 0 5px #12b76a26; }
-    .vb-alert-danger { background: linear-gradient(90deg, #fef3f2, #fffafa); border-color: #fecdca; border-left-color: #f04438; color: #7a271a; }
-    .vb-alert-danger .vb-alert-icon { background: #f04438; box-shadow: 0 0 0 5px #f0443826; }
-    .vb-alert-warning { background: linear-gradient(90deg, #fffaeb, #fffdf6); border-color: #fedf89; border-left-color: #f79009; color: #7a2e0e; }
-    .vb-alert-warning .vb-alert-icon { background: #f79009; box-shadow: 0 0 0 5px #f7900926; }
 
     /* ---------- Toolbar ---------- */
     .cg-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -123,22 +110,6 @@
         </div>
         {% endif %}
     </div>
-
-    <!-- ===================== MESSAGES ===================== -->
-    {% if messages %}
-    {% for message in messages %}
-    <div class="vb-alert {% if message.tags == 'error' %}vb-alert-danger{% elif message.tags == 'warning' %}vb-alert-warning{% else %}vb-alert-success{% endif %} alert alert-dismissible fade show" role="alert">
-        <span class="vb-alert-icon">
-            <i class="bi {% if message.tags == 'error' %}bi-exclamation-lg{% elif message.tags == 'warning' %}bi-exclamation-triangle{% else %}bi-check-lg{% endif %}"></i>
-        </span>
-        <div class="vb-alert-body">
-            <strong>{% if message.tags == 'error' %}Something went wrong{% elif message.tags == 'warning' %}Please note{% else %}Done{% endif %}</strong>
-            <span>{{ message }}</span>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-    {% endfor %}
-    {% endif %}
 
     <!-- ===================== STATISTICS ===================== -->
     <div class="stats-grid cg-stats">

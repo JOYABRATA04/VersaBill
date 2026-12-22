@@ -515,7 +515,7 @@
       input.addEventListener('input', () => {
         otpInputs.forEach(i => i.classList.remove('is-invalid'));
         const digits = input.value.replace(/\D/g, '');
-        if (digits.length >= otpInputs.length) return fillOtp(digits.slice(0, otpInputs.length), 0); // SMS autofill
+        if (digits.length >= otpInputs.length) return fillOtp(digits.slice(0, otpInputs.length), 0);
         input.value = digits.slice(-1);
         if (input.value && index < otpInputs.length - 1) otpInputs[index + 1].focus();
         maybeSubmitOtp();

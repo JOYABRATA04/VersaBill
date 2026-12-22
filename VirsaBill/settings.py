@@ -380,17 +380,6 @@ LOGGING = {
 
 FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY")
 
-# ============================================================
-# MESSAGE CENTRAL
-# Credentials are managed through Django Admin.
-# ============================================================
-
-MESSAGE_CENTRAL_BASE_URL = env(
-    "MESSAGE_CENTRAL_BASE_URL",
-    default="https://cpaas.messagecentral.com",
-)
-
-
 SECURE_SSL_REDIRECT = env.bool(
     "SECURE_SSL_REDIRECT",
     default=not DEBUG,

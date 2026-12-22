@@ -2,6 +2,13 @@
 {% block content %}
 <div class="page-container">
     <header class="page-heading"><h1>{{ feature_name }}</h1></header>
-    <section class="panel"><p>This feature is currently unavailable.</p></section>
+    <section class="panel p-4">
+        {% if plan_message %}
+        <p><i class="bi bi-lock-fill"></i> {{ plan_message }}</p>
+        <a class="btn btn-primary-soft" href="{% url 'contact' %}">Contact Minty Administration</a>
+        {% if plan_lock != "daily_users" %}<a class="btn btn-light-soft" href="{% url 'main:dashboard' %}">Dashboard</a>{% endif %}
+        <form method="post" class="d-inline" action="{% url 'main:logout' %}">{% csrf_token %}<button class="btn btn-light-soft">Sign out</button></form>
+        {% else %}<p>This feature is currently unavailable.</p>{% endif %}
+    </section>
 </div>
 {% endblock %}

@@ -1,6 +1,7 @@
 
 import json
 import re
+from datetime import timedelta
 
 from django import forms
 from django.contrib import admin, messages
@@ -9,13 +10,24 @@ from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin, UserAdmin 
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.contrib.admin.sites import AlreadyRegistered
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.forms.widgets import Script
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
-from django.urls import reverse
+from django.urls import path, reverse
+from django.utils import timezone
+from django.utils.html import format_html
 
+from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextInputWidget
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
+
+from .access_control import get_valid_subscription, outlet_limit_reached
+from .admin_organisation import ManagedAdmin, workspace_urls
 from .crypto import encrypt_secret
+from .email_identity import check_organisation_email
+from .organisation_settings import BusinessProfileForm
 
 from main.models import (
     UserMaster,
@@ -30,6 +42,7 @@ from main.models import (
     HotLeadMaster,
     EmailDelivery,
     ReceiptDispatch,
+    LicenseMaster,
     PlanMaster,
     SubscriptionMaster,
     PlatformCouponMaster,
@@ -38,7 +51,6 @@ from main.models import (
     CouponCodeMaster,
     CouponRedemptionMaster,
     NotificationMaster,
-    SmsProviderMaster,
     PaymentGatewayMaster,
     GSTRegistrationMaster,
     OutletGSTRegistrationMaster,
@@ -121,82 +133,6 @@ class UserMasterAdmin(DjangoUserAdmin, ModelAdmin):
             "fields": ("phone_number",)
         }),
     )
-
-
-# =========================================================
-# SMS PROVIDER ADMIN
-# =========================================================
-
-class SmsProviderForm(forms.ModelForm):
-
-    password = forms.CharField(
-        required=False,
-        widget=forms.PasswordInput(render_value=False),
-        help_text=(
-            "Enter the Message Central account password. "
-            "Leave blank when editing to retain the existing password."
-        ),
-    )
-
-    class Meta:
-        model = SmsProviderMaster
-        fields = (
-            "provider_name",
-            "base_url",
-            "customer_id",
-            "email",
-            "country_code",
-            "is_enabled",
-        )
-
-    def clean_password(self):
-        password = self.cleaned_data.get("password")
-
-        if not self.instance.pk and not password:
-            raise forms.ValidationError(
-                "A password is required when creating the SMS provider configuration."
-            )
-
-        return password
-
-    def save(self, commit=True):
-        obj = super().save(commit=False)
-
-        password = self.cleaned_data.get("password")
-
-        if password:
-            obj.password_encrypted = encrypt_secret(password)
-
-        if commit:
-            obj.save()
-
-        return obj
-
-
-@admin.register(SmsProviderMaster)
-class SmsProviderAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
-
-    form = SmsProviderForm
-
-    list_display = (
-        "provider_name",
-        "customer_id",
-        "email",
-        "country_code",
-        "is_enabled",
-        "updated_at",
-    )
-
-    readonly_fields = ("updated_at",)
-
-    def has_add_permission(self, request):
-        return (
-            request.user.is_superuser
-            and not SmsProviderMaster.objects.exists()
-        )
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
 
 # =========================================================
@@ -284,15 +220,66 @@ class PlatformSettingAdmin(
     ModelAdmin,
 ):
 
-    list_display = (
-        "trial_days",
-        "updated_at",
-    )
-
     readonly_fields = ("updated_at",)
 
+    def get_urls(self):
+        return [path("trial/", self.admin_site.admin_view(self.trial_view),
+                     name="minty_trial_settings")] + super().get_urls()
+
+    def trial_view(self, request):
+        request.minty_trial = True
+        return self.change_view(request, "1")
+
+    def changelist_view(self, request, extra_context=None):
+        return redirect("admin:main_platformsettingmaster_change", 1)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        if str(object_id) != "1" or not request.user.is_superuser:
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
+        title = "Trial settings" if getattr(request, "minty_trial", False) else "Email settings"
+        return super().change_view(request, object_id, form_url, {"title": title})
+
+    def get_object(self, request, object_id, from_field=None):
+        if str(object_id) == "1" and request.user.is_superuser and not from_field:
+            return PlatformSettingMaster.get_settings()
+        return super().get_object(request, object_id, from_field)
+
+    def response_change(self, request, obj):
+        messages.success(request, "Settings saved.")
+        return redirect(request.path)
+
+    def get_fieldsets(self, request, obj=None):
+        if getattr(request, "minty_trial", False):
+            return (("Full-access trial", {
+                "description": "Applies to new organisations only. Existing trial and paid licenses keep their expiry dates.",
+                "fields": ("trial_days", "updated_at"),
+            }),)
+        return self.fieldsets
+
+    def save_model(self, request, obj, form, change):
+        # Two admins may edit separate settings pages at the same time.
+        if form.changed_data:
+            obj.save(update_fields=[*form.changed_data, "updated_at"])
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if "trial_days" in form.base_fields:
+            form.base_fields["trial_days"] = forms.IntegerField(
+                label="Trial duration in days", min_value=1, max_value=3650,
+                widget=form.base_fields["trial_days"].widget,
+            )
+        return form
+
     fieldsets = (
-        ("Trial", {"fields": ("trial_days", "updated_at")}),
+        ("Plan activation confirmation", {
+            "description": (
+                "Sent to the organisation email when a paid term starts. Minty adds the plan details automatically. "
+                "Use ${organisation_name}, ${organisation_id}, ${plan_name}, ${start_date}, ${expiry_date} or ${amount_paid}. "
+                "Disabling pauses pending messages and skips newly issued licenses."
+            ),
+            "fields": ("activation_email_enabled", "activation_email_subject", "activation_email_body"),
+        }),
         (
             "Plan expiry reminder",
             {
@@ -345,10 +332,7 @@ class PlatformSettingAdmin(
     )
 
     def has_add_permission(self, request):
-        return (
-            request.user.is_superuser
-            and not PlatformSettingMaster.objects.exists()
-        )
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -393,12 +377,41 @@ class HotLeadAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
 # ORGANISATION ADMIN
 # =========================================================
 
+class OrganisationAdminForm(BusinessProfileForm):
+    category_widget = UnfoldAdminSelectWidget()
+
+    class Meta:
+        model = OrganisationMaster
+        fields = "__all__"
+
+
 @admin.register(OrganisationMaster)
-class OrganisationAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
+class OrganisationAdmin(SuperuserOnlyAdminMixin, ManagedAdmin):
+    form = OrganisationAdminForm
     actions = ("archive_selected_organisations",)
+    list_per_page = 25
+    list_display_links = ("organisation_id",)
+    fieldsets = (
+        ("Business profile", {"fields": ("name", "organisation_id", "business_category")}),
+        ("Contact details", {"fields": (("phone_number", "email"), "website", "address")}),
+        ("Workspace access", {
+            "fields": ("is_active",),
+            "description": "Turning off access archives this organisation and keeps its records. Turn it on to restore access.",
+        }),
+    )
+
+    def get_urls(self):
+        return workspace_urls(self) + super().get_urls()
+
+    @admin.display(description="Organisation", ordering="name")
+    def manage_organisation(self, obj):
+        return format_html(
+            '<a class="vb-manage" href="{}">{} <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>',
+            reverse("admin:minty_organisation", args=[obj.pk]), obj.name,
+        )
 
     list_display = (
-        "name",
+        "manage_organisation",
         "organisation_id",
         "business_category",
         "is_active",
@@ -465,6 +478,10 @@ class OutletAdminForm(forms.ModelForm):
         cleaned_data = super().clean()
 
         organisation = cleaned_data.get("organisation")
+        if organisation and cleaned_data.get("is_active") and (
+            not self.instance.pk or not self.instance.is_active or self.instance.organisation_id != organisation.pk
+        ) and outlet_limit_reached(organisation):
+            raise ValidationError("The current or scheduled plan has no available outlet slots.")
         registration = cleaned_data.get(
             "default_gst_registration"
         )
@@ -501,7 +518,7 @@ class OutletAdminForm(forms.ModelForm):
 
 
 @admin.register(OutletMaster)
-class OutletAdmin(ModelAdmin):
+class OutletAdmin(ManagedAdmin):
 
     form = OutletAdminForm
 
@@ -539,8 +556,23 @@ class OutletAdmin(ModelAdmin):
 # ROLE AND PERMISSION ADMIN
 # =========================================================
 
+class RoleAdminForm(forms.ModelForm):
+    class Meta:
+        model = RoleMaster
+        fields = "__all__"
+
+    def clean(self):
+        data = super().clean()
+        if self.instance.pk and "owner" in (self.instance.code, data.get("code")):
+            if {"code", "organisation"}.intersection(self.changed_data):
+                raise ValidationError("Assign ownership through Members. The owner role cannot be moved or renamed.")
+        return data
+
+
 @admin.register(RoleMaster)
-class RoleAdmin(ModelAdmin):
+class RoleAdmin(ManagedAdmin):
+    form = RoleAdminForm
+    search_fields = ("name", "code")
 
     list_display = (
         "name",
@@ -572,7 +604,8 @@ class PermissionAdmin(ModelAdmin):
 
 
 @admin.register(RolePermissionMaster)
-class RolePermissionAdmin(ModelAdmin):
+class RolePermissionAdmin(ManagedAdmin):
+    search_fields = ("role__name", "permission__name", "permission__code")
 
     list_display = (
         "role",
@@ -584,8 +617,32 @@ class RolePermissionAdmin(ModelAdmin):
     )
 
 
+class MembershipAdminForm(forms.ModelForm):
+    class Meta:
+        model = OrganisationMembershipMaster
+        fields = "__all__"
+
+    def clean(self):
+        data = super().clean()
+        user, role, org = (data.get(key) for key in ("user", "role", "organisation"))
+        if not (org and user and role and role.code == "owner" and role.organisation_id == org.pk):
+            return data
+        if self.instance.pk and not {"user", "organisation", "role"}.intersection(self.changed_data):
+            if not data.get("is_active") or "is_active" not in self.changed_data:
+                return data
+        account = UserMaster.objects.select_for_update().only("login_email").get(pk=user.pk)
+        if account.organisation_memberships.filter(role__code="owner").exclude(organisation=org).exists():
+            raise ValidationError("This account already owns another organisation. Choose a different owner.")
+        if account.login_email:
+            check_organisation_email(account.login_email, org.pk)
+        return data
+
+
 @admin.register(OrganisationMembershipMaster)
-class MembershipAdmin(ModelAdmin):
+class MembershipAdmin(ManagedAdmin):
+    form = MembershipAdminForm
+    autocomplete_fields = ("user",)
+    list_select_related = ("organisation", "user", "role__organisation")
 
     list_display = (
         "user",
@@ -601,13 +658,15 @@ class MembershipAdmin(ModelAdmin):
     )
 
     search_fields = (
-        "user__phone_number",
+        "user__phone_number", "user__login_email", "user__username", "display_name",
         "organisation__organisation_id",
     )
 
 
 @admin.register(UserOutletAssignmentMaster)
-class OutletAssignmentAdmin(ModelAdmin):
+class OutletAssignmentAdmin(ManagedAdmin):
+    search_fields = ("membership__display_name", "membership__user__login_email", "outlet__name")
+    list_select_related = ("membership__user", "membership__organisation", "outlet__organisation")
 
     list_display = (
         "membership",
@@ -625,8 +684,76 @@ class OutletAssignmentAdmin(ModelAdmin):
 # PLAN AND SUBSCRIPTION ADMIN
 # =========================================================
 
+@admin.register(LicenseMaster)
+class LicenseAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
+    list_display = ("id", "business", "plan_name", "source", "issued_at", "expiry", "valid_now",
+                    "amount_paid", "confirmed_by")
+    list_filter = ("source",)
+    list_select_related = ("subscription__organisation", "confirmed_by")
+    search_fields = ("subscription__organisation__name", "subscription__organisation__organisation_id",
+                     "=payment_reference")
+    list_per_page = 25
+    show_full_result_count = False
+    readonly_fields = ("business", "expiry", "valid_now")
+
+    @admin.display(description="Organisation")
+    def business(self, obj):
+        return obj.subscription.organisation
+
+    @admin.display(description="Expires", ordering="subscription__ends_at")
+    def expiry(self, obj):
+        return obj.expires_at
+
+    @admin.display(boolean=True, description="Valid now")
+    def valid_now(self, obj):
+        return obj.is_valid
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class PlanForm(forms.ModelForm):
+    def clean(self):
+        data = super().clean()
+        if data.get("is_active") and not data.get("price"):
+            self.add_error("price", "Set a positive price before enabling a paid plan.")
+        return data
+
+    class Meta:
+        model = PlanMaster
+        fields = "__all__"
+
+    def clean_billing_days(self):
+        days = self.cleaned_data["billing_days"]
+        if days < 1:
+            raise ValidationError("Enter at least one billing day.")
+        return days
+
+
 @admin.register(PlanMaster)
-class PlanAdmin(ModelAdmin):
+class PlanAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
+    form = PlanForm
+    fieldsets = (
+        ("Billing", {"fields": ("name", "code", "description", "price", "billing_days", "is_active"),
+                     "description": "Price in INR for the full billing period. Changes apply to future licenses only."}),
+        ("Organisation limits", {"fields": PlanMaster.LIMITS,
+                                 "description": "Zero means unlimited. Daily usage resets at midnight in Asia/Kolkata."}),
+        ("Included features", {"fields": PlanMaster.FEATURES,
+                                "description": "Workspace permissions still apply. Stock checks continue for tracked products."}),
+    )
+
+    @admin.display(description="Organisation")
+    def activate(self, plan):
+        if not plan.is_active or not plan.billing_days or plan.price <= 0:
+            return "Unavailable"
+        return format_html('<a class="vb-manage" href="{}?plan={}">Activate plan</a>',
+                           reverse("admin:main_subscriptionmaster_add"), plan.pk)
 
     list_display = (
         "name",
@@ -634,11 +761,170 @@ class PlanAdmin(ModelAdmin):
         "price",
         "billing_days",
         "is_active",
+        "activate",
     )
 
 
+class PlanSelect(UnfoldAdminSelectWidget):
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        if hasattr(value, "instance"):
+            option["attrs"]["data-days"] = value.instance.billing_days
+        return option
+
+
+class SubscriptionForm(forms.ModelForm):
+    amount_paid = forms.DecimalField(max_digits=10, decimal_places=2, label="Amount collected (INR)",
+                                     widget=UnfoldAdminTextInputWidget(attrs={"inputmode": "decimal"}))
+    payment_reference = forms.RegexField(r"^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$", max_length=100,
+                                         widget=UnfoldAdminTextInputWidget(),
+                                         help_text="Confirm collection first. Enter a unique receipt or transaction ID. Never enter card details.")
+
+    plan = forms.ModelChoiceField(PlanMaster.objects.none(), widget=PlanSelect,
+                                  required=False, empty_label="Choose a billing plan")
+
+    class Meta:
+        model = SubscriptionMaster
+        fields = ("organisation", "plan", "starts_at", "ends_at", "status")
+
+    class Media:
+        js = (Script("assets/js/app.js", defer=True, **{"data-minty-plan": "1"}),)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        new = self.instance._state.adding
+        plan = self.fields["plan"]
+        available = Q(is_active=True, billing_days__gt=0, price__gt=0)
+        if not new:
+            available |= Q(pk=self.instance.plan_id)
+            self.fields["organisation"].disabled = True
+        plan.queryset = PlanMaster.objects.filter(available).order_by("name", "pk")
+        plan.label_from_instance = lambda p: f"{p.name} · {p.billing_days} days · {p.price:,.2f}"
+        if new:
+            self.initial.setdefault("starts_at", timezone.now().replace(microsecond=0))
+            plan.required = True
+            self.instance.status = SubscriptionMaster.STATUS_ACTIVE
+        else:
+            self.fields.pop("payment_reference", None)
+            self.fields.pop("amount_paid", None)
+            plan.disabled = True
+        for name, label in (("starts_at", "Start"), ("ends_at", "End")):
+            self.fields[name] = forms.DateTimeField(
+                label=f"{label} ({timezone.get_current_timezone_name()})",
+                widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M:%S", attrs={
+                    "type": "datetime-local", "step": "1",
+                    "class": UnfoldAdminTextInputWidget().attrs["class"],
+                }),
+            )
+        end = self.fields["ends_at"]
+        end.help_text = "Calculated from the selected plan and start time. Access ends at this time."
+        end.disabled = True
+        end.required = False
+        if not new:
+            self.fields["starts_at"].disabled = True
+            end.help_text = "The issued term is fixed. Activate a new subscription to renew."
+
+    def clean(self):
+        data = super().clean()
+        if self.errors:
+            return data
+        org, plan, start = data["organisation"], data["plan"], data["starts_at"]
+        if self.instance.pk:
+            # No paid-to-trial conversion, renewal by date edit or resurrection.
+            if data["status"] not in (self.instance.status, "cancelled", "expired"):
+                self.add_error("status", "Activate a new subscription to change or renew a plan.")
+            return data
+        locked = OrganisationMaster.objects.select_for_update().only("is_active").get(pk=org.pk)
+        if not locked.is_active:
+            raise ValidationError("Restore this organisation before activating a plan.")
+        plan = PlanMaster.objects.select_for_update().filter(pk=plan.pk, is_active=True, price__gt=0,
+                                                           billing_days__gt=0).first()
+        if not plan:
+            raise ValidationError("This plan is unavailable. Reload and choose an active plan.")
+        if plan.max_outlets and locked.outlets.filter(is_active=True).count() > plan.max_outlets:
+            raise ValidationError(f"This plan supports {plan.max_outlets} active outlets. Choose a larger plan or deactivate extra outlets first.")
+        if data["amount_paid"] != plan.price:
+            self.add_error("amount_paid", "The amount collected must match the current plan price.")
+        ref = data["payment_reference"].upper()
+        if LicenseMaster.objects.filter(payment_reference=ref).exists():
+            self.add_error("payment_reference", "This payment reference has already been used.")
+        data["payment_reference"] = ref
+        try:
+            end = data["ends_at"] = start + timedelta(days=plan.billing_days)
+        except OverflowError:
+            self.add_error("starts_at", "This plan extends beyond the supported date range.")
+            return data
+        now = timezone.now()
+        if end <= now:
+            self.add_error("starts_at", "Choose a current or future billing period.")
+            return data
+        overlap = SubscriptionMaster.objects.filter(
+            organisation=org, starts_at__lt=end, ends_at__gt=start, status__in=["active", "trial"],
+        )
+        replaceable = Q(status="trial", starts_at__lt=start, ends_at__gt=now)
+        self.trials = overlap.filter(replaceable)
+        conflict = overlap.exclude(replaceable).order_by("-ends_at").first()
+        if conflict:
+            until = timezone.localtime(conflict.ends_at)
+            self.add_error("starts_at", f"Another subscription overlaps. Choose a start on or after {until:%d %b %Y, %H:%M:%S}.")
+        return data
+
+
 @admin.register(SubscriptionMaster)
-class SubscriptionAdmin(ModelAdmin):
+class SubscriptionAdmin(SuperuserOnlyAdminMixin, ManagedAdmin):
+    form = SubscriptionForm
+
+    def get_fields(self, request, obj=None):
+        if obj is not None:
+            # Existing subscriptions omit both payment inputs.
+            return self.form.Meta.fields
+        return super().get_fields(request, obj)
+    
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except IntegrityError:
+            # Different organisations can race to submit the same receipt.
+            # Django has rolled back the entire activation, including trial changes.
+            ref = request.POST.get("payment_reference", "").strip().upper()
+            if object_id or not ref or not LicenseMaster.objects.filter(payment_reference=ref).exists():
+                raise
+            # Rebind the original form so the reference error appears inline.
+            return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def get_exclude(self, request, obj=None):
+        if obj is None:
+            return ("status",)
+        return super().get_exclude(request, obj)
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        if hasattr(request, "minty_org"):
+            if not request.minty_org.email:
+                messages.warning(request, "Add an organisation email in Business profile before activation to receive the plan confirmation.")
+            current = get_valid_subscription(request.minty_org)
+            if current and current.status == SubscriptionMaster.STATUS_ACTIVE:
+                start = timezone.localtime(current.ends_at)
+                if start.microsecond:
+                    start += timedelta(seconds=1)
+                initial["starts_at"] = start.replace(microsecond=0)
+        return initial
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            obj.save(update_fields=["status"])
+            return
+        for trial in getattr(form, "trials", ()):
+            previous = trial.ends_at
+            trial.ends_at = obj.starts_at
+            trial.save(update_fields=["ends_at"])
+            self.log_change(request, trial, f"Trial end changed from {previous} to {obj.starts_at} for plan activation.")
+        obj.save(payment=(form.cleaned_data["amount_paid"], form.cleaned_data["payment_reference"], request.user))
+        if not obj.organisation.email:
+            messages.warning(request, "No organisation email is on file. Minty cannot send a plan confirmation without it.")
 
     list_display = (
         "organisation",
@@ -686,7 +972,16 @@ class CouponCodeInline(TabularInline):
 
 
 @admin.register(CouponMaster)
-class OrganisationCouponAdmin(ModelAdmin):
+class OrganisationCouponAdmin(ManagedAdmin):
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "created_by") if hasattr(request, "minty_org") else fields
+
+    def save_model(self, request, obj, form, change):
+        if not change and hasattr(request, "minty_org"):
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
     list_display = (
         "name", "organisation", "discount_type", "discount_value",
         "is_active", "valid_from", "valid_until", "created_at",
@@ -699,7 +994,7 @@ class OrganisationCouponAdmin(ModelAdmin):
 
 
 @admin.register(CouponCodeMaster)
-class CouponCodeAdmin(ModelAdmin):
+class CouponCodeAdmin(ManagedAdmin):
     list_display = ("code", "coupon", "organisation", "is_active", "created_at")
     list_filter = ("is_active",)
     search_fields = ("code", "coupon__name", "organisation__name", "organisation__organisation_id")
@@ -763,7 +1058,7 @@ class NotificationAdmin(ModelAdmin):
 @admin.register(GSTRegistrationMaster)
 class GSTRegistrationAdmin(
     SuperuserOnlyAdminMixin,
-    ModelAdmin,
+    ManagedAdmin,
 ):
 
     list_display = (
@@ -882,7 +1177,7 @@ class OutletGSTRegistrationForm(forms.ModelForm):
 @admin.register(OutletGSTRegistrationMaster)
 class OutletGSTRegistrationAdmin(
     SuperuserOnlyAdminMixin,
-    ModelAdmin,
+    ManagedAdmin,
 ):
 
     form = OutletGSTRegistrationForm
@@ -933,7 +1228,7 @@ class OutletGSTRegistrationAdmin(
 @admin.register(OrganisationGSTSettingsMaster)
 class OrganisationGSTSettingsAdmin(
     SuperuserOnlyAdminMixin,
-    ModelAdmin,
+    ManagedAdmin,
 ):
 
     list_display = (
@@ -1132,7 +1427,7 @@ class PrintLogoForm(forms.ModelForm):
 
 
 @admin.register(OrganisationPrintSettingsMaster)
-class OrganisationPrintSettingsAdmin(ModelAdmin):
+class OrganisationPrintSettingsAdmin(ManagedAdmin):
     form = PrintLogoForm
 
     list_display = (
@@ -1230,7 +1525,7 @@ class OrganisationPrintSettingsAdmin(ModelAdmin):
 
 
 @admin.register(OutletPrintSettingsMaster)
-class OutletPrintSettingsAdmin(ModelAdmin):
+class OutletPrintSettingsAdmin(ManagedAdmin):
     form = PrintLogoForm
 
     list_display = (
@@ -1355,7 +1650,7 @@ from .models import (
 )
 
 
-class POSReadOnlyAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
+class POSReadOnlyAdmin(SuperuserOnlyAdminMixin, ManagedAdmin):
     def has_add_permission(self, request):
         return False
 
@@ -1391,7 +1686,14 @@ class POSOrderAdmin(POSReadOnlyAdmin):
     ordering = ("-created_at", "-pk")
 
 
-for pos_model in (CustomerMaster, OrderItemMaster, InvoiceSequenceMaster):
+@admin.register(CustomerMaster)
+class CustomerAdmin(POSReadOnlyAdmin):
+    search_fields = ("name", "phone_number", "email")
+    list_display = ("name", "organisation", "phone_number", "is_active")
+    list_select_related = ("organisation",)
+
+
+for pos_model in (OrderItemMaster, InvoiceSequenceMaster):
     admin.site.register(pos_model, POSReadOnlyAdmin)
 
 
@@ -1437,8 +1739,18 @@ class PaymentRefundAdmin(POSReadOnlyAdmin):
 
 
 @admin.register(OrganisationPOSSettingsMaster, OutletPOSSettingsMaster)
-class POSSettingsAdmin(SuperuserOnlyAdminMixin, ModelAdmin):
-    pass
+class POSSettingsAdmin(SuperuserOnlyAdminMixin, ManagedAdmin):
+    def get_list_display(self, request):
+        parent = "organisation" if self.model is OrganisationPOSSettingsMaster else "outlet"
+        return (parent, "enable_dine_in", "enable_takeaway", "enable_delivery", "updated_at")
+
+    def get_list_select_related(self, request):
+        return ("organisation",) if self.model is OrganisationPOSSettingsMaster else ("outlet__organisation",)
+
+    def get_search_fields(self, request):
+        if self.model is OrganisationPOSSettingsMaster:
+            return ("organisation__name", "organisation__organisation_id")
+        return ("outlet__name", "outlet__organisation__name", "outlet__organisation__organisation_id")
 
 
 

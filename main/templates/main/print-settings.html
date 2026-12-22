@@ -110,10 +110,6 @@
     #dirtyBadge { display: none; }
     #dirtyBadge.show { display: inline-flex; }
 
-    /* ---------- Toast ---------- */
-    .pt-toast { position: fixed; right: 22px; bottom: 86px; z-index: 1090; display: flex; align-items: center; gap: 10px; max-width: 340px; padding: 12px 15px; background: var(--pine-950); color: #fff; border-radius: 12px; font-size: 11px; font-weight: 600; box-shadow: 0 14px 38px #11271f40; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .25s, transform .25s; }
-    .pt-toast.show { opacity: 1; transform: translateY(0); }
-    .pt-toast i { color: var(--citron); font-size: 15px; }
 
     /* ---------- Test print: only the receipt is printed ---------- */
     .pt-test-sheet { display: none; }
@@ -508,9 +504,9 @@
                             <div><b>Auto-print customer bill</b><small>Print after successful payment.</small></div>
                             <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="autoPrintBill" name="auto_print_bill" {% if print_values.auto_print_bill %}checked{% endif %}></div>
                         </label>
-                        <label class="pt-row" for="autoPrintKot">
+                        <label class="pt-row" for="autoPrintKot" {% if plan_locks.kitchen %}data-plan-lock="kitchen" tabindex="0" role="button" aria-haspopup="dialog"{% endif %}>
                             <div><b>Print kitchen token</b><small>Print the KOT after order confirmation.</small></div>
-                            <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="autoPrintKot" name="auto_print_kot" {% if print_values.auto_print_kot %}checked{% endif %}></div>
+                            <div class="form-check form-switch m-0 p-0"><input class="form-check-input" type="checkbox" role="switch" id="autoPrintKot" name="auto_print_kot" {% if plan_locks.kitchen %}disabled{% endif %} {% if print_values.auto_print_kot %}checked{% endif %}></div>
                         </label>
                         <div class="pt-row" style="cursor:default;">
                             <div><b>Number of copies</b><small>Copies printed for each bill (1 to 5).</small></div>
@@ -588,10 +584,6 @@
 
 </div><!-- /.page-container -->
 
-<div class="pt-toast" id="ptToast" role="status" aria-live="polite">
-    <i class="bi bi-check-circle-fill"></i>
-    <span id="ptToastText"></span>
-</div>
 
 <script>
     document.addEventListener("DOMContentLoaded", function () {
@@ -631,26 +623,10 @@
         let printMethod = printMethodValue.value || "browser";
 
 
-
         function markDirty() {
             dirtyBadge.classList.add("show");
         }
 
-        let toastTimer = null;
-
-        function toast(message) {
-            // The toast sits outside .print-page, so look it up on the document.
-            const el = document.getElementById("ptToast");
-
-            document.getElementById("ptToastText").textContent = message;
-            el.classList.add("show");
-
-            clearTimeout(toastTimer);
-
-            toastTimer = setTimeout(function () {
-                el.classList.remove("show");
-            }, 3500);
-        }
 
         function selectOne(buttons, active) {
             buttons.forEach(function (item) {
@@ -816,13 +792,13 @@
             if (
                 !/\.webp$/i.test(file.name) || (file.type && file.type !== "image/webp")
             ) {
-                toast("Please upload a WebP image.");
+                window.VersaBill.toast("Please upload a WebP image.", "warning");
                 logoInput.value = "";
                 return;
             }
 
             if (file.size > 200 * 1024) {
-                toast("Logo size must not exceed 200 KB.");
+                window.VersaBill.toast("Logo size must not exceed 200 KB.", "warning");
                 logoInput.value = "";
                 return;
             }
@@ -1045,7 +1021,6 @@
             templateStyle.slice(1);
 
 
-
         // --------------------------------------------------
         // Test print
         // --------------------------------------------------
@@ -1083,7 +1058,7 @@
                 window.print();
             } catch (error) {
                 cleanup();
-                toast("Unable to open test print.");
+                window.VersaBill.toast("Unable to open test print.", "warning");
             }
         }
 
@@ -1124,7 +1099,7 @@
                 !["58mm", "80mm"].includes(paperSelect.value)
             ) {
                 event.preventDefault();
-                toast("Please select a valid thermal paper size.");
+                window.VersaBill.toast("Please select a valid thermal paper size.", "warning");
                 return;
             }
 
@@ -1133,7 +1108,7 @@
                 !["A4", "A5"].includes(paperSelect.value)
             ) {
                 event.preventDefault();
-                toast("Please select a valid regular paper size.");
+                window.VersaBill.toast("Please select a valid regular paper size.", "warning");
                 return;
             }
 
@@ -1143,7 +1118,7 @@
                 Number(copies.value) > 5
             ) {
                 event.preventDefault();
-                toast("Number of copies must be between 1 and 5.");
+                window.VersaBill.toast("Number of copies must be between 1 and 5.", "warning");
                 return;
             }
 

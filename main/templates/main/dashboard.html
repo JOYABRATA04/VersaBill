@@ -566,7 +566,7 @@
             <div><span>Active tables</span><b>{{ table_total }}</b></div>
           </div>
         </div>
-        {% if not dashboard_all and workspace_nav.orders %}<a class="dv-link" href="{% url 'main:tables' %}">Floor plan <i class="bi bi-arrow-right"></i></a>{% endif %}
+        {% if not dashboard_all and workspace_nav.orders %}<a class="dv-link" {% if plan_locks.tables %}data-plan-lock="tables" aria-haspopup="dialog" {% endif %}href="{% url 'main:tables' %}">Floor plan <i class="bi bi-arrow-right"></i></a>{% endif %}
       </section>
       {% endif %}
     </div>
