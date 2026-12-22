@@ -21,6 +21,8 @@ async function profile() {
       page.on('pageerror', error => errors.push(error.message));
       let response = await page.goto(base + '/main/auth/', {waitUntil: 'load'});
       assert.equal(response.status(), 200);
+      const ignore = page.getByRole('button', {name: 'Ignore', exact: true});
+      if (await ignore.isVisible()) await ignore.click();
       await page.locator('#staffTab').click();
       assert.equal(await page.locator('#staffTab').getAttribute('aria-pressed'), 'true');
       await page.locator('#adminTab').click();
@@ -77,6 +79,7 @@ async function profile() {
         await page.locator('#paperSize').selectOption(paper);
         assert.equal(await page.locator('#printReceipt').getAttribute('data-paper'), paper);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert.ok(await page.locator('#printReceipt').evaluate(node => node.getBoundingClientRect().width <= node.parentElement.clientWidth + 1), 'Receipt exceeds preview');
         assert.ok(overflow <= 1, `Print settings ${paper} at ${width} has ${overflow}px overflow`);
       }
       assert.deepEqual(errors, []);

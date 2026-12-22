@@ -99,7 +99,10 @@ def invoices(request):
         filtered = filtered.filter(balance__gt=0)
     else:
         status = 'all'
-    filtered = filtered.select_related('order','order__outlet').order_by('-issued_at','-pk')
+    filtered = filtered.select_related('order__outlet').only(
+        'number', 'issued_at', 'snapshot', 'order__outlet__name', 'order__order_number',
+        'order__billing_mode', 'order__currency', 'order__total',
+    ).order_by('-issued_at', '-pk')
     if export:
         if error:
             return HttpResponse("Choose a valid export range of at most 366 days.", status=400)
@@ -114,7 +117,7 @@ def invoices(request):
     # Separate currencies; include outlets without issued invoices in comparison.
     comparison = []
     if request.workspace_organisation_scope:
-        outlets = list(request.workspace_outlets.order_by('name', 'pk').values('pk', 'name'))
+        outlets = [{'pk': row.pk, 'name': row.name} for row in request.workspace_outlets]
         rows = list(base.order_by().values('order__outlet_id', 'order__currency').annotate(
             documents=Count('pk'), invoiced=Sum('order__total'), collected=Sum('paid'),
             outstanding=Sum('balance'), gst=Sum('order__gst_amount'), cess=Sum('order__cess_amount')))
@@ -132,7 +135,10 @@ def invoices(request):
     paid_count = sum(row['paid_documents'] for row in totals)
     count = sum(row['documents'] for row in totals)
     pending = count - paid_count
-    page = Paginator(filtered,25).get_page(request.GET.get('page'))
+    paginator = Paginator(filtered, 25)
+    if status == 'all' and not q:
+        paginator.count = count
+    page = paginator.get_page(request.GET.get('page'))
     page.object_list = [row_values(i) for i in page.object_list]
     detail = None
     if request.GET.get('invoice'):

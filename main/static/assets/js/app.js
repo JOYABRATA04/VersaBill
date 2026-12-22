@@ -399,6 +399,7 @@
           headers:{'X-Minty-Live':inbox.dataset.live}, cache:'no-store',
           credentials:'same-origin', redirect:'error', signal:controller.signal
         });
+        if (response.status === 429) delay = Math.max(delay, 10000);
         if ([401,403,404].includes(response.status)) {
           status.textContent = 'Reload this page to resume live updates.';
           suspended = true;
@@ -666,12 +667,6 @@
       if (status) status.textContent = tableStatus;
     });
   });
-
-  // Report / dashboard range selector is consumed by pages.js.
-  $$('[data-chart-range]').forEach(button => button.addEventListener('click', () => {
-    $$('[data-chart-range]').forEach(item => item.classList.toggle('active', item === button));
-    app.updateSalesChart?.(Number(button.dataset.chartRange));
-  }));
 
   // Keyboard shortcuts: Cmd/Ctrl+K focuses the POS search when present.
   document.addEventListener('keydown', event => {

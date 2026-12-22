@@ -3,14 +3,14 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, Exists, OuterRef, Sum, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Sum, Q
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 from django.views.decorators.cache import never_cache
 
 from .access_control import workspace_required, has_permission
-from .models import (OrderMaster, OrderItemMaster, KitchenTicketMaster,
+from .models import (OrderMaster, OrderItemMaster, KitchenTicketMaster, OutletMaster,
                      UserOutletAssignmentMaster, DiningTableMaster)
 from .reporting_queries import completed_day, payment_activity
 from .services.order_numbering import display_number
@@ -24,10 +24,27 @@ def money(value, currency):
     return f'{SYMBOLS.get(currency, currency + " ")}{value or ZERO:,.2f}'
 
 
-def metrics(qs):
-    row = qs.aggregate(sales=Sum('total'), orders=Count('pk'))
-    row['sales'] = row['sales'] or ZERO
-    row['average'] = row['sales'] / row['orders'] if row['orders'] else ZERO
+def dashboard_totals(paid, today, yesterday, elapsed, start, now, days, org):
+    """Scan the two adjacent ranges once, keeping the original half-open windows."""
+    span = timedelta(days=days)
+    current = Q(completed_at__gte=today)
+    previous = Q(completed_at__gte=yesterday, completed_at__lt=yesterday + elapsed)
+    selected = Q(completed_at__gte=start)
+    customer = Q(customer__organisation=org)
+    row = period(paid, start - span, now).aggregate(
+        sales=Sum("total", filter=current), orders=Count("pk", filter=current),
+        old_sales=Sum("total", filter=previous), old_orders=Count("pk", filter=previous),
+        range_sales=Sum("total", filter=selected),
+        previous_sales=Sum("total", filter=Q(completed_at__lt=now - span)),
+        customers=Count("customer_id", distinct=True, filter=selected & customer),
+        today_customers=Count("customer_id", distinct=True, filter=current & customer),
+        walkins=Count("pk", filter=selected & Q(customer__isnull=True)),
+    )
+    for field in ("sales", "old_sales", "range_sales", "previous_sales"):
+        row[field] = row[field] or ZERO
+    for prefix in ("", "old_"):
+        count = row[prefix + "orders"]
+        row[prefix + "average"] = row[prefix + "sales"] / count if count else ZERO
     return row
 
 
@@ -96,7 +113,10 @@ def dashboard(request):
     paid = base.filter(status=OrderMaster.Status.COMPLETED, completed_at__isnull=False)
     currencies = list(paid.order_by().values_list('currency', flat=True).distinct())
     if not currencies:
-        currencies = sorted({getattr(getattr(o, 'store_settings', None), 'currency', 'INR') for o in outlets}) or ['INR']
+        settings = OutletMaster.objects.filter(organisation=org, pk__in=ids).order_by().values_list(
+            'store_settings__currency', flat=True,
+        ).distinct()
+        currencies = {value or 'INR' for value in settings} or {'INR'}
     currencies = sorted(currencies)
     currency = request.GET.get('currency', '')
     if currency not in currencies:
@@ -110,11 +130,8 @@ def dashboard(request):
     elapsed = now - today_start
     current = period(paid, today_start, now)
     yesterday = today_start - timedelta(days=1)
-    previous = period(paid, yesterday, yesterday + elapsed)
     selected = period(paid, start, now)
-    previous_range = period(paid, start-timedelta(days=days), now-timedelta(days=days))
-    current_metrics, old_metrics = metrics(current), metrics(previous)
-    range_metrics, old_range = metrics(selected), metrics(previous_range)
+    totals = dashboard_totals(paid, today_start, yesterday, elapsed, start, now, days, org)
     dates = [today - timedelta(days=days - 1 - i) for i in range(days)]
     trend = daily_trend(selected, dates)
     # Aggregate each relation independently: joining payments and lines would multiply sales.
@@ -128,7 +145,7 @@ def dashboard(request):
         p['display'] = money(p['amount'], currency)
         p['share'] = round(float(p['amount']/collected*100), 1) if collected else 0
     channel_counts = dict(current.values('mode').annotate(n=Count('pk')).values_list('mode','n'))
-    channels = [{'label': label, 'count': channel_counts.get(code,0), 'share': round(channel_counts.get(code,0)*100/current_metrics['orders'],1) if current_metrics['orders'] else 0, 'icon': icon}
+    channels = [{'label': label, 'count': channel_counts.get(code,0), 'share': round(channel_counts.get(code,0)*100/totals['orders'],1) if totals['orders'] else 0, 'icon': icon}
                 for code,label,icon in [('walk_in','Walk-in','shop'),('dine_in','Dine in','cup-hot'),('takeaway','Takeaway','bag'),('delivery','Delivery','bicycle')]]
     top = list(OrderItemMaster.objects.filter(order__in=current).values('item_id','item_name','stock_unit').annotate(qty=Sum('quantity'), sales=Sum('total')).order_by('-sales','item_id')[:5])
     for item in top:
@@ -136,9 +153,9 @@ def dashboard(request):
     can_staff = member.role.code == 'owner' or has_permission(member, 'staff.manage')
     assignments = UserOutletAssignmentMaster.objects.filter(outlet_id__in=ids, membership__organisation=org, membership__is_active=True, membership__user__is_active=True, is_active=True)
     staff_by = dict(assignments.values('outlet_id').annotate(n=Count('membership__user_id',distinct=True)).values_list('outlet_id','n')) if can_staff else {}
-    customer_count = selected.filter(customer__organisation=org).values('customer_id').distinct().count()
+    customer_count = totals['customers']
     repeated = selected.filter(customer__organisation=org).values('customer_id').annotate(n=Count('pk')).filter(n__gte=2).count()
-    walkins = selected.filter(customer__isnull=True).count()
+    walkins = totals['walkins']
     outlet_sales = {r['outlet_id']:r for r in selected.values('outlet_id').annotate(sales=Sum('total'), orders=Count('pk'), customers=Count('customer_id', filter=Q(customer__organisation=org), distinct=True))}
     comparison = []
     max_sales = max((r['sales'] for r in outlet_sales.values()), default=ZERO)
@@ -158,7 +175,10 @@ def dashboard(request):
     running = base.filter(
         Q(status__in=['draft', 'held']) | (Q(status='completed') & Exists(unfinished_kitchen))
     )
-    occupied = running.filter(dining_table__in=tables).order_by().values('dining_table_id').distinct().count()
+    running_summary = running.aggregate(
+        orders=Count('pk'), occupied=Count('dining_table_id', distinct=True, filter=Q(dining_table__in=tables)),
+    )
+    occupied = running_summary['occupied']
     preparing = base.exclude(status='cancelled').filter(kitchen_tickets__status__in=['new','preparing']).distinct().count()
     ready = base.exclude(status='cancelled').filter(kitchen_tickets__status='ready').exclude(pk__in=base.filter(kitchen_tickets__status__in=['new','preparing']).values('pk')).distinct().count()
     # No customer PII is rendered without customer permission. No order list without order permission.
@@ -168,13 +188,23 @@ def dashboard(request):
         if not can_orders:
             return []
         result=[]
-        for o in qs.select_related('outlet','customer','dining_table').prefetch_related('kitchen_tickets').order_by('-created_at','-pk')[:limit]:
+        orders = qs.select_related('outlet', 'customer', 'dining_table').only(
+            'order_number', 'outlet__name', 'customer__organisation_id', 'customer__name',
+            'dining_table__outlet_id', 'dining_table__name', 'mode', 'status', 'created_at', 'total', 'currency',
+        ).prefetch_related(Prefetch(
+            'kitchen_tickets', queryset=KitchenTicketMaster.objects.only('order_id', 'status'),
+        ))
+        for o in orders.order_by('-created_at', '-pk')[:limit]:
             label, style = status_of(o)
             result.append({'number':display_number(o),'outlet':o.outlet.name,'time':o.created_at.astimezone(TZ).strftime('%d %b, %I:%M %p'),'customer':(o.customer.name or 'Registered customer') if can_customers and o.customer_id and o.customer.organisation_id==org.pk else 'Walk-in' if not o.customer_id else 'Registered customer','mode':o.dining_table.name if o.dining_table_id and o.dining_table.outlet_id==o.outlet_id else o.get_mode_display(),'status':label,'style':style,'payment':o.get_status_display(),'total':money(o.total,o.currency)})
         return result
-    cards = [{'label':"Today's sales",'value':money(current_metrics['sales'],currency),'change':change(current_metrics['sales'],old_metrics['sales']),'icon':'currency-rupee','tone':'mint'}, {'label':'Paid orders today','value':current_metrics['orders'],'change':change(current_metrics['orders'],old_metrics['orders']),'icon':'bag-check','tone':'blue'}, {'label':'Average order value','value':money(current_metrics['average'],currency),'change':change(current_metrics['average'],old_metrics['average']),'icon':'graph-up-arrow','tone':'amber'}]
-    cards.append({'label':'Active outlets' if all_outlets else 'Table occupancy' if table_total else 'Customers today','value':len(outlets) if all_outlets else f'{occupied*100/table_total:.0f}%' if table_total else current.filter(customer__organisation=org).values('customer_id').distinct().count(),'change':'Current workspace','icon':'buildings' if all_outlets else 'people','tone':'violet'})
+    unique_staff = 0
+    if can_staff:
+        unique_staff = (assignments.values('membership__user_id').distinct().count()
+                        if all_outlets else staff_by.get(ids[0], 0))
+    cards = [{'label':"Today's sales",'value':money(totals['sales'],currency),'change':change(totals['sales'],totals['old_sales']),'icon':'currency-rupee','tone':'mint'}, {'label':'Paid orders today','value':totals['orders'],'change':change(totals['orders'],totals['old_orders']),'icon':'bag-check','tone':'blue'}, {'label':'Average order value','value':money(totals['average'],currency),'change':change(totals['average'],totals['old_average']),'icon':'graph-up-arrow','tone':'amber'}]
+    cards.append({'label':'Active outlets' if all_outlets else 'Table occupancy' if table_total else 'Customers today','value':len(outlets) if all_outlets else f'{occupied*100/table_total:.0f}%' if table_total else totals['today_customers'],'change':'Current workspace','icon':'buildings' if all_outlets else 'people','tone':'violet'})
     return render(request,'main/dashboard.html',{
         'page_name':'dashboard','dashboard_all':all_outlets,'dashboard_scope':org.name if all_outlets else outlets[0].name,
-        'cards':cards,'days':days,'currencies':currencies,'currency':currency,'range_total':money(range_metrics['sales'],currency), 'range_change':change(range_metrics['sales'],old_range['sales']), 'trend':trend,'payment_chart':{'labels':[p['method_name'] for p in payments],'values':[float(p['amount']) for p in payments]},'payments':payments,'collected':money(collected,currency),'channels':channels,'top_items':top,'comparison':comparison,'can_staff':can_staff,'unique_staff':assignments.values('membership__user_id').distinct().count() if can_staff else 0,'customer_count':customer_count,'repeated':repeated,'walkins':walkins,'table_total':table_total,'occupied':occupied,'available':table_total-occupied,'running_count':running.count(),'preparing':preparing,'ready':ready,'recent':rows(base,8),'live':rows(running,4),'dashboard_can_orders':can_orders,'dashboard_can_customers':can_customers,'as_of':now.astimezone(TZ).strftime('%d %b, %I:%M %p IST'),
+        'cards':cards,'days':days,'currencies':currencies,'currency':currency,'range_total':money(totals['range_sales'],currency), 'range_change':change(totals['range_sales'],totals['previous_sales']), 'trend':trend,'payment_chart':{'labels':[p['method_name'] for p in payments],'values':[float(p['amount']) for p in payments]},'payments':payments,'collected':money(collected,currency),'channels':channels,'top_items':top,'comparison':comparison,'can_staff':can_staff,'unique_staff':unique_staff,'customer_count':customer_count,'repeated':repeated,'walkins':walkins,'table_total':table_total,'occupied':occupied,'available':table_total-occupied,'running_count':running_summary['orders'],'preparing':preparing,'ready':ready,'recent':rows(base,8),'live':rows(running,4),'dashboard_can_orders':can_orders,'dashboard_can_customers':can_customers,'as_of':now.astimezone(TZ).strftime('%d %b, %I:%M %p IST'),
     })

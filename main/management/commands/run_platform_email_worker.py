@@ -1,22 +1,67 @@
-from datetime import time
+from datetime import time, timedelta
+from functools import lru_cache
+from math import ceil
 from time import sleep
 
+from django.core.checks import Tags
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.core.mail import mailers
 from django.core.management import BaseCommand, CommandError, call_command
-from django.db import close_old_connections
+from django.db import close_old_connections, connections
+from django.db.models import Exists
 from django.utils import timezone
 
+from main import live
 from main.email_delivery import State, attempt_delivery, due_sources, expire_claims, send_platform_mail
 from main.hot_lead_email import send_hot_lead_confirmations
 from main.member_welcome_email import send_member_welcome_emails
-from main.models import EmailDelivery, LicenseMaster, OrganisationMaster, PlatformSettingMaster
+from main.models import (
+    EmailDelivery, HotLeadMaster, LicenseMaster, MemberWelcomeEmail, OrganisationMaster, PlatformSettingMaster,
+)
 from main.platform_email_templates import render_email
 from main.transactional_email import transactional_email
 
 
+RESCAN_SECONDS = 300
+
+
+@lru_cache(maxsize=1)
+def wake_client():
+    from redis import Redis
+    from redis.backoff import NoBackoff
+    from redis.retry import Retry
+    return Redis.from_url(live.URL, socket_connect_timeout=1, socket_timeout=RESCAN_SECONDS + 5,
+                          retry=Retry(NoBackoff(), 0), max_connections=1)
+
+
+def wait_for_mail(seconds, stderr):
+    if live.URL:
+        try:
+            wake_client().blpop(live.MAIL_WAKE, timeout=seconds)
+            return
+        except Exception as exc:
+            stderr.write(f"Mail wake unavailable ({type(exc).__name__}). Using timed recovery.")
+    sleep(min(seconds, 60))
+
+
+def next_check(last_reminder, now):
+    # BLPOP must not sleep past a future activation, retry or local noon.
+    local = timezone.localtime(now, timezone.get_default_timezone())
+    noon = local.replace(hour=12, minute=0, second=0, microsecond=0)
+    deadline = now + timedelta(seconds=RESCAN_SECONDS)
+    if local < noon:
+        deadline = min(deadline, noon)
+    elif last_reminder and last_reminder + timedelta(minutes=5) > local:
+        deadline = min(deadline, last_reminder + timedelta(minutes=5))
+    due = EmailDelivery.objects.filter(
+        state=State.PENDING, available_at__gt=now, available_at__lt=deadline,
+    ).order_by("available_at").values_list("available_at", flat=True).first()
+    return max(1, ceil(((due or deadline) - now).total_seconds()))
+
+
 class Command(BaseCommand):
+    requires_system_checks = [Tags.models]
     help = "Send queued activation, organisation, member and contact emails, and run expiry reminders from noon."
 
     def add_arguments(self, parser):
@@ -25,9 +70,14 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         last_reminder_date = None
         while True:
+            delay = 60
             try:
                 close_old_connections()
+                started = timezone.now()
                 last_reminder_date = self.process_emails(last_reminder_date)
+                if not options["once"] and live.URL:
+                    delay = 1 if self.more else next_check(last_reminder_date, started)
+                    delay = max(1, delay - int((timezone.now() - started).total_seconds()))
             except Exception as exc:
                 if options["once"]:
                     raise
@@ -37,12 +87,28 @@ class Command(BaseCommand):
 
             if options["once"]:
                 return
-            sleep(60)
+            # No idle MySQL connection during a blocking Redis wait.
+            connections.close_all()
+            wait_for_mail(delay, self.stderr)
 
     def process_emails(self, last_reminder_date):
-        expire_claims()
-        platform = PlatformSettingMaster.get_settings()
-        local_now = timezone.localtime(timezone.now(), timezone.get_default_timezone())
+        self.more = False
+        now = timezone.now()
+        # One read for an idle cycle. Keep the durable claim and source checks
+        # in each sender, even if another process observed the same work.
+        platform, created = PlatformSettingMaster.objects.annotate(
+            expired_claims=Exists(EmailDelivery.objects.filter(state=State.SENDING, available_at__lte=now)),
+            welcomes=Exists(OrganisationMaster.objects.filter(is_active=True, pending_welcome_email__gt="")),
+            contacts=Exists(HotLeadMaster.objects.filter(confirmation_status=HotLeadMaster.ConfirmationStatus.PENDING)),
+            invitations=Exists(MemberWelcomeEmail.objects.all()),
+            activations=Exists(EmailDelivery.objects.filter(
+                kind="plan_activation", state=State.PENDING, available_at__lte=now, generation="",
+            )),
+        ).get_or_create(pk=1)
+        # An INSERT does not return annotations. Scan enabled queues on first use.
+        if created or platform.expired_claims:
+            expire_claims()
+        local_now = timezone.localtime(now, timezone.get_default_timezone())
         if platform.expiry_reminder_enabled and local_now.time() >= time(12) and (last_reminder_date is None or (local_now - last_reminder_date).total_seconds() >= 300):
             try:
                 call_command("send_plan_expiry_reminders", stdout=self.stdout, stderr=self.stderr)
@@ -51,23 +117,28 @@ class Command(BaseCommand):
             else:
                 last_reminder_date = local_now
 
-        if platform.welcome_email_enabled:
+        if platform.welcome_email_enabled and (created or platform.welcomes):
             self.send_welcome_emails(platform)
 
-        if platform.hot_lead_confirmation_enabled:
-            send_hot_lead_confirmations(platform)
+        if platform.hot_lead_confirmation_enabled and (created or platform.contacts):
+            self.more |= send_hot_lead_confirmations(platform)
 
-        if platform.member_welcome_email_enabled:
-            send_member_welcome_emails(platform)
+        if platform.member_welcome_email_enabled and (created or platform.invitations):
+            self.more |= send_member_welcome_emails(platform)
 
-        if platform.activation_email_enabled:
+        if platform.activation_email_enabled and (created or platform.activations):
             self.send_activations(platform)
 
         return last_reminder_date
 
     def send_welcome_emails(self, platform):
-        pending = OrganisationMaster.objects.filter(is_active=True).exclude(pending_welcome_email="")
-        for organisation in due_sources(pending, "organisation").order_by("pk")[:25]:
+        pending = OrganisationMaster.objects.filter(is_active=True, pending_welcome_email__gt="")
+        batch = list(due_sources(pending, "organisation").only(
+            "name", "organisation_id", "pending_welcome_email",
+        ).order_by("pk")[:25])
+        if len(batch) == 25:
+            self.more = True
+        for organisation in batch:
             recipient = organisation.pending_welcome_email
             subject, body = render_email(
                 platform.welcome_email_subject,
@@ -102,11 +173,13 @@ class Command(BaseCommand):
             kind="plan_activation", state=State.PENDING, available_at__lte=now, generation="",
         )
         ids = list(pending.order_by("available_at", "pk").values_list("source_id", flat=True)[:25])
+        if len(ids) == 25:
+            self.more = True
         if not ids:
             return
         grants = LicenseMaster.objects.filter(source="payment").select_related(
             "subscription__organisation",
-        ).in_bulk(ids)
+        ).defer("payment_reference", "confirmed_by", "subscription__organisation__address").in_bulk(ids)
         for pk in ids:
             grant = grants.get(pk)
             if not grant or not grant.is_valid or not grant.subscription.organisation.is_active:

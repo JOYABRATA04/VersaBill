@@ -43,6 +43,10 @@ def workspace_context(request):
         "workspace_can_view_organisation": False,
     }
 
+    match = getattr(request, "resolver_match", None)
+    if match and (match.namespace != "main" or match.url_name == "auth"):
+        return empty
+
     user = getattr(request, "user", None)
 
     if not user or not user.is_authenticated:
@@ -65,7 +69,12 @@ def workspace_context(request):
     if outlets_qs is None:
         outlets_qs = get_allowed_outlets(membership)
 
-    outlets = list(outlets_qs)
+    can_switch_outlet = can_switch_outlets(membership)
+    current = getattr(request, "workspace_outlet", None)
+    if current and not can_switch_outlet and match and match.url_name != "print-settings":
+        outlets = [current]
+    else:
+        outlets = list(outlets_qs)
     organisation_scope = getattr(request, "workspace_organisation_scope", None)
     if organisation_scope is None:
         organisation_scope = organisation_scope_active(request, membership, outlets_qs)
@@ -106,8 +115,6 @@ def workspace_context(request):
         "print": "settings.manage" in codes and (has_outlet or organisation_scope),
         "payment_types": owner,
     }
-    can_switch_outlet = can_switch_outlets(membership)
-
     # Profile information.
     full_name = (
         membership.display_name
@@ -248,6 +255,9 @@ def notification_feed(request):
             add("Subscription ending soon", f"{grant.plan_name} ends on {end}.",
                 max(term.starts_at, term.ends_at - timedelta(days=threshold)), "warning", target)
 
+    if not expanded and any(row["unread"] for row in entries):
+        return JsonResponse({"unread": True})
+
     outlet = request.session.get("active_outlet_id")
     if outlet and not request.workspace_organisation_scope:
         allowed = request.workspace_outlets.filter(pk=outlet).values("pk")
@@ -255,12 +265,15 @@ def notification_feed(request):
             since = now - timedelta(days=1)
             if seen and not expanded:
                 since = max(since, seen)
-            ticket = KitchenTicketMaster.objects.filter(
+            tickets = KitchenTicketMaster.objects.filter(
                 order__organisation=org, order__outlet_id__in=allowed, status="new",
                 created_at__gte=since, created_at__lte=now,
-            ).exclude(order__status=OrderMaster.Status.CANCELLED).order_by("-created_at").values(
+            ).exclude(order__status=OrderMaster.Status.CANCELLED)
+            if not expanded and tickets.exists():
+                return JsonResponse({"unread": True})
+            ticket = tickets.order_by("-created_at").values(
                 "number", "created_at", "order__outlet__name",
-            ).first()
+            ).first() if expanded else None
             if ticket:
                 add("New kitchen ticket", f"KOT {ticket['number']} · {ticket['order__outlet__name']}",
                     ticket["created_at"], target="kitchen")

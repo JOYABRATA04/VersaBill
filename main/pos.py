@@ -18,7 +18,7 @@ from .services.stock import check_stock
 from .services.coupon_recommendation import best_coupon, has_active_coupons
 from .payment_confirmation import checkout_payment_types
 from .pos_invoices import outlet_print_settings
-from .services.pricing import catalogue, prepare_quote, price_quote, allowed_modes, currency_for, MODES, quote_fingerprint
+from .services.pricing import catalogue, prepare_quote, price_quote, billing_config, MODES, quote_fingerprint
 
 
 @never_cache
@@ -29,10 +29,9 @@ def pos_page(request):
     items = catalogue(organisation, outlet)
     categories = MenuCategoryMaster.objects.filter(organisation=organisation, is_active=True,
         items__in=items).distinct()
-    modes = allowed_modes(organisation, outlet)
+    currency, modes, _, _ = billing_config(organisation, outlet)
     has_dine_in = 'dine_in' in modes
     kitchen_enabled = restaurant_enabled(organisation) or request.workspace_subscription.status == "trial"
-    currency = currency_for(outlet)
     return render(request, 'main/pos.html', {
         'pos_uses_tables': has_dine_in and uses_dining_tables(organisation, outlet),
         'page_name': 'pos', 'pos_categories': categories,
@@ -97,7 +96,8 @@ def quote(request):
         except ValidationError as exc:
             stock_error = '; '.join(exc.messages)
         recommendation = None
-        if not code and not stock_error:
+        offers = has_active_coupons(request.workspace_organisation, outlet, result['currency'])
+        if offers and not code and not stock_error:
             recommendation = best_coupon(prepared=prepared, customer=customer, baseline=result)
         fingerprint = quote_fingerprint(result)
         if data.get('compact') is True:
@@ -113,7 +113,7 @@ def quote(request):
             payload = result
         return JsonResponse({'ok': True, **payload, 'quote_fingerprint': fingerprint,
             'invoice_error': invoice_error, 'stock_error': stock_error, 'recommendation': recommendation,
-            'offers': has_active_coupons(request.workspace_organisation, outlet, result['currency'])})
+            'offers': offers})
     except (ValueError, TypeError, KeyError, OverflowError):
         return JsonResponse({'ok': False, 'error': 'Invalid cart request.'}, status=400)
     except ValidationError as exc:
@@ -155,20 +155,37 @@ def products(request):
 
 def product_queryset(org, outlet):
     balances = InventoryStockBalanceMaster.objects.filter(outlet_id=outlet.pk, item_id=OuterRef('pk')).order_by()
-    return catalogue(org, outlet).select_related(None).select_related('category').only(
-        'name', 'category__name', 'image_url', 'sku', 'barcode', 'stock_unit', 'track_inventory',
+    # Project only the catalogue payload. Avoid building two model objects
+    # per card or lazily loading deferred fields while serialising the page.
+    return catalogue(org, outlet).values(
+        'pk', 'name', 'category_id', 'category__name', 'pos_price', 'image_url',
+        'sku', 'barcode', 'stock_unit', 'track_inventory',
     ).annotate(stock_qty=Subquery(balances.values('quantity_on_hand')[:1]),
                reorder=Subquery(balances.values('reorder_level')[:1]))
 
 
 def product_page(qs, number=1):
-    page = Paginator(qs, 48).get_page(number)
+    size = 48
+    if str(number) == '1':
+        # Small menus need no count. Keep exact counts for larger catalogues.
+        rows = list(qs[:size + 1])
+        more = len(rows) > size
+        return {'ok': True, 'items': [product_data(item) for item in rows[:size]], 'has_next': more,
+                'page': 1, 'count': qs.count() if more else len(rows)}
+    page = Paginator(qs, size).get_page(number)
     return {'ok': True, 'items': [product_data(item) for item in page], 'has_next': page.has_next(),
             'page': page.number, 'count': page.paginator.count}
 
 
 def product_data(item):
-    return {'id': str(item.pk), 'name': item.name, 'category': str(item.category_id), 'category_name': item.category.name, 'price': str(item.pos_price), 'image': item.image_url, 'sku': item.sku or '', 'barcode': item.barcode or '', 'unit': item.stock_unit, 'tracked':item.track_inventory, 'stock':str(item.stock_qty) if item.stock_qty is not None else None, 'low_stock':bool(item.stock_qty is not None and item.reorder is not None and item.stock_qty <= item.reorder)}
+    stock, reorder = item['stock_qty'], item['reorder']
+    return {
+        'id': str(item['pk']), 'name': item['name'], 'category': str(item['category_id']),
+        'category_name': item['category__name'], 'price': str(item['pos_price']), 'image': item['image_url'],
+        'sku': item['sku'] or '', 'barcode': item['barcode'] or '', 'unit': item['stock_unit'],
+        'tracked': item['track_inventory'], 'stock': str(stock) if stock is not None else None,
+        'low_stock': stock is not None and reorder is not None and stock <= reorder,
+    }
 
 
 @workspace_required(permission='products.manage', require_outlet=True)

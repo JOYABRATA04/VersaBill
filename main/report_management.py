@@ -196,7 +196,7 @@ def reports(request):
         row['collected'] = tender.get('collected', ZERO)
     comparison = []
     if request.workspace_organisation_scope:
-        outlets = list(request.workspace_outlets.order_by('name','pk').values('pk','name'))
+        outlets = [{'pk': row.pk, 'name': row.name} for row in request.workspace_outlets]
         if len(outlets)>1:
             grouped = {(r['outlet_id'],r['currency']):r for r in financial_rows(current_rows, 'outlet_id', 'currency')}
             for currency in currencies or ['']:

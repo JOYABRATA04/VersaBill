@@ -15,13 +15,17 @@ from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from .models import KitchenTicketMaster, NotificationMaster, SubscriptionMaster
+from .models import (
+    EmailDelivery, HotLeadMaster, KitchenTicketMaster, MemberWelcomeEmail, NotificationMaster,
+    OrganisationMaster, PlatformSettingMaster, SubscriptionMaster,
+)
 
 log = logging.getLogger(__name__)
 CHANNEL = f"{settings.CACHE_NAMESPACE}:minty:live:1"
 URL = os.environ.get("MINTY_LIVE_REDIS_URL") or (
     settings.CACHES["default"]["LOCATION"] if not settings.DEBUG else None
 )
+MAIL_WAKE = f"{settings.CACHE_NAMESPACE}:minty:mail:wake"
 LIFETIME = 12 * 3600
 PATH = "/main/live/"
 
@@ -48,6 +52,25 @@ def ticket(request, member, outlet, kitchen, inventory, subscription):
 def publish(topic, using=None):
     # A rolled-back sale must never chime. No network calls under row locks.
     transaction.on_commit(lambda: bus.publish(topic), using=using, robust=True)
+
+
+@receiver(post_save, sender=OrganisationMaster)
+@receiver(post_save, sender=HotLeadMaster)
+@receiver(post_save, sender=MemberWelcomeEmail)
+@receiver(post_save, sender=PlatformSettingMaster)
+@receiver(post_save, sender=EmailDelivery)
+def wake_mail(sender, instance, using, created, **kwargs):
+    # The contact INSERT may use a SQL expression for its switch. The worker
+    # always rechecks the committed row and current platform settings.
+    if not URL or kwargs.get("raw"):
+        return
+    if sender is OrganisationMaster and not instance.__dict__.get("pending_welcome_email"):
+        return
+    if sender is HotLeadMaster and not created:
+        return
+    if sender is EmailDelivery and (instance.kind != "plan_activation" or instance.state != "pending"):
+        return
+    publish(MAIL_WAKE, using)
 
 
 @receiver(post_save, sender=KitchenTicketMaster)
@@ -100,6 +123,12 @@ def send_changes(topics):
     stamp = time.time_ns() // 1000
     with publisher().pipeline(transaction=False) as pipe:
         for topic in topics:
+            if topic == MAIL_WAKE:
+                # One coalesced, expiring hint. Never put addresses or jobs in Redis.
+                pipe.lpush(MAIL_WAKE, "1")
+                pipe.ltrim(MAIL_WAKE, 0, 0)
+                pipe.expire(MAIL_WAKE, 300)
+                continue
             pipe.set(f"{CHANNEL}:{topic}", stamp, ex=LIFETIME)
             pipe.publish(CHANNEL, f"{stamp} {topic}")
         pipe.execute()
@@ -112,6 +141,7 @@ class Bus:
         self.recent = OrderedDict()
         self.loop = self.reader = self.client = self.flush = None
         self.pending = set()
+        self.sessions = defaultdict(int)
 
     def publish(self, topic):
         if self.loop and self.loop.is_running():
@@ -154,12 +184,15 @@ class Bus:
     async def listen(self, ready):
         try:
             async with self.client.pubsub() as subscription:
-                await subscription.subscribe(CHANNEL)
+                # A stalled Redis handshake must not strand every later reconnect.
+                async with asyncio.timeout(4):
+                    await subscription.subscribe(CHANNEL)
+                    ack = await subscription.get_message(ignore_subscribe_messages=False, timeout=None)
+                    if not ack or ack["type"] != "subscribe":
+                        raise ConnectionError("Live subscription unavailable")
+                    ready.set_result(True)
                 async for row in subscription.listen():
-                    if row["type"] == "subscribe":
-                        if not ready.done():
-                            ready.set_result(True)
-                    elif row["type"] == "message":
+                    if row["type"] == "message":
                         stamp, topic = row["data"].split(" ", 1)
                         self.deliver(topic, int(stamp))
         except Exception:
@@ -170,8 +203,9 @@ class Bus:
             # Reconnect with a version check, without querying workspace tables.
             for queues in self.listeners.values():
                 for queue in queues:
-                    if not queue.full():
-                        queue.put_nowait(None)
+                    if queue.full():
+                        queue.get_nowait()
+                    queue.put_nowait(None)
 
     async def versions(self, topics):
         if not URL:
@@ -254,10 +288,21 @@ async def events(scope, receive, send):
         while (await receive())["type"] != "http.disconnect":
             pass
 
+    # One page needs one stream. Bound per-session resource use on this worker.
+    if bus.sessions[key] >= 6:
+        await send({"type": "http.response.start", "status": 429, "headers": [
+            (b"cache-control", b"no-store"), (b"retry-after", b"10"),
+        ]})
+        await send({"type": "http.response.body", "body": b""})
+        return
+    bus.sessions[key] += 1
     tasks = [asyncio.create_task(disconnected()), asyncio.create_task(stream(send, topics, expires))]
     try:
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
+        bus.sessions[key] -= 1
+        if not bus.sessions[key]:
+            del bus.sessions[key]
         for task in tasks:
             task.cancel()
         results = await asyncio.gather(*tasks, return_exceptions=True)

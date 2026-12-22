@@ -139,7 +139,11 @@ def payments(request):
         if q.lstrip('#').isascii() and q.lstrip('#').isdigit() and len(q.lstrip('#')) <= 18:
             lookup |= Q(order__order_number=int(q.lstrip('#'))) | Q(pk=int(q.lstrip('#')))
         filtered = filtered.filter(lookup)
-    filtered = filtered.select_related('order','order__outlet','order__invoice').order_by('-created_at','-pk')
+    filtered = filtered.select_related('order__outlet', 'order__invoice').only(
+        'method_name', 'method_category', 'amount', 'reference', 'confirmation_id', 'cashier_confirmed_upi',
+        'cash_received', 'change_given', 'created_at', 'order__order_number', 'order__currency',
+        'order__customer_snapshot', 'order__outlet__name', 'order__invoice__number',
+    ).order_by('-created_at', '-pk')
     if export:
         if error:
             return HttpResponse("Choose a valid export range of at most 366 days.", status=400)
@@ -157,7 +161,7 @@ def payments(request):
     mix = list(base.order_by().values('order__currency','method_category','method_name').annotate(amount=Sum('amount'), transactions=Count('pk')).order_by('order__currency','-amount','method_name'))
     comparison = []
     if request.workspace_organisation_scope:
-        outlets = list(request.workspace_outlets.order_by('name','pk').values('pk','name'))
+        outlets = [{'pk': row.pk, 'name': row.name} for row in request.workspace_outlets]
         if len(outlets) > 1:
             rows = list(base.order_by().values('order__outlet_id','order__currency').annotate(amount=Sum('amount'), transactions=Count('pk'), orders=Count('order_id',distinct=True)))
             index = {(r['order__outlet_id'],r['order__currency']):r for r in rows}
@@ -170,7 +174,10 @@ def payments(request):
     by_currency = {t['order__currency']:t['amount'] for t in totals}
     for r in mix:
         r['percent'] = round(r['amount']/by_currency[r['order__currency']]*100,2) if by_currency[r['order__currency']] else ZERO
-    page = Paginator(filtered,25).get_page(request.GET.get('page'))
+    paginator = Paginator(filtered, 25)
+    if not method and not q:
+        paginator.count = count
+    page = paginator.get_page(request.GET.get('page'))
     page.object_list = [decorate(p) for p in page.object_list]
     detail = None
     key = request.GET.get('payment','')

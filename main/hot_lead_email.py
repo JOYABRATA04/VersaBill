@@ -15,7 +15,10 @@ BATCH_SIZE = 25
 def send_hot_lead_confirmations(platform):
     status = HotLeadMaster.ConfirmationStatus
     pending = HotLeadMaster.objects.filter(confirmation_status=status.PENDING)
-    for lead in due_sources(pending, "contact").order_by("pk")[:BATCH_SIZE]:
+    batch = list(due_sources(pending, "contact").only(
+        "email", "reference", "subject", "business",
+    ).order_by("pk")[:BATCH_SIZE])
+    for lead in batch:
         subject, body = render_email(
             platform.hot_lead_confirmation_subject,
             platform.hot_lead_confirmation_body,
@@ -47,3 +50,4 @@ def send_hot_lead_confirmations(platform):
                                   send=lambda messages: send_platform_mail(mailers, messages), reconcile=reconcile)
         if result is not None and result != State.ACCEPTED:
             logger.warning("Hot lead %s delivery state %s.", lead.pk, result)
+    return len(batch) == BATCH_SIZE

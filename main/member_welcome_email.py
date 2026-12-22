@@ -42,6 +42,9 @@ def _eligible_membership(job, now):
         )
         .filter(Exists(valid_outlet))
         .select_related("organisation", "role", "user")
+        .only("contact_email", "is_active", "invitation_expires_at", "display_name", "role__name",
+              "organisation__name", "organisation__organisation_id", "user__login_email",
+              "user__first_name", "user__last_name", "user__username")
         .first()
     )
 
@@ -85,10 +88,12 @@ def send_member_welcome_emails(platform):
     pending = MemberWelcomeEmail.objects.order_by("pk")
     waiting = list(pending[:BATCH_SIZE])
     if not waiting:
-        return
-    pending.filter(invitation_expires_at__lte=now).delete()
+        return False
+    expired = list(pending.filter(invitation_expires_at__lte=now).values_list("pk", flat=True)[:100])
+    if expired:
+        pending.filter(pk__in=expired, invitation_expires_at__lte=now).delete()
     waiting = [job for job in waiting if job.invitation_expires_at > now]
-    ready = list(due_sources(pending, "member")[:BATCH_SIZE])
+    ready = list(due_sources(pending.filter(invitation_expires_at__gt=now), "member")[:BATCH_SIZE])
     due_ids = {job.pk for job in ready}
     for job in {job.pk: job for job in waiting + ready}.values():
         member = _eligible_membership(job, now)
@@ -112,3 +117,4 @@ def send_member_welcome_emails(platform):
         )
         if status is not None and status != State.ACCEPTED:
             logger.warning("Member welcome email %s delivery state %s.", job.pk, status)
+    return len(ready) == BATCH_SIZE or len(expired) == 100

@@ -122,6 +122,7 @@ class OrganisationMaster(models.Model):
 
     class Meta:
         db_table = "organisation_master"
+        indexes = [models.Index(fields=("pending_welcome_email",), name="minty_welcome_pending")]
         ordering = ["name"]
 
     def __str__(self):
@@ -388,7 +389,10 @@ class EmailDelivery(models.Model):
         constraints = [models.UniqueConstraint(
             fields=("kind", "source_id", "generation"), name="minty_email_delivery_key",
         )]
-        indexes = [models.Index(fields=("kind", "state", "available_at"), name="minty_email_delivery_due")]
+        indexes = [
+            models.Index(fields=("kind", "state", "available_at"), name="minty_email_delivery_due"),
+            models.Index(fields=("state", "available_at"), name="minty_mail_deadline"),
+        ]
 
 
 class PlatformSettingMaster(models.Model):
@@ -587,6 +591,7 @@ class SubscriptionMaster(models.Model):
 
     class Meta:
         db_table = "subscription_master"
+        indexes = [models.Index(fields=("ends_at",), name="minty_subscription_end")]
         ordering = ["-created_at"]
 
     def clean(self):

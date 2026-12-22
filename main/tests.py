@@ -593,6 +593,133 @@ class WorkspaceScopeIntegrationTests(TestCase):
         self.assertNotContains(response, "<progress")
         self.assertEqual([m["used"] for m in response.context["limits"]], [2, None, 1])
 
+    def test_idle_worker_and_retry_deadlines(self):
+        from .management.commands.run_platform_email_worker import Command, next_check
+        from .models import PlatformSettingMaster, EmailDelivery
+        platform = PlatformSettingMaster.get_settings()
+        platform.expiry_reminder_enabled = False
+        platform.save()
+        with self.assertNumQueries(1):
+            Command().process_emails(None)
+        now = timezone.localtime().replace(hour=11, minute=59, second=30, microsecond=0)
+        self.assertEqual(next_check(None, now), 30)
+        EmailDelivery.objects.create(kind="member", source_id=1, available_at=now + timedelta(seconds=12))
+        self.assertEqual(next_check(None, now), 12)
+        afternoon = now + timedelta(hours=2)
+        self.assertEqual(next_check(now, afternoon), 300)
+
+    def test_worker_signal_is_commit_only_and_contains_no_recipient(self):
+        from django.db import transaction
+        from . import live
+        from .models import OrganisationMaster
+        with patch.object(live, "URL", "redis://local.invalid"), patch.object(live.bus, "publish") as publish:
+            with self.captureOnCommitCallbacks(execute=True):
+                with transaction.atomic():
+                    OrganisationMaster.objects.create(name="Rollback", pending_welcome_email="abort@example.test")
+                    transaction.set_rollback(True)
+            publish.assert_not_called()
+            with self.captureOnCommitCallbacks(execute=True):
+                OrganisationMaster.objects.create(name="Commit", pending_welcome_email="commit@example.test")
+                publish.assert_not_called()
+            publish.assert_called_once_with(live.MAIL_WAKE)
+
+    def test_worker_redis_failure_uses_timed_recovery(self):
+        from .management.commands import run_platform_email_worker as worker
+        with patch.object(worker.live, "URL", "redis://local.invalid"), patch.object(
+            worker, "wake_client", side_effect=ConnectionError,
+        ), patch.object(worker, "sleep") as sleep:
+            worker.wait_for_mail(300, Mock())
+            sleep.assert_called_once_with(60)
+
+    def test_committed_member_mail_rechecks_invitation_and_is_not_repeated(self):
+        from django.core import mail
+        from .management.commands.run_platform_email_worker import Command
+        from .models import MemberWelcomeEmail, OrganisationMembershipMaster
+        member = OrganisationMembershipMaster.objects.get(user__username="2222222222")
+        member.user.login_email = member.contact_email = "invite@example.com"
+        member.user.save(update_fields=["login_email"])
+        member.save(update_fields=["contact_email"])
+        MemberWelcomeEmail.objects.create(membership=member, recipient=member.contact_email,
+                                          invitation_expires_at=timezone.now() + timedelta(hours=12))
+        worker = Command()
+        worker.process_emails(timezone.localtime())
+        worker.process_emails(timezone.localtime())
+        self.assertEqual([message.to for message in mail.outbox], [[member.contact_email]])
+
+    def test_pos_configuration_inheritance_and_cross_tenant_scope(self):
+        from django.core.exceptions import ValidationError
+        from .models import OrganisationMaster, OrganisationPOSSettingsMaster, OutletPOSSettingsMaster
+        from .services.pricing import billing_config
+        with self.assertNumQueries(1):
+            self.assertEqual(billing_config(self.org, self.a), ('INR', ['walk_in', 'dine_in', 'takeaway'], False, False))
+        local = OutletPOSSettingsMaster.objects.create(outlet=self.a, enable_delivery=True, enable_takeaway=False)
+        self.assertEqual(billing_config(self.org, self.a)[1], ['walk_in', 'dine_in'])
+        OrganisationPOSSettingsMaster.objects.create(organisation=self.org, enable_delivery=True)
+        self.assertEqual(billing_config(self.org, self.a)[1], ['walk_in', 'delivery'])
+        local.enable_delivery = False
+        local.save()
+        self.assertEqual(billing_config(self.org, self.a)[1], ['walk_in'])
+        with self.assertRaises(ValidationError):
+            billing_config(OrganisationMaster.objects.create(name="Elsewhere"), self.a)
+
+    def test_dashboard_compared_windows_keep_exact_boundaries(self):
+        from .dashboard_reporting import dashboard_totals, midnight, TZ
+        from .models import OrderMaster
+        today = midnight(timezone.localdate(timezone=TZ))
+        elapsed = timedelta(hours=5)
+        for offset, amount in [(0, "10.15"), (5, "900"), (-24, "5"), (-19, "7"), (-168, "2"), (-163, "3")]:
+            OrderMaster.objects.create(organisation=self.org, outlet=self.a, created_by=self.owner,
+                                       status="completed", completed_at=today + timedelta(hours=offset), total=amount)
+        with self.assertNumQueries(1):
+            totals = dashboard_totals(OrderMaster.objects.filter(organisation=self.org), today,
+                today - timedelta(days=1), elapsed, today - timedelta(days=6), today + elapsed, 7, self.org)
+        self.assertEqual(totals['sales'], Decimal('10.15'))
+        self.assertEqual(totals['old_sales'], Decimal('5'))
+        self.assertEqual(totals['range_sales'], Decimal('22.15'))
+        self.assertEqual(totals['previous_sales'], Decimal('2'))
+        self.assertEqual(totals['walkins'], 3)
+
+    def test_catalogue_first_page_preserves_exact_count_and_cache_policy(self):
+        from .models import MenuItemMaster, MenuItemOutletPriceMaster
+        item = MenuItemMaster.objects.get(organisation=self.org)
+        item.barcode = "CODE123"
+        item.save(update_fields=["barcode"])
+        MenuItemOutletPriceMaster.objects.create(outlet=self.a, item=item, selling_price=Decimal("19.35"))
+        url = reverse("main:pos_products")
+        params = {"outlet_id": self.a.pk}
+        response = self.client.get(url, params)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response.json()["count"], 1)
+        card = response.json()["items"][0]
+        self.assertEqual(Decimal(card["price"]), Decimal("19.35"))
+        self.assertEqual(Decimal(card["stock"]), Decimal("3"))
+        self.assertEqual(card["category_name"], "Food")
+        for query in ({"q": "CODE123", "scan": "1"}, {"q": "Tracked"}):
+            self.assertEqual(self.client.get(url, {**params, **query}).json()["items"], [card])
+        MenuItemMaster.objects.bulk_create([
+            MenuItemMaster(organisation=self.org, category=item.category, name=f"Item {i}", selling_price=1)
+            for i in range(49)
+        ])
+        first = self.client.get(url, params).json()
+        self.assertEqual((len(first["items"]), first["count"], first["has_next"]), (48, 50, True))
+        second = self.client.get(url, {**params, "page": "2"}).json()
+        self.assertEqual((len(second["items"]), second["count"], second["has_next"]), (2, 50, False))
+
+    async def test_asgi_stream_reads_bounded_batches(self):
+        from django.http import StreamingHttpResponse
+        from .csv_exports import AsyncStreamingMiddleware
+        consumed = []
+        def rows():
+            for i in range(10):
+                consumed.append(i)
+                yield b"x" * 16384
+        response = AsyncStreamingMiddleware(lambda request: StreamingHttpResponse(rows()))(SimpleNamespace(scope={}))
+        self.assertTrue(response.is_async)
+        stream = aiter(response.streaming_content)
+        self.assertEqual(len(await anext(stream)), 65536)
+        self.assertEqual(len(consumed), 4)
+        self.assertEqual(sum([len(chunk) async for chunk in stream]), 6 * 16384)
+
     def test_live_kot_after_commit_only(self):
         from django.db import transaction
         from . import live

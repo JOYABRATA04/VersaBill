@@ -741,7 +741,7 @@ def switch_outlet(request):
     data = _json_body(request)
     outlet_id = data.get("outlet_id")
 
-    membership = _get_active_membership(request)
+    membership = getattr(request, "workspace_membership", None) or _get_active_membership(request)
 
     if not membership:
         return _json_error(

@@ -13,7 +13,13 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 from pathlib import Path
 import os
 import environ
-from main.admin_theme import UNFOLD
+import sys
+
+# Do not initialise the admin site and web-only apps in the mail process.
+MAIL_WORKER = sys.argv[1:2] == ["run_platform_email_worker"]
+if not MAIL_WORKER:
+    from main.admin_theme import UNFOLD
+
 env = environ.Env()
 
 
@@ -57,7 +63,11 @@ INSTALLED_APPS = [
     'main',
 ]
 
+if MAIL_WORKER:
+    INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "main"]
+
 MIDDLEWARE = [
+    "main.csv_exports.AsyncStreamingMiddleware",
     'django.middleware.security.SecurityMiddleware',
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -92,6 +102,10 @@ TEMPLATES = [
     },
 ]
 
+MINTY_WEB_THREADS = env.int("MINTY_WEB_THREADS", default=4)
+if not 1 <= MINTY_WEB_THREADS <= 128:
+    raise ValueError("MINTY_WEB_THREADS must be between 1 and 128.")
+ASGI_APPLICATION = "VirsaBill.asgi.application"
 WSGI_APPLICATION = 'VirsaBill.wsgi.application'
 
 
@@ -107,7 +121,7 @@ DATABASES = {
         'HOST': env('DB_HOST'),             # Set to database server IP if remote
         'PORT': env('DB_PORT'),                  # Default MySQL port
         # Reuse connections outside development; a new MySQL handshake per request is slow.
-        'CONN_MAX_AGE': env.int("DJANGO_DB_CONN_MAX_AGE", default=0 if DEBUG else 60),
+        'CONN_MAX_AGE': env.int("DJANGO_DB_CONN_MAX_AGE", default=0 if DEBUG or MAIL_WORKER else 60),
         'CONN_HEALTH_CHECKS': True,
         'OPTIONS': {
             'connect_timeout': env.int("MINTY_DB_CONNECT_TIMEOUT", default=5),

@@ -11,8 +11,8 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from ..coupon_management import validate_coupon
 from ..models import (MenuItemMaster, MenuItemOutletPriceMaster, HsnSacTaxRateMaster,
-    OrganisationGSTSettingsMaster, OutletGSTRegistrationMaster, GSTRegistrationMaster,
-    OrganisationPOSSettingsMaster, OutletPOSSettingsMaster, OutletSettingsMaster,
+    OrganisationGSTSettingsMaster, GSTRegistrationMaster,
+    OutletSettingsMaster,
     CustomerMaster, OrderMaster, OrganisationMaster, OutletMaster)
 
 CENT = Decimal('0.01')
@@ -27,27 +27,45 @@ def money(value):
 
 
 def catalogue(organisation, outlet):
-    override = MenuItemOutletPriceMaster.objects.filter(item=OuterRef('pk'), outlet=outlet)
+    override = MenuItemOutletPriceMaster.objects.filter(item=OuterRef('pk'), outlet=outlet).order_by()
     return MenuItemMaster.objects.filter(organisation=organisation, is_active=True,
         category__organisation=organisation, category__is_active=True).select_related(
         'category', 'hsn_sac_tax_rate__hsn_sac').annotate(
         pos_price=Coalesce(Subquery(override.values('selling_price')[:1]), 'selling_price'))
 
 
+def billing_config(organisation, outlet, *, modes=True):
+    """One fresh scoped read, including when checkout re-quotes under its lock."""
+    fields = ['store_settings__currency', 'organisation__gst_settings__enable_gst_billing',
+              'organisation__gst_settings__default_billing_mode', 'organisation__gst_settings__price_mode']
+    if modes:
+        fields.extend(prefix + 'pos_settings__enable_' + mode
+                      for prefix in ('', 'organisation__') for mode in ('dine_in', 'takeaway', 'delivery'))
+    row = OutletMaster.objects.filter(pk=outlet.pk, organisation=organisation, is_active=True,
+                                      organisation__is_active=True).values(*fields).first()
+    if row is None:
+        raise ValidationError('Invalid outlet.')
+    gst = bool(row['organisation__gst_settings__enable_gst_billing'] and
+               row['organisation__gst_settings__default_billing_mode'] == OrganisationGSTSettingsMaster.MODE_GST)
+    inclusive = gst and row['organisation__gst_settings__price_mode'] == OrganisationGSTSettingsMaster.PRICE_INCLUSIVE
+    allowed = ['walk_in']
+    if modes:
+        for mode in ('dine_in', 'takeaway', 'delivery'):
+            key = 'pos_settings__enable_' + mode
+            local, base = row[key], row['organisation__' + key]
+            # A missing parent inherits the original dine-in/takeaway defaults.
+            # Delivery always requires explicit organisation approval.
+            if mode == 'delivery':
+                enabled = base and local is not False
+            else:
+                enabled = base is not False if local is None else local
+            if enabled:
+                allowed.append(mode)
+    return row['store_settings__currency'] or 'INR', allowed, gst, inclusive
+
+
 def allowed_modes(organisation, outlet):
-    org = OrganisationPOSSettingsMaster.objects.filter(organisation=organisation).first()
-    local = OutletPOSSettingsMaster.objects.filter(outlet=outlet).first()
-    result = ['walk_in']
-    for mode in ('dine_in', 'takeaway'):
-        field = 'enable_' + mode
-        outlet_enabled = getattr(local, field, None)
-        effective = getattr(org, field, True) if outlet_enabled is None else outlet_enabled
-        if effective:
-            result.append(mode)
-    # An outlet can opt out, but the organisation must enable delivery first.
-    if org and org.enable_delivery and getattr(local, 'enable_delivery', None) is not False:
-        result.append('delivery')
-    return result
+    return billing_config(organisation, outlet)[1]
 
 
 def currency_for(outlet):
@@ -169,27 +187,31 @@ def resolve_item_rates(items, *, strict=True):
 def prepare_quote(*, organisation, outlet, entries, mode='walk_in', parsed_cart=None):
     if outlet.organisation_id != organisation.pk or not outlet.is_active:
         raise ValidationError('Invalid outlet.')
-    if mode not in allowed_modes(organisation, outlet):
+    currency, modes, gst_on, inclusive = billing_config(organisation, outlet, modes=mode != 'walk_in')
+    if mode not in modes:
         if mode == 'delivery':
             raise ValidationError('Delivery is disabled for this outlet. Reload POS or choose another order type.')
         raise ValidationError('Order mode is not enabled for this outlet.')
     quantities = parse_cart(entries) if parsed_cart is None else parsed_cart
-    items = list(catalogue(organisation, outlet).filter(pk__in=quantities).order_by('pk'))
+    products = catalogue(organisation, outlet).select_related(None).filter(pk__in=quantities).order_by('pk')
+    fields = ['name', 'stock_unit', 'packaging_charge', 'track_inventory']
+    if gst_on:
+        products = products.select_related('hsn_sac_tax_rate')
+        fields.extend(('apply_gst', 'hsn_sac_tax_rate__hsn_sac_id'))
+    items = list(products.only(*fields))
     if len(items) != len(quantities):
         raise ValidationError('A cart item is no longer available.')
     for item in items:
         if item.stock_unit in ('unit', 'piece') and quantities[item.pk] % 1:
             raise ValidationError(f'{item.name} requires a whole-number quantity.')
-    currency = currency_for(outlet)
-    settings = OrganisationGSTSettingsMaster.objects.filter(organisation=organisation).first()
-    gst_on = gst_billing_active(settings)
-    inclusive = bool(gst_on and settings.price_mode == settings.PRICE_INCLUSIVE)
     registration = None
     if gst_on and items:
-        registration = GSTRegistrationMaster.objects.filter(pk=outlet.default_gst_registration_id,
-            organisation=organisation, status=GSTRegistrationMaster.STATUS_ACTIVE).first()
-        if not registration or not OutletGSTRegistrationMaster.objects.filter(organisation=organisation,
-            outlet=outlet, gst_registration=registration, is_active=True).exists():
+        registration = GSTRegistrationMaster.objects.filter(
+            pk=outlet.default_gst_registration_id, organisation=organisation,
+            status=GSTRegistrationMaster.STATUS_ACTIVE, outlet_assignments__organisation=organisation,
+            outlet_assignments__outlet=outlet, outlet_assignments__is_active=True,
+        ).first()
+        if not registration:
             raise ValidationError('Configure an active default GST registration for this outlet.')
         if registration.registration_type != GSTRegistrationMaster.TYPE_REGULAR:
             raise ValidationError('Composition GST billing requires a separate bill-of-supply workflow.')

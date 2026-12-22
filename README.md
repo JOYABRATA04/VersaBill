@@ -69,7 +69,7 @@ python manage.py migrate
 python manage.py run_platform_email_worker
 ```
 
-For local development, keep the worker running in a second terminal beside `runserver`. On a deployed host, run it as a long-lived process with automatic restart. The worker checks settings every minute and manages the noon schedule itself. Remove any earlier cron entry for the plan reminder once the worker is running.
+For local development, keep the worker running in a second terminal beside `runserver`. On a deployed host, run it as a long-lived process with automatic restart. The worker wakes on committed mail jobs and settings changes via Redis. It also manages the noon schedule, retries and periodic recovery checks. Without Redis it checks once a minute. Remove any earlier cron entry for the plan reminder once the worker is running.
 
 For a one-cycle check, use `python manage.py run_platform_email_worker --once`. This can send eligible emails. To preview reminder candidates without sending, use `python manage.py send_plan_expiry_reminders --dry-run`.
 

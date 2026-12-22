@@ -9,6 +9,7 @@ from django.db.models import F
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 from django.urls import reverse
 
 from .models import (
@@ -184,7 +185,6 @@ def get_active_membership(request):
             role__organisation_id=F("organisation_id"),
         )
         .select_related(
-            "user",
             "organisation",
             "role",
         )
@@ -253,7 +253,7 @@ def get_allowed_outlets(membership):
             user_assignments__membership=membership,
             user_assignments__is_active=True,
             user_assignments__membership__is_active=True,
-            user_assignments__membership__user=membership.user,
+            user_assignments__membership__user_id=membership.user_id,
         )
         .distinct()
         .order_by("name", "pk")
@@ -273,6 +273,26 @@ def get_active_outlet(request, membership, allowed_outlets=None):
         allowed_outlets = get_allowed_outlets(membership)
 
     selected_outlet_id = request.session.get("active_outlet_id")
+
+    # A full workspace page also needs the switcher. Evaluate its authorised
+    # queryset once and let the template reuse Django's request-local result.
+    route = getattr(getattr(request, "resolver_match", None), "url_name", None)
+    shell = (request.method == "GET" and route in {
+        "dashboard", "pos", "orders", "order_detail", "kitchen", "reports",
+        "invoices", "payments", "customers", "inventory", "items",
+    } and "fragment" not in request.GET and "export" not in request.GET
+        and can_switch_outlets(membership))
+    if shell:
+        choices = list(allowed_outlets)
+        if not selected_outlet_id:
+            if choices:
+                request.session["active_outlet_id"] = choices[0].pk
+                return choices[0]
+            return None
+        outlet = next((row for row in choices if str(row.pk) == str(selected_outlet_id)), None)
+        if not outlet:
+            request.session.pop("active_outlet_id", None)
+        return outlet
 
     if selected_outlet_id:
         outlet = allowed_outlets.filter(
@@ -518,7 +538,10 @@ def workspace_required(
                     return plan_denied(request, feature)
                 if not admit_daily_user(request, grant):
                     return plan_denied(request, "daily_users")
-            return view_func(request, *args, **kwargs)
+            response = view_func(request, *args, **kwargs)
+            # Keep scoped receipts, live tickets and workspace data out of shared caches.
+            add_never_cache_headers(response)
+            return response
 
         return wrapped_view if api else login_required(wrapped_view)
 

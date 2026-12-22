@@ -74,7 +74,21 @@ class Command(BaseCommand):
             return
 
         sent = failed = skipped = 0
-        for subscription in eligible.select_related("organisation", "plan").order_by("pk").iterator(chunk_size=100):
+        # MySQL drivers can buffer the entire result even with iterator().
+        eligible = eligible.select_related("organisation", "plan").only(
+            "status", "ends_at", "organisation__name", "organisation__organisation_id",
+            "organisation__email", "plan__name",
+        ).order_by("pk")
+
+        def candidates():
+            after = 0
+            while batch := list(eligible.filter(pk__gt=after)[:25]):
+                yield from batch
+                if len(batch) < 25:
+                    return
+                after = batch[-1].pk
+
+        for subscription in candidates():
             address = reminder_recipient(subscription)
             if not address:
                 skipped += 1

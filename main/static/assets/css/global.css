@@ -12,24 +12,6 @@
    font-display: swap;
 }
 
-/* Minty · Premium POS UI system
-   Shared by all 22 standalone HTML pages. */
-@font-face {
-   font-family: "DM Sans";
-   src: url("../fonts/dm-sans-latin-wght-normal.woff2") format("woff2");
-   font-weight: 400 800;
-   font-style: normal;
-   font-display: swap;
-}
-
-@font-face {
-   font-family: Manrope;
-   src: url("../fonts/manrope-latin-wght-normal.woff2") format("woff2");
-   font-weight: 400 800;
-   font-style: normal;
-   font-display: swap;
-}
-
 :root {
    --pine-950: #11271f;
    --pine-900: #18392f;
@@ -5509,6 +5491,16 @@ button {
     .cu-drawer-actions .btn { flex: 1 1 0; }
     .cu-drawer-id { padding-right: 0; }
     .cu-drawer .offcanvas-header .btn-close { position: absolute; top: 14px; right: 14px; }
+}
+
+/* The full paper width must never size the preview grid during a paper switch. */
+@media screen {
+   .print-page .pt-stage .sheet { transition-property: none; }
+   .print-page .pt-stage {
+      contain: inline-size;
+      min-width: 0;
+      overflow-x: clip;
+   }
 }
 
 /* Keep print previews inside the settings form on narrow screens. */

@@ -636,8 +636,10 @@
 
         const stage = receipt.parentElement;
         function fitPreview() {
-            const width = receipt.offsetWidth;
-            if (width && stage.clientWidth) receipt.style.zoom = Math.min(1, stage.clientWidth / width);
+            const available = stage.clientWidth;
+            if (!available) return;
+            const width = parseFloat(getComputedStyle(receipt).width);
+            if (width > 0) receipt.style.zoom = Math.min(1, available / width);
         }
         if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(stage);
         else window.addEventListener("resize", fitPreview);

@@ -4,6 +4,7 @@ from time import monotonic
 from uuid import uuid4
 from datetime import timedelta
 
+from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponseBadRequest, JsonResponse, StreamingHttpResponse
@@ -13,6 +14,36 @@ from redis.exceptions import RedisError
 from redis.retry import Retry
 
 MAX_EXPORT_ROWS = 50_000
+
+
+class AsyncStreamingMiddleware:
+    """Prevent Django from materialising sync exports and files under ASGI."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if hasattr(request, "scope") and response.streaming and not response.is_async:
+            response.streaming_content = self.chunks(response.streaming_content)
+        return response
+
+    @staticmethod
+    async def chunks(content):
+        # Keep ORM iteration, compression and lease renewal on the request thread.
+        iterator = iter(content)
+
+        @sync_to_async
+        def read_batch():
+            batch = bytearray()
+            for chunk in iterator:
+                batch.extend(chunk)
+                if len(batch) >= 65536:
+                    break
+            return bytes(batch)
+
+        while data := await read_batch():
+            yield data
 
 
 class CSVBuffer:

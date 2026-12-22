@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from . import pos_activity as activity
 from .access_control import workspace_required
 from .models import (InvoiceMaster, InvoiceSequenceMaster, OrderMaster, ReceiptDispatch,
-                     OrganisationPaymentTypeMaster, OrganisationPrintSettingsMaster, OutletPrintSettingsMaster)
+                     OrganisationPaymentTypeMaster, OrganisationPrintSettingsMaster, OutletMaster)
 from .printing import (
     get_print_preview_business_details, receipt_logo_source, resolve_print_values, sample_receipt,
 )
@@ -34,10 +34,13 @@ def print_settings(order):
 
 
 def outlet_print_settings(organisation_id, outlet_id):
-    base = OrganisationPrintSettingsMaster.objects.filter(organisation_id=organisation_id).first() or OrganisationPrintSettingsMaster()
-    override = OutletPrintSettingsMaster.objects.filter(
-        outlet_id=outlet_id, outlet__organisation_id=organisation_id,
-    ).first()
+    row = OutletMaster.objects.filter(pk=outlet_id, organisation_id=organisation_id).select_related(
+        "organisation__print_settings", "print_settings",
+    ).defer("address", "organisation__address", "organisation__pending_welcome_email").first()
+    if row is None:
+        raise ValidationError("Invalid print outlet.")
+    base = getattr(row.organisation, "print_settings", None) or OrganisationPrintSettingsMaster()
+    override = getattr(row, "print_settings", None)
     return resolve_print_values(base, override)
 
 

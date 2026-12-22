@@ -132,7 +132,7 @@ def customers(request, data):
             qs = qs.filter(phone_number=normalize_phone(q))
         except ValidationError:
             return JsonResponse({"ok": True, "customers": []})
-    return JsonResponse({"ok": True, "customers": [customer_data(c) for c in qs.order_by("name", "pk")[:20]]})
+    return JsonResponse({"ok": True, "customers": [customer_data(c) for c in qs.only('name', 'phone_number').order_by('name', 'pk')[:20]]})
 
 
 @endpoint(require_POST)
@@ -199,8 +199,11 @@ def save_draft(request, data):
     result = quote_cart(organisation=org,outlet=outlet,entries=data.get('items'),code=code,customer=customer.phone_number if customer else '',mode=MODES.get(mode,mode))
     if not result['lines']:
         raise ValidationError('Add items before saving an order.')
+    lines = result['lines']
+    line_fields = tuple(lines[0])
+    expected_lines = Counter(tuple(line[name] for name in line_fields) for line in lines)
     with measure_billing_transaction(request), transaction.atomic(), retryable_write_body():
-        OutletMaster.objects.select_for_update().get(pk=outlet.pk, organisation=org, is_active=True)
+        OutletMaster.objects.select_for_update().only('pk').get(pk=outlet.pk, organisation=org, is_active=True)
         order = order_scope(request).select_for_update().filter(public_id=public_id).first()
         if order is None:
             if expected or OrderMaster.objects.filter(organisation=org, outlet=outlet, public_id=public_id).exists():
@@ -211,7 +214,6 @@ def save_draft(request, data):
         previous_status = order.status if order.pk else None
         previous_table_id = order.dining_table_id
         assign_table(order, data, result['mode'])
-        lines = result['lines']
         sent = validate_sent(order, lines)
         if send_to_kitchen:
             check_stock(org, outlet, lines, public_id)
@@ -236,9 +238,6 @@ def save_draft(request, data):
         )})
         changed_fields = {name: value for name, value in fields.items() if getattr(order, name) != value}
         existing = order.pk is not None
-        line_fields = tuple(lines[0])
-        # Compare every priced field and preserve the multiplicity of legacy line rows.
-        expected_lines = Counter(tuple(line[name] for name in line_fields) for line in lines)
         lines_changed = not existing or Counter(order.lines.values_list(*line_fields)) != expected_lines
 
         order_changed = (
@@ -278,15 +277,19 @@ def save_draft(request, data):
 @never_cache
 @endpoint(require_GET)
 def drafts(request,data):
-    rows = order_scope(request).select_related('customer', 'dining_table').annotate(
+    rows = order_scope(request).select_related('customer', 'dining_table').only(
+        'public_id', 'order_number', 'business_date', 'status', 'updated_at', 'total', 'currency', 'mode',
+        'customer__name', 'customer__phone_number', 'customer__organisation_id',
+        'dining_table__name', 'dining_table__outlet_id',
+    ).annotate(
         sent_to_kitchen=Exists(KitchenTicketMaster.objects.filter(order_id=OuterRef('pk'))),
     ).order_by('-updated_at', 'pk')[:100]
     return JsonResponse({"ok": True, "orders": [{
         "id": str(order.public_id), "order_number": display_number(order),
         "business_date": order.business_date, "status": order.status, "version": version(order),
-        "customer": (order.customer.name or order.customer.phone_number) if order.customer else "Walk-in",
+        "customer": (order.customer.name or order.customer.phone_number) if order.customer and order.customer.organisation_id == request.workspace_organisation.pk else "Walk-in",
         "total": str(order.total), "currency": order.currency, "mode": order.mode,
-        "table": order.dining_table.name if order.dining_table_id else "",
+        "table": order.dining_table.name if order.dining_table_id and order.dining_table.outlet_id == request.workspace_outlet.pk else "",
         "sent_to_kitchen": order.sent_to_kitchen,
     } for order in rows]})
 
@@ -298,17 +301,20 @@ def recover(request,data):
         order=order_scope(request).select_for_update().filter(public_id=uuid.UUID(text(data,'id',36))).first()
         if not order:
             return JsonResponse({'ok':False,'error':'Draft not found.'},status=404)
-        lines=list(order.lines.all())
+        lines = list(order.lines.only("item_id", "item_name", "unit_price", "stock_unit", "quantity"))
         sent = sent_quantities(order)
-        available={i.pk:i for i in catalogue(request.workspace_organisation,request.workspace_outlet).filter(pk__in=[l.item_id for l in lines])}
+        available = dict(catalogue(request.workspace_organisation, request.workspace_outlet)
+                         .filter(pk__in=[line.item_id for line in lines]).order_by().values_list("pk", "image_url"))
+        customer = order.customer
+        customer_ok = customer and customer.is_active and customer.organisation_id == request.workspace_organisation.pk
         items = [{
             "id": str(line.item_id), "name": line.item_name, "price": str(line.unit_price),
             "unit": line.stock_unit, "qty": str(line.quantity), "sent": str(sent.get(line.item_id, 0)),
-            "image": available[line.item_id].image_url if line.item_id in available else "",
+            "image": available.get(line.item_id, ""),
             "available": line.item_id in available,
         } for line in lines]
         entry = activity.event(order, request.user, activity.Kind.RECOVERED)
-        response = JsonResponse({'ok':True,'order':{'id':str(order.public_id),'order_number':display_number(order),'version':version(order),'status':order.status,'mode':order.mode,'table_id':order.dining_table_id,'customer':customer_data(order.customer) if order.customer and order.customer.is_active else None,'customer_unavailable':bool(order.customer and not order.customer.is_active),'code':order.coupon_code,'note':order.note,'address':order.delivery_address,'items':items}})
+        response = JsonResponse({'ok':True,'order':{'id':str(order.public_id),'order_number':display_number(order),'version':version(order),'status':order.status,'mode':order.mode,'table_id':order.dining_table_id,'customer':customer_data(customer) if customer_ok else None,'customer_unavailable':bool(customer and not customer_ok),'code':order.coupon_code,'note':order.note,'address':order.delivery_address,'items':items}})
     # Release the read lock before the journal INSERT takes an outlet FK
     # lock. Checkout acquires the same locks in outlet-first order.
     entry.save(force_insert=True)
