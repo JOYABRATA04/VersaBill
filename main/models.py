@@ -82,6 +82,7 @@ class AuthenticatorDevice(models.Model):
 
 class OrganisationMaster(models.Model):
     SIGNUP_TRIAL_DAYS = 10
+    DEFAULT_BUSINESS_CATEGORY = "Café / Restaurant"
 
     # Stored strings match the onboarding cards. Keep optional profiles blank.
     BUSINESS_CATEGORIES = (
@@ -112,7 +113,7 @@ class OrganisationMaster(models.Model):
         db_index=True,
     )
 
-    business_category = models.CharField(max_length=80, blank=True)
+    business_category = models.CharField(max_length=80, blank=True, default=DEFAULT_BUSINESS_CATEGORY)
     phone_number = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
     pending_welcome_email = models.EmailField(blank=True, editable=False)

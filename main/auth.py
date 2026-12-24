@@ -191,7 +191,34 @@ def request_otp(request):
     if mode == "staff" and not re.fullmatch(r"[A-Z0-9-]{1,64}", organisation_id):
         return _json_error("Enter a valid Organisation ID.")
 
+    if mode == "admin":
+        # Throttle before the lookup so it cannot be used to probe addresses freely.
+        if _rate_limit(f"versabill:email-precheck:ip:{_hash_key(_client_ip(request))}", OTP_MAX_REQUESTS_PER_IP, 5 * 60):
+            return _json_error("Too many OTP requests. Please wait and try again.", 429)
+        error = _owner_tab_error(email)
+        if error is not None:
+            return error
+
     return _issue_email_code(request, email, mode=mode, organisation_id=organisation_id)
+
+
+def _owner_tab_error(email):
+    """Reject addresses the admin tab can never sign in, before any email is sent."""
+    user = UserMaster.objects.filter(login_email=email).first()
+    if user:
+        if not user.is_active or user.is_staff or user.is_superuser:
+            return _json_error("This account is unavailable for workspace sign-in.", 403)
+        if user.organisation_memberships.exists():
+            if user.organisation_memberships.filter(
+                is_active=True, organisation__is_active=True,
+                role__code__in=["owner", "admin", "manager"],
+                role__organisation_id=F("organisation_id"),
+            ).exists():
+                return None
+            return _json_error("Sign in using the Staff tab and your Organisation ID.", 403)
+    if organisation_email_in_use(email):
+        return _json_error("This email is already linked to an organisation. Contact Minty support for access.", 409)
+    return None
 
 
 def _issue_email_code(request, email, *, mode=None, organisation_id="", scope=None):
@@ -548,21 +575,21 @@ def complete_organisation_setup(request):
     data = _json_body(request)
 
     organisation_name = data.get("org_name", "")
-    category = data.get("business_type", "")
+    mobile = data.get("mobile_number", "")
     outlet_name = data.get("outlet_name", "")
 
     if not all(
         isinstance(value, str)
         for value in (
             organisation_name,
-            category,
+            mobile,
             outlet_name,
         )
     ):
         return _json_error("Invalid organisation details.")
 
     organisation_name = organisation_name.strip()
-    category = category.strip()
+    mobile = re.fullmatch(r"(?:\+?91)?([6-9][0-9]{9})", re.sub(r"[\s-]", "", mobile))
     outlet_name = outlet_name.strip() or "Main Outlet"
 
     if not organisation_name:
@@ -574,9 +601,8 @@ def complete_organisation_setup(request):
     if len(outlet_name) > 150:
         return _json_error("Outlet name is too long.")
 
-    category = OrganisationMaster.category_value(category) if len(category) <= 80 else None
-    if category is None:
-        return _json_error("Choose a valid business category.")
+    if not mobile:
+        return _json_error("Enter a valid 10-digit mobile number.")
 
     try:
         with transaction.atomic():
@@ -595,7 +621,9 @@ def complete_organisation_setup(request):
             platform_settings = PlatformSettingMaster.get_settings()
             organisation = OrganisationMaster.objects.create(
                 name=organisation_name,
-                business_category=category,
+                business_category=OrganisationMaster.DEFAULT_BUSINESS_CATEGORY,
+                email=email,
+                phone_number=mobile.group(1),
                 pending_welcome_email=email if platform_settings.welcome_email_enabled else "",
             )
 

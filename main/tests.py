@@ -171,14 +171,13 @@ class WorkspaceScopeIntegrationTests(TestCase):
         self.org.save(update_fields=["business_category"])
         response = self.client.get(url)
         self.assertContains(response, '<select name="business_category"')
+        self.assertTrue(response.context["form"].fields["business_category"].disabled)
         self.assertContains(response, "Old coffee shop (existing)")
         data = {"name": self.org.name, "business_category": "Restaurant"}
-        self.assertRedirects(self.client.post(url, data), url)
-        OrganisationMaster.objects.create(name="Elsewhere", email="another@example.com")
-        self.assertContains(self.client.post(url, {**data, "email": "ANOTHER@example.com"}), "already associated")
-        self.assertEqual(self.client.post(url, {**data, "business_category": "Unlisted"}).status_code, 200)
+        # Read-only fields ignore tampered values.
+        self.assertRedirects(self.client.post(url, {**data, "email": "other@example.com"}), url)
         self.org.refresh_from_db()
-        self.assertEqual(self.org.business_category, "Restaurant")
+        self.assertEqual(self.org.business_category, "Old coffee shop")
         self.assertEqual(self.org.email, "")
 
     def _auth_request(self, action, code="", **extra):
@@ -1520,6 +1519,10 @@ class WorkspaceScopeIntegrationTests(TestCase):
             permission = PermissionMaster.objects.create(code=code, name=code, module="Test")
             self.membership.role.permissions.add(permission)
 
+        # Goods classification search applies to non-restaurant workspaces.
+        self.org.business_category = "Retail & Grocery"
+        self.org.save(update_fields=["business_category"])
+
         tax_url = reverse("main:tax")
         self.assertEqual(self.client.get(tax_url).status_code, 200)
         self.assertFalse(OrganisationGSTSettingsMaster.objects.filter(organisation=self.org).exists())
@@ -2136,15 +2139,14 @@ class PlatformOrganisationAdminTests(TestCase):
         self.assertContains(self.client.post(reverse("admin:main_organisationmaster_add"), {
             "name": "Another shop", "organisation_id": "MKNEW1", "email": "OWNER@example.com",
         }), "already associated")
-        self.assertIn("email", OrganisationSettingsForm(body, instance=self.other_organisation).errors)
+        self.assertTrue(OrganisationSettingsForm(instance=self.other_organisation).fields["email"].disabled)
         for category in ("Restaurant", "Café / Restaurant", "Restaurant & Café", "Café", "Bakery / Food business"):
             self.assertTrue(enabled(SimpleNamespace(business_category=category)))
         self.assertFalse(enabled(SimpleNamespace(business_category="Retail & Grocery")))
         self.other_organisation.business_category = "Custom legacy"
         form = OrganisationSettingsForm(instance=self.other_organisation)
         self.assertIn("Custom legacy", str(form["business_category"]))
-        self.assertIn("business_category", OrganisationSettingsForm(
-            {**body, "business_category": "Unknown"}, instance=self.organisation).errors)
+        self.assertTrue(form.fields["business_category"].disabled)
 
     def test_one_owner_identity_preserves_cross_org_staff(self):
         from .models import RoleMaster, UserMaster
@@ -2167,25 +2169,26 @@ class PlatformOrganisationAdminTests(TestCase):
         from .models import OrganisationMaster, UserMaster
         url = reverse("main:complete_organisation_setup")
 
-        def setup(email, category):
+        def setup(email, mobile="9876543210"):
             session = self.client.session
             session["pending_admin_email"] = email
             session["pending_admin_expires_at"] = (timezone.now() + timedelta(minutes=5)).timestamp()
             session.save()
-            return self.client.post(url, {"business_type": category, "org_name": "Mint Café"},
+            return self.client.post(url, {"mobile_number": mobile, "org_name": "Mint Café"},
                                     content_type="application/json")
 
         self.organisation.email = "mint@example.com"
         self.organisation.is_active = False
         self.organisation.save()
-        self.assertEqual(setup("MINT@example.com", "Restaurant").status_code, 409)
+        self.assertEqual(setup("MINT@example.com").status_code, 409)
         self.assertFalse(UserMaster.objects.filter(login_email="mint@example.com").exists())
-        self.assertEqual(setup("fresh@example.com", "Random").status_code, 400)
-        self.assertEqual(setup("fresh@example.com", "Cafe / Restaurant").status_code, 200)
+        self.assertEqual(setup("fresh@example.com", "").status_code, 400)
+        self.assertEqual(setup("fresh@example.com", "+91 98765-43210").status_code, 200)
         self.client.logout()
-        self.assertEqual(setup("Fresh@Example.com", "Restaurant").status_code, 409)
+        self.assertEqual(setup("Fresh@Example.com").status_code, 409)
         created = OrganisationMaster.objects.get(name="Mint Café")
         self.assertEqual(created.business_category, "Café / Restaurant")
+        self.assertEqual((created.email, created.phone_number), ("fresh@example.com", "9876543210"))
         trial = created.subscriptions.get()
         self.assertEqual(trial.ends_at - trial.starts_at, timedelta(days=10))
         self.assertTrue(all(getattr(trial.license, key) for key in trial.license.FEATURES))

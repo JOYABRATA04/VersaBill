@@ -48,6 +48,17 @@ class BusinessProfileForm(forms.ModelForm):
 
 class OrganisationSettingsForm(BusinessProfileForm):
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Disabled fields ignore posted values, so tampered requests change nothing.
+        self.fields["business_category"].disabled = True
+        self.fields["email"].disabled = True
+        self.fields["business_category"].widget.attrs["class"] = "outlet-code-display"
+        # Older organisations without a number can still add one.
+        self.fields["phone_number"].disabled = bool(self.instance.phone_number)
+        if self.fields["phone_number"].disabled:
+            self.fields["phone_number"].widget.attrs["class"] = "outlet-code-display"
+
     class Meta:
         model = OrganisationMaster
 
@@ -70,7 +81,7 @@ class OrganisationSettingsForm(BusinessProfileForm):
                 "placeholder": "Enter contact number",
             }),
             "email": forms.EmailInput(attrs={
-                "class": "form-control",
+                "class": "outlet-code-display",
                 "placeholder": "Enter email address",
                 "aria-describedby": "business-email-help",
             }),
