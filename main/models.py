@@ -23,6 +23,8 @@ from django.utils.text import slugify
 
 from .platform_email_templates import (
     DEFAULT_ACTIVATION_BODY, DEFAULT_ACTIVATION_SUBJECT,
+    DEFAULT_EXPIRED_BODY,
+    DEFAULT_EXPIRED_SUBJECT,
     DEFAULT_HOT_LEAD_BODY,
     DEFAULT_HOT_LEAD_SUBJECT,
     DEFAULT_MEMBER_WELCOME_BODY,
@@ -408,6 +410,9 @@ class PlatformSettingMaster(models.Model):
     expiry_reminder_enabled = models.BooleanField(default=True)
     expiry_reminder_subject = models.CharField(max_length=200, default=DEFAULT_REMINDER_SUBJECT)
     expiry_reminder_body = models.TextField(default=DEFAULT_REMINDER_BODY)
+    subscription_expired_email_enabled = models.BooleanField(default=True)
+    subscription_expired_email_subject = models.CharField(max_length=200, default=DEFAULT_EXPIRED_SUBJECT)
+    subscription_expired_email_body = models.TextField(default=DEFAULT_EXPIRED_BODY)
     welcome_email_enabled = models.BooleanField(default=True)
     welcome_email_subject = models.CharField(max_length=200, default=DEFAULT_WELCOME_SUBJECT)
     welcome_email_body = models.TextField(default=DEFAULT_WELCOME_BODY)

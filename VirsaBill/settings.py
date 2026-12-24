@@ -91,7 +91,7 @@ TEMPLATES = [
         'DIRS': [],
         'APP_DIRS': True,
         'OPTIONS': {
-            'context_processors': [
+            'context_processors': [] if MAIL_WORKER else [
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
@@ -417,3 +417,9 @@ if env.bool("MINTY_CSP_REPORT_ONLY", default=False):
 MINTY_EXPORT_SLOTS = env.int("MINTY_EXPORT_SLOTS", default=2)
 if not 1 <= MINTY_EXPORT_SLOTS <= 20:
     raise ValueError("MINTY_EXPORT_SLOTS must be between 1 and 20.")
+
+if MAIL_WORKER:
+    MIDDLEWARE = []
+    AUTH_PASSWORD_VALIDATORS = []
+    WSGI_APPLICATION = None
+    ASGI_APPLICATION = None

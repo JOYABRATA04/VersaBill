@@ -13,6 +13,7 @@ EMAIL_CARDS = {
     "contact_enquiry": ("Enquiry acknowledgment", "Enquiry receipt"),
     "plan_activation": ("Plan activation", "Your plan details"),
     "plan_expiry": ("Subscription reminder", "Renewal summary"),
+    "plan_expired": ("Subscription expired", "Subscription summary"),
     "member_welcome": ("Team invitation", "Workspace access"),
 }
 
@@ -47,7 +48,7 @@ def transactional_email(
     if otp_code:
         purpose = "verification" if kind == "workspace_otp" else "sign-in"
         body = f"Your Minty {purpose} code is {otp_code}.\n\n{body}"
-    if kind == "plan_activation":
+    if kind in ("plan_activation", "plan_expiry", "plan_expired"):
         body += "\n\n" + "\n".join(f"{label}: {value}" for label, value in detail_rows)
     if sign_in_steps:
         details = "\n".join(f"{label}: {value}" for label, value in detail_rows)

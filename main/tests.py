@@ -646,6 +646,259 @@ class WorkspaceScopeIntegrationTests(TestCase):
         worker.process_emails(timezone.localtime())
         self.assertEqual([message.to for message in mail.outbox], [[member.contact_email]])
 
+    def test_adaptive_polling_and_deadlines(self):
+        from .management.commands.run_platform_email_worker import (
+            NO_REDIS_BASE_SECONDS,
+            NO_REDIS_MAX_IDLE_SECONDS,
+            REDIS_MAX_IDLE_SECONDS,
+            RESCAN_SECONDS,
+            adaptive_idle_seconds,
+            next_check,
+        )
+        from .models import EmailDelivery, SubscriptionMaster
+
+        self.assertEqual(adaptive_idle_seconds(0, has_redis=True), RESCAN_SECONDS)
+        self.assertEqual(adaptive_idle_seconds(1, has_redis=True), 300)
+        self.assertEqual(adaptive_idle_seconds(2, has_redis=True), 600)
+        self.assertEqual(adaptive_idle_seconds(3, has_redis=True), 1200)
+        self.assertEqual(adaptive_idle_seconds(10, has_redis=True), REDIS_MAX_IDLE_SECONDS)
+
+        self.assertEqual(adaptive_idle_seconds(0, has_redis=False), NO_REDIS_BASE_SECONDS)
+        self.assertEqual(adaptive_idle_seconds(1, has_redis=False), 30)
+        self.assertEqual(adaptive_idle_seconds(2, has_redis=False), 60)
+        self.assertEqual(adaptive_idle_seconds(3, has_redis=False), 120)
+        self.assertEqual(adaptive_idle_seconds(4, has_redis=False), 240)
+        self.assertEqual(adaptive_idle_seconds(10, has_redis=False), NO_REDIS_MAX_IDLE_SECONDS)
+
+        now = timezone.localtime().replace(hour=14, minute=0, second=0, microsecond=0)
+        EmailDelivery.objects.create(
+            kind="organisation", source_id=999, state="sending", available_at=now + timedelta(seconds=45),
+        )
+        self.assertEqual(next_check(now, now, max_seconds=1800), 45)
+
+        EmailDelivery.objects.all().delete()
+        SubscriptionMaster.objects.filter(organisation=self.org).update(ends_at=now + timedelta(seconds=20))
+        self.assertEqual(next_check(now, now, max_seconds=1800, check_expired=True), 20)
+        self.assertEqual(next_check(now, now, max_seconds=1800, check_expired=False), 1800)
+
+    def test_daily_expiry_reminders_trial_and_paid_with_dedup(self):
+        from decimal import Decimal
+        from django.core import mail
+        from .models import (
+            EmailDelivery,
+            OrganisationMaster,
+            PlanMaster,
+            PlatformSettingMaster,
+            SubscriptionMaster,
+            UserMaster,
+        )
+        from .management.commands.send_plan_expiry_reminders import send_due_subscription_reminders
+
+        platform = PlatformSettingMaster.get_settings()
+        platform.expiry_reminder_enabled = True
+        platform.save(update_fields=["expiry_reminder_enabled"])
+
+        admin_user = UserMaster.objects.create_superuser(
+            username="reminder-admin", email="admin@example.test", password="pw",
+        )
+        local_tz = timezone.get_default_timezone()
+        base_noon = timezone.localtime(timezone.now(), local_tz).replace(
+            hour=12, minute=5, second=0, microsecond=0,
+        )
+        expiry_at = base_noon + timedelta(days=3, hours=6)
+
+        trial_org = OrganisationMaster.objects.create(
+            name="Trial Cafe", email="trial@example.test", is_active=True,
+        )
+        trial_sub = SubscriptionMaster.objects.create(
+            organisation=trial_org,
+            status=SubscriptionMaster.STATUS_TRIAL,
+            starts_at=base_noon - timedelta(days=7),
+            ends_at=expiry_at,
+        )
+
+        paid_org = OrganisationMaster.objects.create(
+            name="Paid Bistro", email="paid@example.test", is_active=True,
+        )
+        plan = PlanMaster.objects.create(
+            name="Pro Monthly", price=Decimal("999.00"), billing_days=30, is_active=True,
+        )
+        SubscriptionMaster(
+            organisation=paid_org,
+            plan=plan,
+            status=SubscriptionMaster.STATUS_ACTIVE,
+            starts_at=expiry_at - timedelta(days=30),
+            ends_at=expiry_at,
+        ).save(payment=(Decimal("999.00"), "PAY-REMIND-1", admin_user))
+
+        expected_phrases = (
+            (0, "expires in 3 days"),
+            (1, "expires in 2 days"),
+            (2, "expires tomorrow"),
+            (3, "expires today"),
+        )
+        for day_offset, phrase in expected_phrases:
+            check_now = base_noon + timedelta(days=day_offset)
+            mail.outbox.clear()
+            stats = send_due_subscription_reminders(platform, now=check_now)
+            self.assertEqual(stats["sent"], 2)
+            self.assertEqual(len(mail.outbox), 2)
+            by_to = {msg.to[0]: msg for msg in mail.outbox}
+            self.assertIn(phrase, by_to["trial@example.test"].subject)
+            self.assertIn("Minty trial", by_to["trial@example.test"].subject)
+            self.assertIn(phrase, by_to["paid@example.test"].subject)
+            self.assertIn("Pro Monthly", by_to["paid@example.test"].subject)
+
+            # Repeating on the same day must never duplicate emails.
+            repeat = send_due_subscription_reminders(platform, now=check_now + timedelta(minutes=10))
+            self.assertEqual(repeat["sent"], 0)
+            self.assertEqual(len(mail.outbox), 2)
+
+        # Verify legacy day-3 marker suppresses day 3 without skipping days 2..0.
+        EmailDelivery.objects.filter(kind="expiry").delete()
+        SubscriptionMaster.objects.filter(organisation=paid_org).update(expiry_reminder_for=None)
+        SubscriptionMaster.objects.filter(pk=trial_sub.pk).update(expiry_reminder_for=expiry_at)
+        mail.outbox.clear()
+        legacy_stats = send_due_subscription_reminders(platform, now=base_noon)
+        self.assertEqual(legacy_stats["sent"], 1)
+        self.assertEqual([m.to[0] for m in mail.outbox], ["paid@example.test"])
+
+        day2_stats = send_due_subscription_reminders(platform, now=base_noon + timedelta(days=1))
+        self.assertEqual(day2_stats["sent"], 2)
+
+    def test_worker_skips_repeat_reminder_scan_same_day(self):
+        from .management.commands.run_platform_email_worker import Command
+        from .models import PlatformSettingMaster
+
+        platform = PlatformSettingMaster.get_settings()
+        platform.expiry_reminder_enabled = True
+        platform.subscription_expired_email_enabled = False
+        platform.save(update_fields=["expiry_reminder_enabled", "subscription_expired_email_enabled"])
+
+        worker = Command()
+        local_afternoon = timezone.localtime().replace(hour=13, minute=0, second=0, microsecond=0)
+        with patch("main.management.commands.run_platform_email_worker.timezone.now", return_value=local_afternoon):
+            last_reminder = worker.process_emails(None)
+            self.assertIsNotNone(last_reminder)
+            with self.assertNumQueries(1):
+                worker.process_emails(last_reminder)
+
+    def test_subscription_expired_email_rules_and_dedup(self):
+        from decimal import Decimal
+        from django.core import mail
+        from .management.commands.run_platform_email_worker import Command
+        from .models import OrganisationMaster, PlanMaster, PlatformSettingMaster, SubscriptionMaster, UserMaster
+
+        platform = PlatformSettingMaster.get_settings()
+        platform.expiry_reminder_enabled = False
+        platform.subscription_expired_email_enabled = True
+        platform.save(update_fields=["expiry_reminder_enabled", "subscription_expired_email_enabled"])
+
+        now = timezone.now()
+        admin_user = UserMaster.objects.create_superuser(
+            username="expired-admin", email="expadmin@example.test", password="pw",
+        )
+        plan = PlanMaster.objects.create(
+            name="Starter Plan", price=Decimal("499.00"), billing_days=30, is_active=True,
+        )
+
+        # 1. Expired free trial -> should send once
+        trial_org = OrganisationMaster.objects.create(name="Expired Trial", email="exptrial@example.test")
+        SubscriptionMaster.objects.create(
+            organisation=trial_org,
+            status=SubscriptionMaster.STATUS_TRIAL,
+            starts_at=now - timedelta(days=11),
+            ends_at=now - timedelta(hours=2),
+        )
+
+        # 2. Expired paid plan -> should send once
+        paid_org = OrganisationMaster.objects.create(name="Expired Paid", email="exppaid@example.test")
+        SubscriptionMaster(
+            organisation=paid_org,
+            plan=plan,
+            status=SubscriptionMaster.STATUS_ACTIVE,
+            starts_at=now - timedelta(days=31),
+            ends_at=now - timedelta(days=1),
+        ).save(payment=(Decimal("499.00"), "PAY-EXP-1", admin_user))
+
+        # 3. Expired then renewed -> must NOT send expired email
+        renewed_org = OrganisationMaster.objects.create(name="Renewed Org", email="renewed@example.test")
+        SubscriptionMaster.objects.create(
+            organisation=renewed_org,
+            status=SubscriptionMaster.STATUS_TRIAL,
+            starts_at=now - timedelta(days=11),
+            ends_at=now - timedelta(hours=3),
+        )
+        renew_start = now - timedelta(hours=2)
+        SubscriptionMaster(
+            organisation=renewed_org,
+            plan=plan,
+            status=SubscriptionMaster.STATUS_ACTIVE,
+            starts_at=renew_start,
+            ends_at=renew_start + timedelta(days=30),
+        ).save(payment=(Decimal("499.00"), "PAY-EXP-2", admin_user))
+
+        # 4. Cancelled -> must NOT send
+        cancelled_org = OrganisationMaster.objects.create(name="Cancelled Org", email="cancel@example.test")
+        cancelled = SubscriptionMaster.objects.create(
+            organisation=cancelled_org,
+            status=SubscriptionMaster.STATUS_TRIAL,
+            starts_at=now - timedelta(days=11),
+            ends_at=now - timedelta(hours=4),
+        )
+        SubscriptionMaster.objects.filter(pk=cancelled.pk).update(status=SubscriptionMaster.STATUS_CANCELLED)
+
+        # 5. Archived org -> must NOT send
+        archived_org = OrganisationMaster.objects.create(
+            name="Archived Org", email="archived@example.test", is_active=False,
+        )
+        SubscriptionMaster.objects.create(
+            organisation=archived_org,
+            status=SubscriptionMaster.STATUS_TRIAL,
+            starts_at=now - timedelta(days=11),
+            ends_at=now - timedelta(hours=4),
+        )
+
+        # 6. Old expiry outside 7-day lookback -> must NOT send
+        old_org = OrganisationMaster.objects.create(name="Old Expired", email="old@example.test")
+        SubscriptionMaster.objects.create(
+            organisation=old_org,
+            status=SubscriptionMaster.STATUS_TRIAL,
+            starts_at=now - timedelta(days=30),
+            ends_at=now - timedelta(days=15),
+        )
+
+        worker = Command()
+        mail.outbox.clear()
+        worker.process_emails(None)
+        expired_msgs = {msg.to[0]: msg for msg in mail.outbox if "expired" in msg.subject.lower()}
+        self.assertEqual(set(expired_msgs), {"exptrial@example.test", "exppaid@example.test"})
+        self.assertIn("Minty trial", expired_msgs["exptrial@example.test"].subject)
+        self.assertIn("Starter Plan", expired_msgs["exppaid@example.test"].subject)
+        self.assertIn(paid_org.organisation_id, expired_msgs["exppaid@example.test"].body)
+
+        # Repeating worker cycle must not send duplicates or do extra queries.
+        before_count = len(mail.outbox)
+        with self.assertNumQueries(1):
+            worker.process_emails(None)
+        self.assertEqual(len(mail.outbox), before_count)
+
+    def test_otp_delivery_stays_synchronous(self):
+        from django.core import mail
+        from django.test import Client
+        from .models import EmailDelivery
+
+        mail.outbox.clear()
+        anon = Client()
+        response = anon.post(
+            reverse("main:request_otp"),
+            data='{"mode":"admin","email":"otp-fast@example.test","consent":true}',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([m.to for m in mail.outbox], [["otp-fast@example.test"]])
+        self.assertFalse(EmailDelivery.objects.exists())
+
     def test_pos_configuration_inheritance_and_cross_tenant_scope(self):
         from django.core.exceptions import ValidationError
         from .models import OrganisationMaster, OrganisationPOSSettingsMaster, OutletPOSSettingsMaster

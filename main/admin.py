@@ -284,10 +284,25 @@ class PlatformSettingAdmin(
             "Plan expiry reminder",
             {
                 "description": (
-                    "Sent at noon three days before expiry. Available placeholders: "
-                    "${organisation_name}, ${organisation_id}, ${plan_name}, ${expiry_date}."
+                    "Sent daily at noon from 3 days before expiry through the last day for both trial and paid plans. "
+                    "Available placeholders: ${organisation_name}, ${organisation_id}, ${plan_name}, "
+                    "${expiry_date}, ${expiry_timeframe}, ${days_left}."
                 ),
                 "fields": ("expiry_reminder_enabled", "expiry_reminder_subject", "expiry_reminder_body"),
+            },
+        ),
+        (
+            "Subscription expired email",
+            {
+                "description": (
+                    "Sent once after a trial or paid plan expires without an active renewal. "
+                    "Available placeholders: ${organisation_name}, ${organisation_id}, ${plan_name}, ${expiry_date}."
+                ),
+                "fields": (
+                    "subscription_expired_email_enabled",
+                    "subscription_expired_email_subject",
+                    "subscription_expired_email_body",
+                ),
             },
         ),
         (

@@ -49,10 +49,10 @@
                   </tr>
                 </table>
               {% elif detail_rows %}
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="{% if kind == 'plan_expiry' %}#fff8e7{% else %}#f1f5ea{% endif %}" style="background-color:{% if kind == 'plan_expiry' %}#fff8e7{% else %}#f1f5ea{% endif %};margin:0 0 20px;border:1px solid {% if kind == 'plan_expiry' %}#ead8b0{% else %}#dce6d8{% endif %};border-radius:10px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="{% if kind == 'plan_expired' %}#fdf2f2{% elif kind == 'plan_expiry' %}#fff8e7{% else %}#f1f5ea{% endif %}" style="background-color:{% if kind == 'plan_expired' %}#fdf2f2{% elif kind == 'plan_expiry' %}#fff8e7{% else %}#f1f5ea{% endif %};margin:0 0 20px;border:1px solid {% if kind == 'plan_expired' %}#e8c6c6{% elif kind == 'plan_expiry' %}#ead8b0{% else %}#dce6d8{% endif %};border-radius:10px;">
                   {% if details_heading %}
                     <tr>
-                      <td class="receipt-inset" style="padding:12px 16px;border-bottom:1px dashed {% if kind == 'plan_expiry' %}#cbb581{% else %}#b8c9b8{% endif %};color:{% if kind == 'plan_expiry' %}#694b22{% else %}#365642{% endif %};font-size:11px;line-height:17px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">{{ details_heading }}</td>
+                      <td class="receipt-inset" style="padding:12px 16px;border-bottom:1px dashed {% if kind == 'plan_expired' %}#d5a3a3{% elif kind == 'plan_expiry' %}#cbb581{% else %}#b8c9b8{% endif %};color:{% if kind == 'plan_expired' %}#7f2b2b{% elif kind == 'plan_expiry' %}#694b22{% else %}#365642{% endif %};font-size:11px;line-height:17px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">{{ details_heading }}</td>
                     </tr>
                   {% endif %}
                   <tr>
@@ -60,8 +60,8 @@
                       <table width="100%" cellspacing="0" cellpadding="0" border="0" aria-label="{{ details_heading|default:'Details' }}">
                         {% for label, value in detail_rows %}
                           <tr>
-                            <th scope="row" align="left" valign="top" width="42%" style="padding:9px 8px 9px 0;{% if not forloop.last %}border-bottom:1px solid {% if kind == 'plan_expiry' %}#f0e2c5{% else %}#dce6d8{% endif %};{% endif %}color:#43574c;font-size:13px;line-height:20px;font-weight:normal;">{{ label }}</th>
-                            <td align="right" valign="top" style="padding:9px 0;{% if not forloop.last %}border-bottom:1px solid {% if kind == 'plan_expiry' %}#f0e2c5{% else %}#dce6d8{% endif %};{% endif %}color:#172e25;font-size:{% if forloop.first and kind == 'plan_expiry' %}16{% else %}14{% endif %}px;line-height:20px;font-weight:bold;overflow-wrap:anywhere;word-wrap:break-word;">{{ value }}</td>
+                            <th scope="row" align="left" valign="top" width="42%" style="padding:9px 8px 9px 0;{% if not forloop.last %}border-bottom:1px solid {% if kind == 'plan_expired' %}#f0d8d8{% elif kind == 'plan_expiry' %}#f0e2c5{% else %}#dce6d8{% endif %};{% endif %}color:#43574c;font-size:13px;line-height:20px;font-weight:normal;">{{ label }}</th>
+                            <td align="right" valign="top" style="padding:9px 0;{% if not forloop.last %}border-bottom:1px solid {% if kind == 'plan_expired' %}#f0d8d8{% elif kind == 'plan_expiry' %}#f0e2c5{% else %}#dce6d8{% endif %};{% endif %}color:#172e25;font-size:{% if forloop.first and kind == 'plan_expiry' or forloop.first and kind == 'plan_expired' %}16{% else %}14{% endif %}px;line-height:20px;font-weight:bold;overflow-wrap:anywhere;word-wrap:break-word;">{{ value }}</td>
                           </tr>
                         {% endfor %}
                       </table>

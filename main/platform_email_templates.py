@@ -12,12 +12,23 @@ DEFAULT_ACTIVATION_BODY = (
 )
 
 
-DEFAULT_REMINDER_SUBJECT = "Minty reminder: Your plan expires in 3 days"
+DEFAULT_REMINDER_SUBJECT = "Minty reminder: Your ${plan_name} ${expiry_timeframe}"
 DEFAULT_REMINDER_BODY = (
     "Hello ${organisation_name} team,\n\n"
-    "Your ${plan_name} expires on ${expiry_date}. To avoid an interruption to your workspace, "
-    "please sign in to Minty and review your renewal options before this date.\n\n"
+    "Your ${plan_name} ${expiry_timeframe} (${expiry_date}). To avoid any interruption to your workspace, "
+    "please sign in to Minty and review your renewal options before expiration.\n\n"
     "If you have already renewed, thank you. You can disregard this reminder.\n\n"
+    "Regards,\nThe Minty Team"
+)
+DEFAULT_EXPIRED_SUBJECT = "Your Minty ${plan_name} has expired"
+DEFAULT_EXPIRED_BODY = (
+    "Hello ${organisation_name} team,\n\n"
+    "Your ${plan_name} expired on ${expiry_date}. Access to your Minty workspace has been paused, "
+    "and your business data remains safely preserved.\n\n"
+    "To restore uninterrupted billing, reporting, and team access, please sign in to Minty or contact "
+    "our team to renew or upgrade your plan.\n\n"
+    "If you have already completed a renewal, please disregard this message or reach out to us "
+    "for assistance.\n\n"
     "Regards,\nThe Minty Team"
 )
 DEFAULT_WELCOME_SUBJECT = "Welcome to Minty, ${organisation_name}"
